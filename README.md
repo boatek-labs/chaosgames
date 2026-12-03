@@ -64,3 +64,20 @@ The first local run loads `data/seed.json` and creates `data/db.json` when a cha
 ```bash
 npm run reset
 ``
+
+
+## Player accounts and launch notifications
+
+Player accounts use scrypt password hashes and random, hashed server-side session tokens stored in the Neon state database. The browser receives an HttpOnly, SameSite=Lax session cookie. Accounts can keep a wishlist synced across devices and control launch-notification preferences.
+
+Email delivery is intentionally not enabled yet. Game launch and version notification recipients are placed in the persistent admin notification queue. The admin panel's **Launch queue** tab shows pending deliveries. No email is sent until SMTP is configured and a delivery worker is added.
+
+Planned Vercel environment variables for the SMTP integration:
+
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_USER`
+- `SMTP_PASS` (sensitive)
+- `SMTP_FROM`
+
+Do not add SMTP credentials to source control. Account email verification and password reset will also be enabled alongside the SMTP delivery integration.
