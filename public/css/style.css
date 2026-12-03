@@ -742,3 +742,14 @@ section::-webkit-scrollbar, .card::-webkit-scrollbar, .gcard::-webkit-scrollbar,
 .history-search input{width:100%;min-height:44px;border:1px solid var(--line-d);border-radius:10px;padding:0 13px;background:var(--ink-2);color:#fff;font:inherit}
 .trailer-link{margin:18px 0}
 @media(max-width:640px){.account-trigger{min-height:40px;padding:0 11px;font-size:.78rem}.account-panel{width:calc(100% - 24px)}.account-switch button{min-height:44px}}
+
+@media(max-width:420px){
+  .nav__cta{display:none}
+  .account-trigger{max-width:64px;overflow:hidden;text-overflow:ellipsis;padding-inline:8px;font-size:.7rem;min-height:36px}
+}
+@media(max-width:340px){
+  .nav__logo img{max-width:88px}
+  .nav__tools .iconbtn{width:34px;height:36px}
+  .account-trigger{max-width:54px;font-size:.65rem;padding-inline:6px}
+  .nav__in{gap:5px}
+}
