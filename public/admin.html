@@ -36,6 +36,26 @@
   th { color: var(--muted-d); font-weight: 500; }
   select.inline { background: var(--ink-2); color: #fff; border: 1px solid var(--line-d); border-radius: 8px; padding: 4px 8px; font: inherit; }
   textarea.code { font: 400 .8rem ui-monospace, Menlo, monospace; min-height: 380px; }
+
+  @media (max-width: 640px) {
+    .a-wrap { width: calc(100% - 24px); padding: 18px 0 36px; }
+    .a-top { align-items: flex-start; gap: 12px; }
+    .a-top img { height: 38px; max-width: 150px; }
+    .a-top > div { flex-wrap: wrap; justify-content: flex-start; }
+    .a-grid { grid-template-columns: minmax(0, 1fr); }
+    .a-card { min-width: 0; padding: 16px; border-radius: 15px; }
+    .a-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .a-stats div { min-width: 0; padding: 12px; }
+    .a-stats b { font-size: 1.4rem; }
+    .a-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 2px 1px 8px; margin-right: -12px; }
+    .a-tabs button { flex: 0 0 auto; padding: 9px 13px; }
+    .login { margin: 8vh auto 0; }
+    .form .row2 { grid-template-columns: 1fr; }
+    #view { min-width: 0; overflow-wrap: anywhere; }
+    #view table { display: block; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+    textarea.code { min-height: 260px; }
+  }
+
 </style>
 </head>
 <body class="dark-form">
