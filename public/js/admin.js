@@ -21,7 +21,7 @@
     $('#stats').innerHTML = [
       [INBOX.applications.filter((a) => a.status === 'new').length, 'New applications'],
       [INBOX.bugs.filter((b) => b.status === 'open').length, 'Open bugs'],
-      [dl, 'Downloads'], [wl, 'Wishlists'], [INBOX.subscribers.length, 'Subscribers'],
+      [dl, 'Downloads'], [wl, 'Wishlists'], [INBOX.subscribers.length, 'Subscribers'], [INBOX.notificationQueue.filter((n)=>n.status==='pending').length, 'Launch emails queued'],
     ].map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('');
     render();
   }
@@ -31,7 +31,22 @@
   function render() {
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     const v = $('#view');
-    if (tab === 'analytics') {\n      v.innerHTML = '<div class="a-card"><h3>Download analytics</h3><p>Lifetime totals recorded by game and platform. Date-based reporting will require event history from the next release onward.</p><div id="analyticsView" class="a-grid"></div></div>' ;\n      api('admin/analytics').then((data) => { $('#analyticsView').innerHTML = data.games.map((g) => `<div class="a-card"><h3>${esc(g.title)}</h3><p>${g.downloads} total downloads · ${g.wishlists} wishlists</p><table><tr><th>Platform</th><th>Downloads</th><th>State</th></tr>${g.platforms.map((p) => `<tr><td>${esc(p.platform)}</td><td>${p.downloads}</td><td>${esc(p.status)}</td></tr>`).join('')}</table></div>`).join('') || '<p>No game data.</p>'; }).catch((err) => toast(err.message));\n    }\n    if (tab === 'apps') {
+    if (tab === 'analytics') {
+      v.innerHTML = '<div class="a-card"><h3>Download analytics</h3><p>Choose a window to review download activity.</p><label>Reporting period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label><div id="analyticsView" class="a-grid"></div></div>';
+      const loadAnalytics = () => api('admin/analytics?days='+$('#analyticsDays').value).then((data) => {
+        const daily=Object.entries(data.daily||{}).sort((a,b)=>a[0].localeCompare(b[0])).reverse();
+        const games=Object.entries(data.byGame||{}).map(([slug,n])=>({slug,n,title:SITE.games.find(g=>g.slug===slug)?.title||slug})).sort((a,b)=>b.n-a.n);
+        const platforms=Object.entries(data.byPlatform||{}).sort((a,b)=>b[1]-a[1]);
+        $('#analyticsView').innerHTML='<div class="a-card"><h3>'+data.total+' downloads in '+data.days+' days</h3><p>By game</p>'+games.map(g=>'<p>'+esc(g.title)+' <b>'+g.n+'</b></p>').join('')+'</div><div class="a-card"><h3>Platforms</h3>'+platforms.map(p=>'<p>'+esc(p[0])+' <b>'+p[1]+'</b></p>').join('')+'</div><div class="a-card"><h3>Daily activity</h3><div class="analytics-days">'+daily.map(d=>'<div><time>'+esc(d[0])+'</time><b>'+d[1]+'</b></div>').join('')+'</div></div>';
+      }).catch((err)=>toast(err.message));
+      $('#analyticsDays').onchange=loadAnalytics; loadAnalytics();
+    }
+    if (tab === 'notifications') {
+      const queue=INBOX.notificationQueue||[];
+      const pending=queue.filter(n=>n.status==='pending').length;
+      v.innerHTML='<div class="a-card"><h3>Launch notification queue ('+pending+' pending)</h3><p>Notifications are stored in the database. Delivery is paused until SMTP environment variables are configured; nothing is sent yet.</p><div class="analytics-days">'+queue.map(n=>'<div><span><b>'+esc(n.gameTitle||n.slug)+'</b><small>'+esc(n.email)+' · '+esc(n.version||'launch')+'</small></span><span class="tag">'+esc(n.status)+'</span></div>').join('')+'</div></div>';
+    }
+    if (tab === 'apps') {
       v.innerHTML = INBOX.applications.length ? `<div class="a-grid">${INBOX.applications.map((a) => `
         <div class="a-card"><div class="a-meta"><span class="status status--${a.status === 'new' ? 'dev' : a.status === 'accepted' ? 'ok' : 'muted'}">${esc(a.status)}</span><small>${when(a.at)}</small></div>
         <h3>${esc(a.name)} · ${esc(a.roleTitle)}</h3>
