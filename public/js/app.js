@@ -410,7 +410,9 @@
   function wireNav() {
     const nav = $('#nav');
     addEventListener('scroll', () => nav.classList.toggle('is-scrolled', scrollY > 10), { passive: true });
-    $('#burger').onclick = () => { const o = nav.classList.toggle('is-menu'); $('#burger').setAttribute('aria-expanded', o); if (o) $('#nav').querySelector('.nav__links a')?.focus({preventScroll:true}); };\n    document.addEventListener('click', (e) => { if (nav.classList.contains('is-menu') && !e.target.closest('#nav')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); } });\n    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('is-menu')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); $('#burger').focus(); } });
+    $('#burger').onclick = () => { const o = nav.classList.toggle('is-menu'); $('#burger').setAttribute('aria-expanded', o); if (o) $('#nav').querySelector('.nav__links a')?.focus({preventScroll:true}); };
+    document.addEventListener('click', (e) => { if (nav.classList.contains('is-menu') && !e.target.closest('#nav')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('is-menu')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); $('#burger').focus(); } });
     $('.nav__links a').forEach((a) => a.addEventListener('click', () => { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); }));
     const links = $$('.nav__links a');
     const spy = new IntersectionObserver((ens) => ens.forEach((en) => {
@@ -447,7 +449,8 @@
   $('#openSearch').onclick = openSearch;
   $('#searchBox').addEventListener('click', (e) => { if (e.target.id === 'searchBox') closeAll(); else if (e.target.closest('a')) closeAll(); });
   $('#searchInput').addEventListener('input', (e) => renderSearch(e.target.value));
-  $('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('#searchResults a'); if (a) { const href=a.getAttribute('href'); closeAll(); location.hash = href; } }\n    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const items=$('#searchResults a'); if (!items.length) return; e.preventDefault(); const i=items.indexOf(document.activeElement); items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus(); } });
+  $('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('#searchResults a'); if (a) { const href=a.getAttribute('href'); closeAll(); location.hash = href; } }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const items=$('#searchResults a'); if (!items.length) return; e.preventDefault(); const i=items.indexOf(document.activeElement); items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus(); } });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAll();
     if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
