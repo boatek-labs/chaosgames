@@ -43,13 +43,23 @@ The repository is structured so the repository root is the Vercel project root.
 
 Pushes to `main` can then trigger deployments through the connected Git repository.
 
-The homepage and its assets are served as static files. API GET routes run as a Node.js serverless function. Vercel's function filesystem is read-only and temporary, so this deployment deliberately returns HTTP 503 for data-changing form/admin requests until durable database storage is configured. It does not pretend that in-memory writes are saved. Local development continues to use `data/db.json`.
+The homepage and its assets are served as static files. API routes run as a Node.js serverless function and persist application state in Neon PostgreSQL. On first API use, the server creates the `chaos_games_state` table and seeds it from `data/seed.json` only if the state row does not already exist. Local development continues to use `data/db.json` unless `DATABASE_URL` is supplied.
 
 Uploaded game binaries should be hosted in durable object storage or release hosting, not written into a Vercel function filesystem.
 
+## Neon PostgreSQL
+
+1. Create a Neon project and database.
+2. In Neon, open **Connect**, select the database and role, and copy the pooled connection string.
+3. Add it to Vercel as the server-side environment variable `DATABASE_URL` for Production, Preview, and Development. Do not commit it or put it in browser JavaScript.
+4. Redeploy. The application automatically creates `chaos_games_state` and seeds its initial JSONB state once. Existing database contents are never overwritten by the seed.
+5. For local development, set `DATABASE_URL` in your local environment to use Neon; otherwise the app uses `data/db.json`.
+
+The JSONB state row preserves the existing API data shape. Optimistic revision checks reject conflicting simultaneous writes with HTTP 409 instead of silently overwriting newer data. Build-file uploads still require object storage; Vercel function filesystems are not persistent.
+
 ## Local database
 
-The first local run loads `data/seed.json` and creates `data/db.json` when the first change is saved. Back up `data/db.json` before resetting it.
+The first local run loads `data/seed.json` and creates `data/db.json` when a change is saved. Back up `data/db.json` before resetting it.
 
 ```bash
 npm run reset
