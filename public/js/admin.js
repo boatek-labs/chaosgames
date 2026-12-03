@@ -31,7 +31,7 @@
   function render() {
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     const v = $('#view');
-    if (tab === 'apps') {
+    if (tab === 'analytics') {\n      v.innerHTML = '<div class="a-card"><h3>Download analytics</h3><p>Lifetime totals recorded by game and platform. Date-based reporting will require event history from the next release onward.</p><div id="analyticsView" class="a-grid"></div></div>' ;\n      api('admin/analytics').then((data) => { $('#analyticsView').innerHTML = data.games.map((g) => `<div class="a-card"><h3>${esc(g.title)}</h3><p>${g.downloads} total downloads · ${g.wishlists} wishlists</p><table><tr><th>Platform</th><th>Downloads</th><th>State</th></tr>${g.platforms.map((p) => `<tr><td>${esc(p.platform)}</td><td>${p.downloads}</td><td>${esc(p.status)}</td></tr>`).join('')}</table></div>`).join('') || '<p>No game data.</p>'; }).catch((err) => toast(err.message));\n    }\n    if (tab === 'apps') {
       v.innerHTML = INBOX.applications.length ? `<div class="a-grid">${INBOX.applications.map((a) => `
         <div class="a-card"><div class="a-meta"><span class="status status--${a.status === 'new' ? 'dev' : a.status === 'accepted' ? 'ok' : 'muted'}">${esc(a.status)}</span><small>${when(a.at)}</small></div>
         <h3>${esc(a.name)} · ${esc(a.roleTitle)}</h3>
