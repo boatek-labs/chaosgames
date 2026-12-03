@@ -120,7 +120,7 @@
       $('#postForm').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/post', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) }); toast('Posted'); e.target.reset(); } catch (err) { toast(err.message); } };
     }
     if (tab === 'games') {
-      v.innerHTML = `<div class="a-card form"><h3>Games data</h3><p>Edit any game: title, status, release date, palette, features, cover image path (<code>"cover": "/assets/my-art.jpg"</code>). Save one game at a time.</p>
+      v.innerHTML = `<div class="a-card form"><h3>Games data</h3><p>Edit any game: title, status, release date, palette, features, cover image path (<code>"cover": "/assets/my-art.jpg"</code>), trailer URL (<code>"trailer": "https://…"</code>) and screenshot paths (<code>"screenshots": ["/assets/shot-1.webp"]</code>). Save one game at a time.</p>
         <label>Game<select id="gSel">${SITE.games.map((g) => `<option value="${esc(g.slug)}">${esc(g.title)}</option>`).join('')}<option value="__new">+ New game</option></select></label>
         <textarea class="code" id="gJson"></textarea>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn--grad" id="gSave">Save game</button><button class="btn btn--line" id="gDel">Delete game</button></div></div>`;
