@@ -427,7 +427,7 @@
     $('#burger').onclick = () => { const o = nav.classList.toggle('is-menu'); $('#burger').setAttribute('aria-expanded', o); if (o) $('#nav').querySelector('.nav__links a')?.focus({preventScroll:true}); };
     document.addEventListener('click', (e) => { if (nav.classList.contains('is-menu') && !e.target.closest('#nav')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('is-menu')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); $('#burger').focus(); } });
-    $('.nav__links a').forEach((a) => a.addEventListener('click', () => { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); }));
+    $$('.nav__links a').forEach((a) => a.addEventListener('click', () => { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); }));
     const links = $$('.nav__links a');
     const spy = new IntersectionObserver((ens) => ens.forEach((en) => {
       if (en.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + en.target.id));
@@ -463,13 +463,13 @@
   $('#openAccount').onclick = () => { renderAccount(); showModal('#accountModal'); };
   $('#accountLoginForm').onsubmit = (e) => { e.preventDefault(); accountSubmit(e.currentTarget,'login'); };
   $('#accountRegisterForm').onsubmit = (e) => { e.preventDefault(); accountSubmit(e.currentTarget,'register'); };
-  $('[data-account-mode]').forEach((b) => b.onclick = () => { const mode=b.dataset.accountMode; $('#accountLoginForm').hidden=mode!=='login'; $('#accountRegisterForm').hidden=mode!=='register'; $('[data-account-mode]').forEach((x)=>x.classList.toggle('is-active',x===b)); });
-  $('#gameModalBody').addEventListener('input',(e)=>{ if(!e.target.matches('[data-history-search]')) return; const q=e.target.value.toLowerCase(); $('.timeline > li').forEach((li)=>li.hidden=!li.textContent.toLowerCase().includes(q)); });
+  $$('[data-account-mode]').forEach((b) => b.onclick = () => { const mode=b.dataset.accountMode; $('#accountLoginForm').hidden=mode!=='login'; $('#accountRegisterForm').hidden=mode!=='register'; $$('[data-account-mode]').forEach((x)=>x.classList.toggle('is-active',x===b)); });
+  $('#gameModalBody').addEventListener('input',(e)=>{ if(!e.target.matches('[data-history-search]')) return; const q=e.target.value.toLowerCase(); $$('.timeline > li').forEach((li)=>li.hidden=!li.textContent.toLowerCase().includes(q)); });
   $('#openSearch').onclick = openSearch;
   $('#searchBox').addEventListener('click', (e) => { if (e.target.id === 'searchBox') closeAll(); else if (e.target.closest('a')) closeAll(); });
   $('#searchInput').addEventListener('input', (e) => renderSearch(e.target.value));
   $('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('#searchResults a'); if (a) { const href=a.getAttribute('href'); closeAll(); location.hash = href; } }
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const items=$('#searchResults a'); if (!items.length) return; e.preventDefault(); const i=items.indexOf(document.activeElement); items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus(); } });
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const items=$$('#searchResults a'); if (!items.length) return; e.preventDefault(); const i=items.indexOf(document.activeElement); items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus(); } });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAll();
     if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
