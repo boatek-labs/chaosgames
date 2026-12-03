@@ -242,7 +242,7 @@ async function uploadBuild(req, res, q) {
     if (size > MAX_UPLOAD) { req.destroy(); out.destroy(); fsp.unlink(dest).catch(() => {}); }
   });
   req.pipe(out);
-  out.on('finish', () => {
+  out.on('finish', async () => {
     game.builds = game.builds || {};
     game.builds[platform] = {
       ...(game.builds[platform] || {}),
