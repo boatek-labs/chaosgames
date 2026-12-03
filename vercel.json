@@ -11,6 +11,34 @@
     {
       "source": "/terms",
       "destination": "/terms.html"
+    },
+    {
+      "source": "/team",
+      "destination": "/team.html"
+    },
+    {
+      "source": "/press-kit",
+      "destination": "/press-kit.html"
+    },
+    {
+      "source": "/roadmap",
+      "destination": "/roadmap.html"
+    },
+    {
+      "source": "/leaderboards",
+      "destination": "/leaderboards.html"
+    },
+    {
+      "source": "/beta",
+      "destination": "/beta.html"
+    },
+    {
+      "source": "/character-lab",
+      "destination": "/viewer.html"
+    },
+    {
+      "source": "/support",
+      "destination": "/support.html"
     }
   ]
 }

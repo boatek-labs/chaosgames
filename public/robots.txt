@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Sitemap: https://chaos-games-boatek-labs1.vercel.app/sitemap.xml

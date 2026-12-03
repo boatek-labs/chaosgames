@@ -15,6 +15,7 @@
   "author": "Gad Ackah / Chaos Games",
   "license": "UNLICENSED",
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.2"
+    "@neondatabase/serverless": "^1.0.2",
+    "nodemailer": "^10.6.3"
   }
 }
