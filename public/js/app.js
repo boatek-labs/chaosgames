@@ -54,7 +54,7 @@
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Account request failed'); return j;
   }
   async function initAccount() {
-    try { const data=await accountRequest('auth/me'); ACCOUNT=data.user; if(ACCOUNT) { const previous=[...wish]; const merged=[...new Set([...(ACCOUNT.wishlistSlugs||[]),...previous])]; const result=await accountRequest('account/wishlist',{method:'POST',body:JSON.stringify({slugs:merged})}); wish=new Set(result.wishlistSlugs||[]); store.set('cg-wishlist',[...wish]); ACCOUNT.wishlistSlugs=[...wish]; SITE.games.forEach((g)=>{if(previous.includes(g.slug)&&!(data.user.wishlistSlugs||[]).includes(g.slug))g.wishlists=(g.wishlists||0)+1;}); } } catch { ACCOUNT=null; }
+    try { const data=await accountRequest('auth/me'); ACCOUNT=data.user; if(ACCOUNT) { const previous=[...wish]; const merged=[...new Set([...(ACCOUNT.wishlistSlugs||[]),...previous])]; const result=await accountRequest('account/wishlist',{method:'POST',body:JSON.stringify({slugs:merged,preserveCounts:true})}); wish=new Set(result.wishlistSlugs||[]); store.set('cg-wishlist',[...wish]); ACCOUNT.wishlistSlugs=[...wish]; SITE.games.forEach((g)=>{if(previous.includes(g.slug)&&!(data.user.wishlistSlugs||[]).includes(g.slug))g.wishlists=(g.wishlists||0)+1;}); } } catch { ACCOUNT=null; }
     updateAccountButton(); updateWishBadge();
   }
   function updateAccountButton(){const b=$('#openAccount');if(b)b.textContent=ACCOUNT?(ACCOUNT.name.split(/\s+/)[0]||'Account'):'Sign in';}
