@@ -186,7 +186,7 @@ function createSession(user) {
   return token;
 }
 function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, emailVerified: Boolean(user.emailVerified), notifyLaunch: user.notifyLaunch !== false, wishlistSlugs: user.wishlistSlugs || [] };
+  return { id: user.id, name: user.name, email: user.email, emailVerified: Boolean(user.emailVerified), notifyLaunch: user.notifyLaunch !== false, wishlistSlugs: user.wishlistSlugs || [], createdAt: user.createdAt || null, lastLoginAt: user.lastLoginAt || null, passwordChangedAt: user.passwordChangedAt || null };
 }
 function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
@@ -359,7 +359,7 @@ async function api(req, res, url) {
         return send(res, 400, { error: 'Enter your name, a valid email and a password of at least 10 characters.' });
       if (db.users.some((u) => u.email === email)) return send(res, 409, { error: 'An account with that email already exists. Sign in instead.' });
       const credentials = passwordHash(password);
-      const user = { id: id(), name, email, passwordSalt: credentials.salt, passwordHash: credentials.hash, createdAt: now(), emailVerified: false, notifyLaunch: true, wishlistSlugs: [] };
+      const user = { id: id(), name, email, passwordSalt: credentials.salt, passwordHash: credentials.hash, createdAt: now(), lastLoginAt: now(), emailVerified: false, notifyLaunch: true, wishlistSlugs: [] };
       db.users.push(user);
       const token = createSession(user); await save(); setSessionCookie(res, token);
       return send(res, 201, { ok: true, user: publicUser(user), emailSetupPending: true });
@@ -370,6 +370,7 @@ async function api(req, res, url) {
     const expected = user ? Buffer.from(user.passwordHash, 'hex') : Buffer.alloc(64);
     if (!user || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied))
       return send(res, 401, { error: 'Email or password is incorrect.' });
+    user.lastLoginAt = now();
     const token = createSession(user); await save(); setSessionCookie(res, token);
     return send(res, 200, { ok: true, user: publicUser(user) });
   }
@@ -393,6 +394,33 @@ async function api(req, res, url) {
     const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
     const b = await readJson(req); if (typeof b.notifyLaunch === 'boolean') user.notifyLaunch = b.notifyLaunch;
     await save(); return send(res, 200, { ok: true, user: publicUser(user) });
+  }
+  if (m === 'POST' && p === '/api/account/password') {
+    if (limited(req, 5, 60_000)) return send(res, 429, { error: 'Too many security changes. Try again shortly.' });
+    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
+    const b = await readJson(req), current = String(b.currentPassword || ''), next = String(b.newPassword || '');
+    const supplied = crypto.scryptSync(current.slice(0, 200), user.passwordSalt, 64);
+    const expected = Buffer.from(user.passwordHash, 'hex');
+    if (!current || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied))
+      return send(res, 401, { error: 'Your current password is incorrect.' });
+    if (next.length < 10 || next.length > 200) return send(res, 400, { error: 'Your new password must be between 10 and 200 characters.' });
+    if (next === current) return send(res, 400, { error: 'Choose a password different from your current one.' });
+    const credentials = passwordHash(next);
+    user.passwordSalt = credentials.salt; user.passwordHash = credentials.hash; user.passwordChangedAt = now();
+    const token = cookieValue(req, 'cg_session');
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    db.sessions = db.sessions.filter((session) => session.userId !== user.id || session.tokenHash === digest);
+    await save();
+    return send(res, 200, { ok: true, user: publicUser(user), otherSessionsRevoked: true });
+  }
+  if (m === 'POST' && p === '/api/account/sessions/revoke-others') {
+    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
+    const token = cookieValue(req, 'cg_session');
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    const before = db.sessions.length;
+    db.sessions = db.sessions.filter((session) => session.userId !== user.id || session.tokenHash === digest);
+    await save();
+    return send(res, 200, { ok: true, revoked: before - db.sessions.length });
   }
   if (m === 'POST' && p === '/api/notifications/subscribe') {
     if (limited(req, 8, 60_000)) return send(res, 429, { error: 'Too many requests. Try again shortly.' });
