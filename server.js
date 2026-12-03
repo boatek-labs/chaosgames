@@ -383,7 +383,7 @@ async function api(req, res, url) {
       if (b.remove) {
         if (current.delete(slug)) game.wishlists = Math.max(0, (game.wishlists || 0) - 1);
       } else if (!current.has(slug)) {
-        current.add(slug); game.wishlists = (game.wishlists || 0) + 1;
+        current.add(slug); if (!b.preserveCounts) game.wishlists = (game.wishlists || 0) + 1;
       }
       user.wishlistSlugs = [...current];
     }
