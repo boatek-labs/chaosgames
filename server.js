@@ -40,7 +40,7 @@ const MIME = {
 /* ---------------- tiny JSON database ---------------- */
 let db;
 const SEED_DATA = require('./data/seed.json');
-const COLLECTIONS = ['applications', 'bugs', 'messages', 'subscribers', 'wishlistEmails'];
+const COLLECTIONS = ['applications', 'bugs', 'messages', 'subscribers', 'wishlistEmails', 'users', 'sessions', 'notificationQueue', 'downloadEvents'];
 
 function normalizeDb(data) {
   for (const key of COLLECTIONS) data[key] = data[key] || [];
@@ -162,6 +162,53 @@ function isAdmin(req) {
 }
 const findGame = (slug) => db.games.find((g) => g.slug === slug);
 
+function cookieValue(req, name) {
+  const raw = String(req.headers.cookie || '');
+  const item = raw.split(';').map((x) => x.trim()).find((x) => x.startsWith(name + '='));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : '';
+}
+function sessionUser(req) {
+  const token = cookieValue(req, 'cg_session');
+  if (!token) return null;
+  const digest = crypto.createHash('sha256').update(token).digest('hex');
+  const session = db.sessions.find((s) => s.tokenHash === digest && new Date(s.expiresAt) > new Date());
+  if (!session) return null;
+  return db.users.find((u) => u.id === session.userId) || null;
+}
+function setSessionCookie(res, token, maxAge = 60 * 60 * 24 * 30) {
+  res.setHeader('Set-Cookie', `cg_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`);
+}
+function createSession(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  db.sessions = db.sessions.filter((s) => s.userId !== user.id && new Date(s.expiresAt) > new Date());
+  db.sessions.push({ id: id(), userId: user.id, tokenHash: crypto.createHash('sha256').update(token).digest('hex'), createdAt: now(), expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() });
+  return token;
+}
+function publicUser(user) {
+  return { id: user.id, name: user.name, email: user.email, emailVerified: Boolean(user.emailVerified), notifyLaunch: user.notifyLaunch !== false, wishlistSlugs: user.wishlistSlugs || [] };
+}
+function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
+}
+function queueLaunchNotifications(game, version) {
+  const recipients = new Set();
+  for (const item of db.wishlistEmails) if (item.slug === game.slug) recipients.add(String(item.email).toLowerCase());
+  for (const user of db.users) if (user.notifyLaunch !== false && (user.wishlistSlugs || []).includes(game.slug)) recipients.add(String(user.email).toLowerCase());
+  for (const email of recipients) {
+    const exists = db.notificationQueue.some((n) => n.slug === game.slug && n.version === version && n.email === email);
+    if (!exists) db.notificationQueue.unshift({ id: id(), type: 'game-launch', slug: game.slug, gameTitle: game.title, version, email, status: 'pending', createdAt: now(), sentAt: null });
+  }
+}
+async function recordDownload(game, platform) {
+  game.downloads = (game.downloads || 0) + 1;
+  const build = game.builds?.[platform];
+  if (build) build.downloads = (build.downloads || 0) + 1;
+  db.downloadEvents.unshift({ id: id(), slug: game.slug, platform, at: now() });
+  if (db.downloadEvents.length > 10000) db.downloadEvents.length = 10000;
+  await save();
+}
+
+
 /* ---------------- static files ---------------- */
 async function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);
@@ -194,7 +241,7 @@ async function serveBuild(req, res, slug, platform) {
   const build = game?.builds?.[platform];
   if (!build) return send(res, 404, { error: 'No build for this platform' });
   if (build.url) { // external host (itch.io, Play Store, GitHub releases…)
-    game.downloads = (game.downloads || 0) + 1; build.downloads = (build.downloads || 0) + 1; await save();
+    await recordDownload(game, platform);
     res.writeHead(302, { Location: build.url }); return res.end();
   }
   if (!build.file) return send(res, 404, { error: 'Build not uploaded yet' });
@@ -215,9 +262,7 @@ async function serveBuild(req, res, slug, platform) {
     res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
     return fs.createReadStream(file, { start, end }).pipe(res);
   }
-  game.downloads = (game.downloads || 0) + 1;
-  build.downloads = (build.downloads || 0) + 1;
-  await save();
+  await recordDownload(game, platform);
   res.writeHead(200, { ...headers, 'Content-Length': st.size });
   fs.createReadStream(file).pipe(res);
 }
@@ -292,6 +337,74 @@ async function api(req, res, url) {
     });
   }
 
+
+  // ---- player accounts (passwords are scrypt-hashed; sessions are HttpOnly cookies)
+  if (m === 'GET' && p === '/api/auth/me') {
+    const user = sessionUser(req);
+    return send(res, 200, { user: user ? publicUser(user) : null });
+  }
+  if (m === 'POST' && ['auth/register', 'auth/login', 'auth/logout'].includes(seg.join('/'))) {
+    if (limited(req, 8, 60_000)) return send(res, 429, { error: 'Too many account requests. Try again shortly.' });
+    const b = await readJson(req);
+    if (seg.join('/') === 'auth/logout') {
+      const token = cookieValue(req, 'cg_session');
+      const digest = token ? crypto.createHash('sha256').update(token).digest('hex') : '';
+      db.sessions = db.sessions.filter((s) => s.tokenHash !== digest);
+      await save(); setSessionCookie(res, '', 0); return send(res, 200, { ok: true });
+    }
+    if (seg.join('/') === 'auth/register') {
+      const name = clean(b.name, 80), email = clean(b.email, 254).toLowerCase(), password = String(b.password || '');
+      if (name.length < 2 || !emailOk(email) || password.length < 10 || password.length > 200)
+        return send(res, 400, { error: 'Enter your name, a valid email and a password of at least 10 characters.' });
+      if (db.users.some((u) => u.email === email)) return send(res, 409, { error: 'An account with that email already exists. Sign in instead.' });
+      const credentials = passwordHash(password);
+      const user = { id: id(), name, email, passwordSalt: credentials.salt, passwordHash: credentials.hash, createdAt: now(), emailVerified: false, notifyLaunch: true, wishlistSlugs: [] };
+      db.users.push(user);
+      const token = createSession(user); await save(); setSessionCookie(res, token);
+      return send(res, 201, { ok: true, user: publicUser(user), emailSetupPending: true });
+    }
+    const email = clean(b.email, 254).toLowerCase(), password = String(b.password || '');
+    const user = db.users.find((u) => u.email === email);
+    const supplied = crypto.scryptSync(password.slice(0, 200), user?.passwordSalt || 'chaos-games-login-salt', 64);
+    const expected = user ? Buffer.from(user.passwordHash, 'hex') : Buffer.alloc(64);
+    if (!user || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied))
+      return send(res, 401, { error: 'Email or password is incorrect.' });
+    const token = createSession(user); await save(); setSessionCookie(res, token);
+    return send(res, 200, { ok: true, user: publicUser(user) });
+  }
+  if (m === 'POST' && p === '/api/account/wishlist') {
+    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in to sync your wishlist.' });
+    const b = await readJson(req);
+    const slugs = Array.isArray(b.slugs) ? b.slugs : [b.slug];
+    for (const slug of slugs) {
+      const game = findGame(slug); if (!game) continue;
+      const current = new Set(user.wishlistSlugs || []);
+      if (b.remove) {
+        if (current.delete(slug)) game.wishlists = Math.max(0, (game.wishlists || 0) - 1);
+      } else if (!current.has(slug)) {
+        current.add(slug); game.wishlists = (game.wishlists || 0) + 1;
+      }
+      user.wishlistSlugs = [...current];
+    }
+    await save(); return send(res, 200, { ok: true, wishlistSlugs: user.wishlistSlugs || [] });
+  }
+  if (m === 'PATCH' && p === '/api/account/preferences') {
+    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
+    const b = await readJson(req); if (typeof b.notifyLaunch === 'boolean') user.notifyLaunch = b.notifyLaunch;
+    await save(); return send(res, 200, { ok: true, user: publicUser(user) });
+  }
+  if (m === 'POST' && p === '/api/notifications/subscribe') {
+    if (limited(req, 8, 60_000)) return send(res, 429, { error: 'Too many requests. Try again shortly.' });
+    const b = await readJson(req), email = clean(b.email, 254).toLowerCase();
+    if (!emailOk(email) || !Array.isArray(b.slugs) || !b.slugs.length) return send(res, 400, { error: 'Enter a valid email and choose at least one game.' });
+    for (const slug of b.slugs) {
+      const game = findGame(slug); if (!game) continue;
+      if (!db.wishlistEmails.some((w) => w.email.toLowerCase() === email && w.slug === slug))
+        db.wishlistEmails.push({ slug, email, at: now() });
+    }
+    await save(); return send(res, 200, { ok: true, queued: false, message: 'Saved. Launch emails will be enabled when studio email delivery is configured.' });
+  }
+
   // ---- public writes
   if (m === 'POST' && ['wishlist', 'newsletter', 'apply', 'bug', 'contact'].includes(seg[0])) {
     if (limited(req)) return send(res, 429, { error: 'Too many requests — try again in a minute.' });
@@ -300,9 +413,17 @@ async function api(req, res, url) {
 
     if (seg[0] === 'wishlist') {
       const g = findGame(b.slug); if (!g) return send(res, 404, { error: 'Unknown game' });
-      const delta = b.remove ? -1 : 1;
-      g.wishlists = Math.max(0, (g.wishlists || 0) + delta);
-      if (b.email && emailOk(b.email) && !db.wishlistEmails.some((w) => w.email === b.email && w.slug === g.slug))
+      const user = sessionUser(req);
+      if (user) {
+        const current = new Set(user.wishlistSlugs || []);
+        if (b.remove) { if (current.delete(g.slug)) g.wishlists = Math.max(0, (g.wishlists || 0) - 1); }
+        else if (!current.has(g.slug)) { current.add(g.slug); g.wishlists = (g.wishlists || 0) + 1; }
+        user.wishlistSlugs = [...current];
+      } else {
+        const delta = b.remove ? -1 : 1;
+        g.wishlists = Math.max(0, (g.wishlists || 0) + delta);
+      }
+      if (b.email && emailOk(b.email) && !db.wishlistEmails.some((w) => w.email.toLowerCase() === b.email.toLowerCase() && w.slug === g.slug))
         db.wishlistEmails.push({ slug: g.slug, email: clean(b.email, 254), at: now() });
       await save(); return send(res, 200, { ok: true, wishlists: g.wishlists });
     }
@@ -343,11 +464,23 @@ async function api(req, res, url) {
   if (seg[0] === 'admin') {
     if (!isAdmin(req)) return send(res, 401, { error: 'Wrong admin key' });
     if (m === 'GET' && seg[1] === 'analytics') {
-      return send(res, 200, { generatedAt: now(), games: db.games.map((g) => ({ slug:g.slug, title:g.title, downloads:g.downloads || 0, wishlists:g.wishlists || 0, platforms:Object.entries(g.builds || {}).map(([platform,b]) => ({ platform, downloads:b.downloads || 0, status:b.status || 'planned' })) })) });
+      const days = Math.max(7, Math.min(365, Number(url.searchParams.get('days')) || 30));
+      const since = Date.now() - days * 864e5;
+      const events = db.downloadEvents.filter((e) => new Date(e.at).getTime() >= since);
+      const daily = {};
+      const byGame = {}, byPlatform = {};
+      for (const e of events) {
+        const day = e.at.slice(0, 10); daily[day] = (daily[day] || 0) + 1;
+        byGame[e.slug] = (byGame[e.slug] || 0) + 1; byPlatform[e.platform] = (byPlatform[e.platform] || 0) + 1;
+      }
+      return send(res, 200, { generatedAt: now(), days, total: events.length, daily, byGame, byPlatform, games: db.games.map((g) => ({ slug:g.slug, title:g.title, downloads:g.downloads || 0, wishlists:g.wishlists || 0, platforms:Object.entries(g.builds || {}).map(([platform,b]) => ({ platform, downloads:b.downloads || 0, status:b.status || 'planned' })) })) });
+    }
+    if (m === 'GET' && seg[1] === 'notifications') {
+      return send(res, 200, { queue: db.notificationQueue.slice(0, 500), pending: db.notificationQueue.filter((n) => n.status === 'pending').length });
     }
     if (m === 'GET' && seg[1] === 'inbox') {
-      const { applications, bugs, messages, subscribers, wishlistEmails } = db;
-      return send(res, 200, { applications, bugs, messages, subscribers, wishlistEmails });
+      const { applications, bugs, messages, subscribers, wishlistEmails, notificationQueue } = db;
+      return send(res, 200, { applications, bugs, messages, subscribers, wishlistEmails, notificationQueue });
     }
     if (m === 'PUT' && seg[1] === 'upload') return uploadBuild(req, res, url.searchParams);
     if (m === 'POST' && seg[1] === 'release') { // new version + changelog
@@ -357,14 +490,17 @@ async function api(req, res, url) {
       g.versions.unshift({ version: clean(b.version, 30), date: now().slice(0, 10), channel: clean(b.channel || 'stable', 20),
         notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
       g.currentVersion = clean(b.version, 30); g.updatedAt = now();
+      if (g.status === 'released' || g.status === 'early-access') queueLaunchNotifications(g, g.currentVersion);
       await save(); return send(res, 200, { ok: true, game: g });
     }
     if (m === 'POST' && seg[1] === 'game') { // create or update a game (whole object)
       const b = await readJson(req, 256 * 1024);
       const slug = slugify(b.slug || b.title); if (!slug) return send(res, 400, { error: 'title required' });
       const i = db.games.findIndex((g) => g.slug === slug);
-      const merged = { ...(i >= 0 ? db.games[i] : { wishlists: 0, downloads: 0, versions: [], builds: {} }), ...b, slug };
+      const previous = i >= 0 ? db.games[i] : null;
+      const merged = { ...(previous || { wishlists: 0, downloads: 0, versions: [], builds: {} }), ...b, slug };
       if (i >= 0) db.games[i] = merged; else db.games.push(merged);
+      if ((!previous || !['released','early-access'].includes(previous.status)) && ['released','early-access'].includes(merged.status)) queueLaunchNotifications(merged, merged.currentVersion || 'launch');
       await save(); return send(res, 200, { ok: true, game: merged });
     }
     if (m === 'DELETE' && seg[1] === 'game' && seg[2]) {
