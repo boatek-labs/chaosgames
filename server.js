@@ -194,7 +194,7 @@ async function serveBuild(req, res, slug, platform) {
   const build = game?.builds?.[platform];
   if (!build) return send(res, 404, { error: 'No build for this platform' });
   if (build.url) { // external host (itch.io, Play Store, GitHub releases…)
-    game.downloads = (game.downloads || 0) + 1; await save();
+    game.downloads = (game.downloads || 0) + 1; build.downloads = (build.downloads || 0) + 1; await save();
     res.writeHead(302, { Location: build.url }); return res.end();
   }
   if (!build.file) return send(res, 404, { error: 'Build not uploaded yet' });
@@ -342,7 +342,7 @@ async function api(req, res, url) {
   // ---- admin
   if (seg[0] === 'admin') {
     if (!isAdmin(req)) return send(res, 401, { error: 'Wrong admin key' });
-    if (m === 'GET' && seg[1] === 'inbox') {
+    if (m === 'GET' && seg[1] === 'analytics') {\n      return send(res, 200, { generatedAt: now(), games: db.games.map((g) => ({ slug:g.slug, title:g.title, downloads:g.downloads || 0, wishlists:g.wishlists || 0, platforms:Object.entries(g.builds || {}).map(([platform,b]) => ({ platform, downloads:b.downloads || 0, status:b.status || 'planned' })) })) });\n    }\n    if (m === 'GET' && seg[1] === 'inbox') {
       const { applications, bugs, messages, subscribers, wishlistEmails } = db;
       return send(res, 200, { applications, bugs, messages, subscribers, wishlistEmails });
     }
