@@ -283,6 +283,7 @@
           <p>${esc(g.description)}</p>
           <div class="kv"><div><small>Current version</small><b>${esc(g.currentVersion)}</b></div><div><small>Release</small><b>${/^\d{4}-/.test(g.releaseDate) ? fmtDate(g.releaseDate) : esc(g.releaseDate || 'TBA')}</b></div><div><small>Genre</small><b>${esc((g.genre || []).join(', '))}</b></div><div><small>Wishlists</small><b>${fmtNum(g.wishlists || 0)}</b></div></div>
           ${g.features ? `<ul class="ticks">${g.features.map((f) => `<li>${icon('check')}${esc(f)}</li>`).join('')}</ul>` : ''}
+          ${g.screenshots?.length ? `<h4>Gallery</h4><div class="gm__gallery">${g.screenshots.map((src, i) => `<img src="${esc(src)}" alt="${esc(g.title)} screenshot ${i + 1}" loading="lazy">`).join('')}</div>` : ''}
           ${g.characters ? `<h4>Runners</h4><div class="chars">${g.characters.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>` : ''}
         </section>
         <section data-pane="1" hidden>
@@ -408,8 +409,8 @@
   function wireNav() {
     const nav = $('#nav');
     addEventListener('scroll', () => nav.classList.toggle('is-scrolled', scrollY > 10), { passive: true });
-    $('#burger').onclick = () => { const o = nav.classList.toggle('is-menu'); $('#burger').setAttribute('aria-expanded', o); };
-    $$('.nav__links a').forEach((a) => a.addEventListener('click', () => nav.classList.remove('is-menu')));
+    $('#burger').onclick = () => { const o = nav.classList.toggle('is-menu'); $('#burger').setAttribute('aria-expanded', o); if (o) $('#nav').querySelector('.nav__links a')?.focus({preventScroll:true}); };\n    document.addEventListener('click', (e) => { if (nav.classList.contains('is-menu') && !e.target.closest('#nav')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); } });\n    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('is-menu')) { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); $('#burger').focus(); } });
+    $('.nav__links a').forEach((a) => a.addEventListener('click', () => { nav.classList.remove('is-menu'); $('#burger').setAttribute('aria-expanded','false'); }));
     const links = $$('.nav__links a');
     const spy = new IntersectionObserver((ens) => ens.forEach((en) => {
       if (en.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '#' + en.target.id));
@@ -445,7 +446,7 @@
   $('#openSearch').onclick = openSearch;
   $('#searchBox').addEventListener('click', (e) => { if (e.target.id === 'searchBox') closeAll(); else if (e.target.closest('a')) closeAll(); });
   $('#searchInput').addEventListener('input', (e) => renderSearch(e.target.value));
-  $('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('#searchResults a'); if (a) { a.click(); location.hash = a.getAttribute('href'); } } });
+  $('#searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const a = $('#searchResults a'); if (a) { const href=a.getAttribute('href'); closeAll(); location.hash = href; } }\n    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const items=$('#searchResults a'); if (!items.length) return; e.preventDefault(); const i=items.indexOf(document.activeElement); items[(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus(); } });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeAll();
     if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
