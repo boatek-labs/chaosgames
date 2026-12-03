@@ -342,7 +342,10 @@ async function api(req, res, url) {
   // ---- admin
   if (seg[0] === 'admin') {
     if (!isAdmin(req)) return send(res, 401, { error: 'Wrong admin key' });
-    if (m === 'GET' && seg[1] === 'analytics') {\n      return send(res, 200, { generatedAt: now(), games: db.games.map((g) => ({ slug:g.slug, title:g.title, downloads:g.downloads || 0, wishlists:g.wishlists || 0, platforms:Object.entries(g.builds || {}).map(([platform,b]) => ({ platform, downloads:b.downloads || 0, status:b.status || 'planned' })) })) });\n    }\n    if (m === 'GET' && seg[1] === 'inbox') {
+    if (m === 'GET' && seg[1] === 'analytics') {
+      return send(res, 200, { generatedAt: now(), games: db.games.map((g) => ({ slug:g.slug, title:g.title, downloads:g.downloads || 0, wishlists:g.wishlists || 0, platforms:Object.entries(g.builds || {}).map(([platform,b]) => ({ platform, downloads:b.downloads || 0, status:b.status || 'planned' })) })) });
+    }
+    if (m === 'GET' && seg[1] === 'inbox') {
       const { applications, bugs, messages, subscribers, wishlistEmails } = db;
       return send(res, 200, { applications, bugs, messages, subscribers, wishlistEmails });
     }
