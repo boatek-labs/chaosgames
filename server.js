@@ -55,9 +55,9 @@ function loadLocalDb() {
 }
 
 async function loadDb() {
-  if (!SERVERLESS) return;
   if (!DATABASE_URL) {
-    throw Object.assign(new Error('DATABASE_URL is not configured'), { status: 503 });
+    if (SERVERLESS) throw Object.assign(new Error('DATABASE_URL is not configured'), { status: 503 });
+    return;
   }
   if (!sql) {
     const { neon } = require('@neondatabase/serverless');
@@ -84,7 +84,7 @@ async function loadDb() {
 }
 
 async function save() {
-  if (SERVERLESS) {
+  if (DATABASE_URL) {
     const rows = await sql`UPDATE chaos_games_state
       SET data = ${JSON.stringify(db)}::jsonb,
           revision = revision + 1,
@@ -408,7 +408,7 @@ async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
     if (url.pathname.startsWith('/api/')) {
-      if (SERVERLESS) await loadDb();
+      if (SERVERLESS || DATABASE_URL) await loadDb();
       return await api(req, res, url);
     }
     if (url.pathname === '/admin') return serveStatic(req, res, '/admin.html');
