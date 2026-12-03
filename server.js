@@ -19,7 +19,8 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 const SEED_FILE = path.join(DATA_DIR, 'seed.json');
 const BUILDS = path.join(ROOT, 'builds');
 const PORT = Number(process.env.PORT) || 3000;
-const ADMIN_KEY = process.env.ADMIN_KEY || 'change-me-now';
+const ADMIN_KEY = process.env.ADMIN_KEY || (process.env.VERCEL ? '' : 'change-me-now');
+const SERVERLESS = Boolean(process.env.VERCEL);
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB per build
 
 const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'web'];
@@ -34,14 +35,22 @@ const MIME = {
 
 /* ---------------- tiny JSON database ---------------- */
 let db;
+const SEED_DATA = require('./data/seed.json');
 function loadDb() {
-  if (!fs.existsSync(DB_FILE)) fs.copyFileSync(SEED_FILE, DB_FILE);
-  db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  // Vercel functions have a read-only deployment filesystem. Load the bundled
+  // seed data there; local development keeps its editable JSON database.
+  const source = !SERVERLESS && fs.existsSync(DB_FILE) ? DB_FILE : null;
+  db = source
+    ? JSON.parse(fs.readFileSync(source, 'utf8'))
+    : JSON.parse(JSON.stringify(SEED_DATA));
   for (const k of ['applications', 'bugs', 'messages', 'subscribers', 'wishlistEmails'])
     db[k] = db[k] || [];
 }
 let saveTimer = null;
 function save() {
+  // Mutations need durable storage. Never attempt writes to Vercel's
+  // read-only function bundle or pretend ephemeral memory is persistent.
+  if (SERVERLESS) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     const tmp = DB_FILE + '.tmp';
@@ -99,6 +108,7 @@ function limited(req, max = 12, windowMs = 60_000) {
 setInterval(() => hits.clear(), 10 * 60_000).unref();
 
 function isAdmin(req) {
+  if (!ADMIN_KEY) return false;
   const k = req.headers['x-admin-key'] || '';
   const a = Buffer.from(String(k)); const b = Buffer.from(ADMIN_KEY);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -201,6 +211,11 @@ async function uploadBuild(req, res, q) {
 async function api(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '');
   const m = req.method;
+  if (SERVERLESS && !['GET', 'HEAD', 'OPTIONS'].includes(m)) {
+    return send(res, 503, {
+      error: 'This action needs persistent storage. Configure a database before enabling forms or admin changes on Vercel.'
+    });
+  }
   const seg = p.split('/').slice(2); // after /api
 
   // ---- public reads
@@ -341,23 +356,32 @@ function cmpVer(a = '0', b = '0') {
 
 /* ---------------- boot ---------------- */
 loadDb();
-fs.mkdirSync(BUILDS, { recursive: true });
-exportPublic();
+if (!SERVERLESS) {
+  fs.mkdirSync(BUILDS, { recursive: true });
+  exportPublic().catch((error) => console.error('Could not export public data:', error));
+}
 
-http.createServer(async (req, res) => {
+async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
-    if (url.pathname.startsWith('/admin') && url.pathname === '/admin') return serveStatic(req, res, '/admin.html');
+    if (url.pathname === '/admin') return serveStatic(req, res, '/admin.html');
     return await serveStatic(req, res, url.pathname);
   } catch (e) {
     if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Server error' });
     if (!e.status) console.error(e);
   }
-}).listen(PORT, () => {
-  console.log(`\n  CHAOS GAMES  —  Dream / Create / Play`);
-  console.log(`  Site:   http://localhost:${PORT}`);
-  console.log(`  Admin:  http://localhost:${PORT}/admin`);
-  if (ADMIN_KEY === 'change-me-now') console.log('  ⚠  Set ADMIN_KEY before going live:  ADMIN_KEY=yourSecret node server.js');
-  console.log('');
-});
+}
+
+module.exports = handler;
+
+// Local Node/Termux development server. Vercel imports the handler above.
+if (require.main === module) {
+  http.createServer(handler).listen(PORT, () => {
+    console.log(`\\n  CHAOS GAMES  —  Dream / Create / Play`);
+    console.log(`  Site:   http://localhost:${PORT}`);
+    console.log(`  Admin:  http://localhost:${PORT}/admin`);
+    if (ADMIN_KEY === 'change-me-now') console.log('  ⚠  Set ADMIN_KEY before going live:  ADMIN_KEY=yourSecret node server.js');
+    console.log('');
+  });
+}
