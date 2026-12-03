@@ -192,7 +192,8 @@ function publicUser(user) {
 function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
 }
-function queueLaunchNotifications(game, version) {\n  if (process.env.DISCORD_WEBHOOK_URL) fetch(process.env.DISCORD_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'Chaos Games release: '+game.title+' '+version})}).catch(()=>{});
+function queueLaunchNotifications(game, version) {
+  if (process.env.DISCORD_WEBHOOK_URL) fetch(process.env.DISCORD_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'Chaos Games release: '+game.title+' '+version})}).catch(()=>{});
   const recipients = new Set();
   for (const item of db.wishlistEmails) if (item.slug === game.slug) recipients.add(String(item.email).toLowerCase());
   for (const user of db.users) if (user.notifyLaunch !== false && (user.wishlistSlugs || []).includes(game.slug)) recipients.add(String(user.email).toLowerCase());
