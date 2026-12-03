@@ -21,6 +21,10 @@ const BUILDS = path.join(ROOT, 'builds');
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || (process.env.VERCEL ? '' : 'change-me-now');
 const SERVERLESS = Boolean(process.env.VERCEL);
+const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
+let sql;
+let dbRevision = 0;
+let dbReady;
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB per build
 
 const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'web'];
@@ -36,28 +40,71 @@ const MIME = {
 /* ---------------- tiny JSON database ---------------- */
 let db;
 const SEED_DATA = require('./data/seed.json');
-function loadDb() {
-  // Vercel functions have a read-only deployment filesystem. Load the bundled
-  // seed data there; local development keeps its editable JSON database.
-  const source = !SERVERLESS && fs.existsSync(DB_FILE) ? DB_FILE : null;
-  db = source
-    ? JSON.parse(fs.readFileSync(source, 'utf8'))
-    : JSON.parse(JSON.stringify(SEED_DATA));
-  for (const k of ['applications', 'bugs', 'messages', 'subscribers', 'wishlistEmails'])
-    db[k] = db[k] || [];
+const COLLECTIONS = ['applications', 'bugs', 'messages', 'subscribers', 'wishlistEmails'];
+
+function normalizeDb(data) {
+  for (const key of COLLECTIONS) data[key] = data[key] || [];
+  return data;
 }
-let saveTimer = null;
-function save() {
-  // Mutations need durable storage. Never attempt writes to Vercel's
-  // read-only function bundle or pretend ephemeral memory is persistent.
-  if (SERVERLESS) return;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    const tmp = DB_FILE + '.tmp';
-    await fsp.writeFile(tmp, JSON.stringify(db, null, 2));
-    await fsp.rename(tmp, DB_FILE);
-    await exportPublic();
-  }, 150);
+
+function loadLocalDb() {
+  const source = fs.existsSync(DB_FILE) ? DB_FILE : null;
+  db = normalizeDb(source
+    ? JSON.parse(fs.readFileSync(source, 'utf8'))
+    : JSON.parse(JSON.stringify(SEED_DATA)));
+}
+
+async function loadDb() {
+  if (!SERVERLESS) return;
+  if (!DATABASE_URL) {
+    throw Object.assign(new Error('DATABASE_URL is not configured'), { status: 503 });
+  }
+  if (!sql) {
+    const { neon } = require('@neondatabase/serverless');
+    sql = neon(DATABASE_URL);
+  }
+  if (!dbReady) {
+    dbReady = (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS chaos_games_state (
+        id SMALLINT PRIMARY KEY CHECK (id = 1),
+        revision BIGINT NOT NULL DEFAULT 1,
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`;
+      await sql`INSERT INTO chaos_games_state (id, revision, data)
+        VALUES (1, 1, ${JSON.stringify(SEED_DATA)}::jsonb)
+        ON CONFLICT (id) DO NOTHING`;
+    })();
+  }
+  await dbReady;
+  const rows = await sql`SELECT revision, data FROM chaos_games_state WHERE id = 1`;
+  if (!rows.length) throw new Error('Chaos Games database state row is missing');
+  dbRevision = Number(rows[0].revision);
+  db = normalizeDb(rows[0].data);
+}
+
+async function save() {
+  if (SERVERLESS) {
+    const rows = await sql`UPDATE chaos_games_state
+      SET data = ${JSON.stringify(db)}::jsonb,
+          revision = revision + 1,
+          updated_at = NOW()
+      WHERE id = 1 AND revision = ${dbRevision}
+      RETURNING revision`;
+    if (!rows.length) {
+      throw Object.assign(
+        new Error('Another request changed the database. Reload and try again.'),
+        { status: 409 }
+      );
+    }
+    dbRevision = Number(rows[0].revision);
+    return;
+  }
+
+  const tmp = DB_FILE + '.tmp';
+  await fsp.writeFile(tmp, JSON.stringify(db, null, 2));
+  await fsp.rename(tmp, DB_FILE);
+  await exportPublic();
 }
 /** Public snapshot so the front-end still works on static hosting (GitHub Pages, Netlify…) */
 function publicData() {
@@ -147,7 +194,7 @@ async function serveBuild(req, res, slug, platform) {
   const build = game?.builds?.[platform];
   if (!build) return send(res, 404, { error: 'No build for this platform' });
   if (build.url) { // external host (itch.io, Play Store, GitHub releases…)
-    game.downloads = (game.downloads || 0) + 1; save();
+    game.downloads = (game.downloads || 0) + 1; await save();
     res.writeHead(302, { Location: build.url }); return res.end();
   }
   if (!build.file) return send(res, 404, { error: 'Build not uploaded yet' });
@@ -170,13 +217,14 @@ async function serveBuild(req, res, slug, platform) {
   }
   game.downloads = (game.downloads || 0) + 1;
   build.downloads = (build.downloads || 0) + 1;
-  save();
+  await save();
   res.writeHead(200, { ...headers, 'Content-Length': st.size });
   fs.createReadStream(file).pipe(res);
 }
 
 /* admin: stream an uploaded build straight to disk while hashing it */
 async function uploadBuild(req, res, q) {
+  if (SERVERLESS) return send(res, 501, { error: 'Build uploads need durable object storage; use an external release URL for now.' });
   const game = findGame(q.get('slug'));
   const platform = q.get('platform');
   const version = clean(q.get('version'), 30);
@@ -201,7 +249,7 @@ async function uploadBuild(req, res, q) {
       status: 'available', version, file: path.relative(BUILDS, dest).split(path.sep).join('/'),
       filename, size, sha256: hash.digest('hex'), uploadedAt: now(), url: undefined,
     };
-    save();
+    await save();
     send(res, 200, { ok: true, build: game.builds[platform] });
   });
   out.on('error', (e) => send(res, 500, { error: e.message }));
@@ -211,11 +259,6 @@ async function uploadBuild(req, res, q) {
 async function api(req, res, url) {
   const p = url.pathname.replace(/\/+$/, '');
   const m = req.method;
-  if (SERVERLESS && !['GET', 'HEAD', 'OPTIONS'].includes(m)) {
-    return send(res, 503, {
-      error: 'This action needs persistent storage. Configure a database before enabling forms or admin changes on Vercel.'
-    });
-  }
   const seg = p.split('/').slice(2); // after /api
 
   // ---- public reads
@@ -261,12 +304,12 @@ async function api(req, res, url) {
       g.wishlists = Math.max(0, (g.wishlists || 0) + delta);
       if (b.email && emailOk(b.email) && !db.wishlistEmails.some((w) => w.email === b.email && w.slug === g.slug))
         db.wishlistEmails.push({ slug: g.slug, email: clean(b.email, 254), at: now() });
-      save(); return send(res, 200, { ok: true, wishlists: g.wishlists });
+      await save(); return send(res, 200, { ok: true, wishlists: g.wishlists });
     }
     if (seg[0] === 'newsletter') {
       if (!emailOk(b.email)) return send(res, 400, { error: 'Please enter a valid email.' });
       if (!db.subscribers.some((s) => s.email === b.email)) db.subscribers.push({ email: clean(b.email, 254), at: now() });
-      save(); return send(res, 200, { ok: true });
+      await save(); return send(res, 200, { ok: true });
     }
     if (seg[0] === 'apply') {
       const role = db.roles.find((r) => r.id === b.role);
@@ -278,7 +321,7 @@ async function api(req, res, url) {
         location: clean(b.location, 120), availability: clean(b.availability, 60),
         tools: clean(b.tools, 400), message: clean(b.message, 3000),
       });
-      save(); return send(res, 200, { ok: true });
+      await save(); return send(res, 200, { ok: true });
     }
     if (seg[0] === 'bug') {
       if (!clean(b.description) || !findGame(b.game)) return send(res, 400, { error: 'Pick a game and describe the bug.' });
@@ -287,12 +330,12 @@ async function api(req, res, url) {
         version: clean(b.version, 30), severity: clean(b.severity, 20), device: clean(b.device, 200),
         description: clean(b.description, 4000), email: emailOk(b.email) ? b.email : '',
       });
-      save(); return send(res, 200, { ok: true, ticket: db.bugs[0].id });
+      await save(); return send(res, 200, { ok: true, ticket: db.bugs[0].id });
     }
     if (seg[0] === 'contact') {
       if (!clean(b.name) || !emailOk(b.email) || !clean(b.message)) return send(res, 400, { error: 'All fields are required.' });
       db.messages.unshift({ id: id(), at: now(), topic: clean(b.topic, 40), name: clean(b.name, 120), email: b.email, message: clean(b.message, 4000) });
-      save(); return send(res, 200, { ok: true });
+      await save(); return send(res, 200, { ok: true });
     }
   }
 
@@ -311,7 +354,7 @@ async function api(req, res, url) {
       g.versions.unshift({ version: clean(b.version, 30), date: now().slice(0, 10), channel: clean(b.channel || 'stable', 20),
         notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
       g.currentVersion = clean(b.version, 30); g.updatedAt = now();
-      save(); return send(res, 200, { ok: true, game: g });
+      await save(); return send(res, 200, { ok: true, game: g });
     }
     if (m === 'POST' && seg[1] === 'game') { // create or update a game (whole object)
       const b = await readJson(req, 256 * 1024);
@@ -319,27 +362,27 @@ async function api(req, res, url) {
       const i = db.games.findIndex((g) => g.slug === slug);
       const merged = { ...(i >= 0 ? db.games[i] : { wishlists: 0, downloads: 0, versions: [], builds: {} }), ...b, slug };
       if (i >= 0) db.games[i] = merged; else db.games.push(merged);
-      save(); return send(res, 200, { ok: true, game: merged });
+      await save(); return send(res, 200, { ok: true, game: merged });
     }
     if (m === 'DELETE' && seg[1] === 'game' && seg[2]) {
-      db.games = db.games.filter((g) => g.slug !== seg[2]); save(); return send(res, 200, { ok: true });
+      db.games = db.games.filter((g) => g.slug !== seg[2]); await save(); return send(res, 200, { ok: true });
     }
     if (m === 'POST' && seg[1] === 'role') {
       const b = await readJson(req); const rid = slugify(b.id || b.title);
       const i = db.roles.findIndex((r) => r.id === rid);
       const role = { ...(i >= 0 ? db.roles[i] : { open: true }), ...b, id: rid };
       if (i >= 0) db.roles[i] = role; else db.roles.push(role);
-      save(); return send(res, 200, { ok: true, role });
+      await save(); return send(res, 200, { ok: true, role });
     }
     if (m === 'POST' && seg[1] === 'post') {
       const b = await readJson(req, 128 * 1024);
       db.posts.unshift({ id: id(), date: now().slice(0, 10), title: clean(b.title, 160), tag: clean(b.tag, 30), game: clean(b.game, 80), body: clean(b.body, 8000) });
-      save(); return send(res, 200, { ok: true });
+      await save(); return send(res, 200, { ok: true });
     }
     if (m === 'PATCH' && ['applications', 'bugs'].includes(seg[1]) && seg[2]) {
       const b = await readJson(req); const item = db[seg[1]].find((x) => x.id === seg[2]);
       if (!item) return send(res, 404, { error: 'Not found' });
-      item.status = clean(b.status, 30); item.note = clean(b.note ?? item.note, 1000); save();
+      item.status = clean(b.status, 30); item.note = clean(b.note ?? item.note, 1000); await save();
       return send(res, 200, { ok: true, item });
     }
     if (m === 'GET' && seg[1] === 'export') return send(res, 200, db, { 'Content-Disposition': 'attachment; filename="chaos-db-backup.json"' });
@@ -355,8 +398,8 @@ function cmpVer(a = '0', b = '0') {
 }
 
 /* ---------------- boot ---------------- */
-loadDb();
 if (!SERVERLESS) {
+  loadLocalDb();
   fs.mkdirSync(BUILDS, { recursive: true });
   exportPublic().catch((error) => console.error('Could not export public data:', error));
 }
@@ -364,7 +407,10 @@ if (!SERVERLESS) {
 async function handler(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (url.pathname.startsWith('/api/')) {
+      if (SERVERLESS) await loadDb();
+      return await api(req, res, url);
+    }
     if (url.pathname === '/admin') return serveStatic(req, res, '/admin.html');
     return await serveStatic(req, res, url.pathname);
   } catch (e) {
