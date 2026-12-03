@@ -525,7 +525,7 @@ async function api(req, res, url) {
       item.status = clean(b.status, 30); item.note = clean(b.note ?? item.note, 1000); await save();
       return send(res, 200, { ok: true, item });
     }
-    if (m === 'GET' && seg[1] === 'export') return send(res, 200, db, { 'Content-Disposition': 'attachment; filename="chaos-db-backup.json"' });
+    if (m === 'GET' && seg[1] === 'export') { const backup = { ...db, users: db.users.map(publicUser), sessions: [] }; return send(res, 200, backup, { 'Content-Disposition': 'attachment; filename="chaos-db-backup.json"' }); }
   }
   return send(res, 404, { error: 'No such endpoint' });
 }
