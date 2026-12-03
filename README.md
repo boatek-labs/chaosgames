@@ -68,7 +68,7 @@ npm run reset
 
 ## Player accounts and launch notifications
 
-Player accounts use scrypt password hashes and random, hashed server-side session tokens stored in the Neon state database. The browser receives an HttpOnly, SameSite=Lax session cookie. Accounts can keep a wishlist synced across devices and control launch-notification preferences.
+Player accounts use scrypt password hashes and random, hashed server-side session tokens stored in the Neon state database. The browser receives an HttpOnly, SameSite=Lax session cookie. Accounts can keep a wishlist synced across devices and control launch-notification preferences. Signed-in users can change their password after confirming the current password, and can revoke other active sessions. Password changes automatically revoke other sessions while preserving the current session. Registration asks users to confirm their password; account screens show whether email verification is still pending.
 
 Email delivery is intentionally not enabled yet. Game launch and version notification recipients are placed in the persistent admin notification queue. The admin panel's **Launch queue** tab shows pending deliveries. No email is sent until SMTP is configured and a delivery worker is added.
 
@@ -80,4 +80,4 @@ Planned Vercel environment variables for the SMTP integration:
 - `SMTP_PASS` (sensitive)
 - `SMTP_FROM`
 
-Do not add SMTP credentials to source control. Account email verification and password reset will also be enabled alongside the SMTP delivery integration.
+Do not add SMTP credentials to source control. Account email verification and password-reset delivery remain deferred until SMTP is configured. Do not treat an unverified address as verified; do not promise password recovery until the mail flow is implemented and tested.
