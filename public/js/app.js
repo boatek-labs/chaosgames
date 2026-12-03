@@ -26,7 +26,7 @@
   const BUILD_STATUS = { available: 'Available', beta: 'Beta', 'coming-soon': 'Coming soon', planned: 'Planned' };
   const playable = (g) => g.status === 'released' || g.status === 'early-access';
 
-  let SITE = null, LIVE = false;
+  let SITE = null, LIVE = false, ACCOUNT = null;
   let wish = new Set(store.get('cg-wishlist', []));
 
   /* ---------- data ---------- */
@@ -49,6 +49,17 @@
     return j;
   }
 
+  async function accountRequest(path, options = {}) {
+    const r = await fetch('/api/' + path, { credentials: 'same-origin', ...options, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Account request failed'); return j;
+  }
+  async function initAccount() {
+    try { const data=await accountRequest('auth/me'); ACCOUNT=data.user; if(ACCOUNT) { const previous=[...wish]; const merged=[...new Set([...(ACCOUNT.wishlistSlugs||[]),...previous])]; const result=await accountRequest('account/wishlist',{method:'POST',body:JSON.stringify({slugs:merged})}); wish=new Set(result.wishlistSlugs||[]); store.set('cg-wishlist',[...wish]); ACCOUNT.wishlistSlugs=[...wish]; SITE.games.forEach((g)=>{if(previous.includes(g.slug)&&!(data.user.wishlistSlugs||[]).includes(g.slug))g.wishlists=(g.wishlists||0)+1;}); } } catch { ACCOUNT=null; }
+    updateAccountButton(); updateWishBadge();
+  }
+  function updateAccountButton(){const b=$('#openAccount');if(b)b.textContent=ACCOUNT?(ACCOUNT.name.split(/\\s+/)[0]||'Account'):'Sign in';}
+  function renderAccount(){const signed=$('#accountSignedIn'),forms=$('#accountForms');if(ACCOUNT){forms.hidden=true;signed.hidden=false;signed.innerHTML='<div class="account-profile"><span class="account-avatar">'+esc(ACCOUNT.name.slice(0,1).toUpperCase())+'</span><div><b>'+esc(ACCOUNT.name)+'</b><small>'+esc(ACCOUNT.email)+'</small></div></div><div class="account-settings"><label><input type="checkbox" id="accountNotify" '+(ACCOUNT.notifyLaunch!==false?'checked':'')+'> Email me when wishlisted games launch</label><p class="fine">Launch emails are queued and will be sent after studio email delivery is configured.</p></div><button class="btn btn--line-ink" id="accountLogout" type="button">Sign out</button>';$('#accountNotify').onchange=async(e)=>{try{const r=await accountRequest('account/preferences',{method:'PATCH',body:JSON.stringify({notifyLaunch:e.target.checked})});ACCOUNT=r.user;toast('Preference saved');}catch(err){e.target.checked=!e.target.checked;toast(err.message);}};$('#accountLogout').onclick=async()=>{try{await accountRequest('auth/logout',{method:'POST',body:'{}'});ACCOUNT=null;renderAccount();updateAccountButton();toast('Signed out');}catch(err){toast(err.message);}};}else{signed.hidden=true;forms.hidden=false;}}
+  async function accountSubmit(form,mode){const msg=$('.form__msg',form),button=$('button[type=submit]',form),payload=Object.fromEntries(new FormData(form));button.disabled=true;msg.textContent=mode==='register'?'Creating account…':'Signing in…';try{const result=await accountRequest('auth/'+mode,{method:'POST',body:JSON.stringify(payload)});ACCOUNT=result.user;await initAccount();renderAccount();updateAccountButton();form.reset();msg.textContent='';toast(result.emailSetupPending?'Account created. Email verification will be enabled later.':'Signed in. Wishlist synced.');}catch(err){msg.className='form__msg is-err';msg.textContent=err.message;}finally{button.disabled=false;}}
   /* ---------- helpers ---------- */
   function detectOS() {
     const ua = navigator.userAgent;
@@ -283,6 +294,7 @@
           <p>${esc(g.description)}</p>
           <div class="kv"><div><small>Current version</small><b>${esc(g.currentVersion)}</b></div><div><small>Release</small><b>${/^\d{4}-/.test(g.releaseDate) ? fmtDate(g.releaseDate) : esc(g.releaseDate || 'TBA')}</b></div><div><small>Genre</small><b>${esc((g.genre || []).join(', '))}</b></div><div><small>Wishlists</small><b>${fmtNum(g.wishlists || 0)}</b></div></div>
           ${g.features ? `<ul class="ticks">${g.features.map((f) => `<li>${icon('check')}${esc(f)}</li>`).join('')}</ul>` : ''}
+          ${g.trailer && /^https:\/\//i.test(g.trailer) ? `<p class="trailer-link"><a class="btn btn--line-ink btn--sm" href="${esc(g.trailer)}" target="_blank" rel="noopener noreferrer">${icon('play')}Watch trailer ↗</a></p>` : ''}
           ${g.screenshots?.length ? `<h4>Gallery</h4><div class="gm__gallery">${g.screenshots.map((src, i) => `<img src="${esc(src)}" alt="${esc(g.title)} screenshot ${i + 1}" loading="lazy">`).join('')}</div>` : ''}
           ${g.characters ? `<h4>Runners</h4><div class="chars">${g.characters.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>` : ''}
         </section>
@@ -298,6 +310,7 @@
           <p class="verify-note">After downloading, compare the full SHA-256 fingerprint with a checksum calculated on your device. Windows: <code>Get-FileHash filename -Algorithm SHA256</code>. Linux: <code>sha256sum filename</code>. On Android, use a trusted checksum utility.</p>
         </section>
         <section data-pane="2" hidden>
+          <label class="history-search">Search version history<input type="search" data-history-search placeholder="Search versions and patch notes…"></label>
           ${(g.versions || []).length ? `<ol class="timeline">${g.versions.map((v, i) => `<li ${i === 0 ? 'class="is-latest"' : ''}><div class="timeline__h"><b>v${esc(v.version)}</b>${i === 0 ? '<span class="status status--ok">Latest</span>' : ''}${v.channel && v.channel !== 'stable' ? `<span class="tag">${esc(v.channel)}</span>` : ''}<time>${fmtDate(v.date)}</time></div><ul>${v.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></li>`).join('')}</ol>` : '<p class="muted">No versions published yet.</p>'}
         </section>
         <section data-pane="3" hidden>
@@ -338,7 +351,7 @@
       e.preventDefault(); const email = f.email.value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email');
       for (const slug of wish) await post('wishlist', { slug, email, notifyOnly: true }).catch(() => {});
-      store.set('cg-wish-email', email); toast("Done. We'll email you at launch."); f.reset();
+      try { await accountRequest('notifications/subscribe',{method:'POST',body:JSON.stringify({email,slugs:[...wish]})}); store.set('cg-wish-email',email); toast('Saved. Launch emails will start after email delivery is configured.'); f.reset(); } catch(err) { toast(err.message); }
     };
   }
   function updateWishBadge() { const b = $('#wishCount'); b.textContent = wish.size; b.hidden = !wish.size; }
@@ -355,7 +368,8 @@
       else b.innerHTML = icon(on ? 'heart-fill' : 'heart');
     });
     toast(on ? `${g.title} added to your wishlist` : `${g.title} removed from your wishlist`);
-    post('wishlist', { slug, remove: !on }).catch(() => {});
+    if (ACCOUNT) accountRequest('account/wishlist',{method:'POST',body:JSON.stringify({slug,remove:!on})}).then((r)=>{ACCOUNT.wishlistSlugs=r.wishlistSlugs;}).catch((err)=>toast(err.message));
+    else post('wishlist', { slug, remove: !on }).catch(() => {});
     if ($('#wishDrawer').classList.contains('is-open')) openDrawer();
   }
 
@@ -446,6 +460,11 @@
     }
   });
   $('#openWishlist').onclick = openDrawer;
+  $('#openAccount').onclick = () => { renderAccount(); showModal('#accountModal'); };
+  $('#accountLoginForm').onsubmit = (e) => { e.preventDefault(); accountSubmit(e.currentTarget,'login'); };
+  $('#accountRegisterForm').onsubmit = (e) => { e.preventDefault(); accountSubmit(e.currentTarget,'register'); };
+  $('[data-account-mode]').forEach((b) => b.onclick = () => { const mode=b.dataset.accountMode; $('#accountLoginForm').hidden=mode!=='login'; $('#accountRegisterForm').hidden=mode!=='register'; $('[data-account-mode]').forEach((x)=>x.classList.toggle('is-active',x===b)); });
+  $('#gameModalBody').addEventListener('input',(e)=>{ if(!e.target.matches('[data-history-search]')) return; const q=e.target.value.toLowerCase(); $('.timeline > li').forEach((li)=>li.hidden=!li.textContent.toLowerCase().includes(q)); });
   $('#openSearch').onclick = openSearch;
   $('#searchBox').addEventListener('click', (e) => { if (e.target.id === 'searchBox') closeAll(); else if (e.target.closest('a')) closeAll(); });
   $('#searchInput').addEventListener('input', (e) => renderSearch(e.target.value));
@@ -463,6 +482,7 @@
     ChaosArt.plexus($('#plexus'));
     wireNav();
     try { await load(); } catch { toast('Could not load game data'); return; }
+    await initAccount();
     renderHero(); renderSpotlight(); renderGames(); renderDownloads(); renderUpcoming();
     renderStudio(); renderRoles(); renderPosts(); renderFaq(); updateWishBadge();
     wireForm('#bugForm', 'bug', (r) => `Thanks! Ticket #${r.ticket} created.`);
