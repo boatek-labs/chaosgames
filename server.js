@@ -176,11 +176,12 @@ function sessionUser(req) {
   return db.users.find((u) => u.id === session.userId) || null;
 }
 function setSessionCookie(res, token, maxAge = 60 * 60 * 24 * 30) {
-  res.setHeader('Set-Cookie', `cg_session=${encodeURIComponent(token)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${maxAge}`);
+  const secure = SERVERLESS ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `cg_session=${encodeURIComponent(token)}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${maxAge}`);
 }
 function createSession(user) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.sessions = db.sessions.filter((s) => s.userId !== user.id && new Date(s.expiresAt) > new Date());
+  db.sessions = db.sessions.filter((s) => new Date(s.expiresAt) > new Date());
   db.sessions.push({ id: id(), userId: user.id, tokenHash: crypto.createHash('sha256').update(token).digest('hex'), createdAt: now(), expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() });
   return token;
 }
