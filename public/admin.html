@@ -21,4 +21,77 @@
   .a-card h3 { font-size: 1.05rem; margin-bottom: 6px; }
   .a-card p, .a-card small { color: var(--muted-d); font-size: .86rem; }
   .a-card a { color: var(--cyan); }
-  .a-meta { display: flex; flex-wrap: wrap; gap: 8p¶»§q«^
+  .a-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .dark-form .form label { color: var(--muted-d); }
+  .dark-form .form input, .dark-form .form select, .dark-form .form textarea { background: var(--ink-2); border-color: var(--line-d); color: #fff; }
+  .a-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .a-stats div { background: var(--ink-3); border: 1px solid var(--line-d); border-radius: 14px; padding: 14px 16px; }
+  .a-stats b { font: 700 1.7rem var(--f-display); display: block; }
+  .a-stats small { color: var(--muted-d); }
+  .prog { height: 8px; border-radius: 4px; background: var(--ink-2); overflow: hidden; margin-top: 8px; }
+  .prog i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .2s; }
+  .login { max-width: 420px; margin: 14vh auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-d); }
+  th { color: var(--muted-d); font-weight: 500; }
+  select.inline { background: var(--ink-2); color: #fff; border: 1px solid var(--line-d); border-radius: 8px; padding: 4px 8px; font: inherit; }
+  textarea.code { font: 400 .8rem ui-monospace, Menlo, monospace; min-height: 380px; }
+
+  @media (max-width: 640px) {
+    .a-wrap { width: calc(100% - 24px); padding: 18px 0 36px; }
+    .a-top { align-items: flex-start; gap: 12px; }
+    .a-top img { height: 38px; max-width: 150px; }
+    .a-top > div { flex-wrap: wrap; justify-content: flex-start; }
+    .a-grid { grid-template-columns: minmax(0, 1fr); }
+    .a-card { min-width: 0; padding: 16px; border-radius: 15px; }
+    .a-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .a-stats div { min-width: 0; padding: 12px; }
+    .a-stats b { font-size: 1.4rem; }
+    .a-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 2px 1px 8px; margin-right: -12px; }
+    .a-tabs button { flex: 0 0 auto; padding: 9px 13px; }
+    .login { margin: 8vh auto 0; }
+    .form .row2 { grid-template-columns: 1fr; }
+    #view { min-width: 0; overflow-wrap: anywhere; }
+    #view table { display: block; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+    textarea.code { min-height: 260px; }
+  }
+
+  .analytics-days{display:grid;gap:8px;margin-top:14px}.analytics-days>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line-d)}.analytics-days small{display:block;color:var(--muted-d)}#analyticsDays{display:block;margin:8px 0 18px;padding:10px;border-radius:9px;background:var(--ink-2);color:#fff;border:1px solid var(--line-d)}
+</style>
+<style>.admin-brand{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;padding:20px 14px 0;color:#aeb4c4;font:600 .72rem Inter,sans-serif;letter-spacing:.12em}.admin-brand img{width:min(180px,42vw);height:auto;object-fit:contain}.admin-brand a{color:#8de7ff;letter-spacing:0;text-decoration:none}</style>
+</head>
+<body class="dark-form">
+<div class="a-wrap">
+  <div class="a-top">
+    <img src="/assets/logo-full-light.png" alt="Chaos Games">
+    <div style="display:flex;gap:8px;align-items:center"><span class="status status--dev">Studio admin</span><a class="btn btn--line btn--sm" href="/">View site</a><button class="btn btn--line btn--sm" id="logout" hidden>Log out</button></div>
+  </div>
+
+  <form class="a-card form login" id="login">
+    <h3>Sign in</h3>
+    <p>Enter the <code>ADMIN_KEY</code> the server was started with.</p>
+    <label>Admin key<input type="password" name="key" required autocomplete="current-password"></label>
+    <button class="btn btn--grad">Enter</button>
+    <p class="form__msg" role="status"></p>
+  </form>
+
+  <div id="app" hidden>
+    <div class="a-stats" id="stats"></div>
+    <div class="a-tabs" id="tabs">
+      <button data-t="apps" class="on">Applications</button>
+      <button data-t="bugs">Bug reports</button>
+      <button data-t="release">Release &amp; upload</button>
+      <button data-t="post">Devlog post</button>
+      <button data-t="msgs">Messages</button>
+      <button data-t="subs">Subscribers &amp; wishlists</button>
+      <button data-t="games">Edit games (JSON)</button>
+      <button data-t="analytics">Analytics</button>
+      <button data-t="notifications">Launch queue</button>
+    </div>
+    <div id="view"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/admin.js"></script>
+</body>
+</html>

@@ -39,6 +39,10 @@
     {
       "source": "/support",
       "destination": "/support.html"
+    },
+    {
+      "source": "/studio-admin",
+      "destination": "/studio-admin.html"
     }
   ]
 }
