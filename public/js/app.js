@@ -57,7 +57,7 @@
     try { const data=await accountRequest('auth/me'); ACCOUNT=data.user; if(ACCOUNT) { const previous=[...wish]; const merged=[...new Set([...(ACCOUNT.wishlistSlugs||[]),...previous])]; const result=await accountRequest('account/wishlist',{method:'POST',body:JSON.stringify({slugs:merged})}); wish=new Set(result.wishlistSlugs||[]); store.set('cg-wishlist',[...wish]); ACCOUNT.wishlistSlugs=[...wish]; SITE.games.forEach((g)=>{if(previous.includes(g.slug)&&!(data.user.wishlistSlugs||[]).includes(g.slug))g.wishlists=(g.wishlists||0)+1;}); } } catch { ACCOUNT=null; }
     updateAccountButton(); updateWishBadge();
   }
-  function updateAccountButton(){const b=$('#openAccount');if(b)b.textContent=ACCOUNT?(ACCOUNT.name.split(/\\s+/)[0]||'Account'):'Sign in';}
+  function updateAccountButton(){const b=$('#openAccount');if(b)b.textContent=ACCOUNT?(ACCOUNT.name.split(/\s+/)[0]||'Account'):'Sign in';}
   function renderAccount(){const signed=$('#accountSignedIn'),forms=$('#accountForms');if(ACCOUNT){forms.hidden=true;signed.hidden=false;signed.innerHTML='<div class="account-profile"><span class="account-avatar">'+esc(ACCOUNT.name.slice(0,1).toUpperCase())+'</span><div><b>'+esc(ACCOUNT.name)+'</b><small>'+esc(ACCOUNT.email)+'</small></div></div><div class="account-settings"><label><input type="checkbox" id="accountNotify" '+(ACCOUNT.notifyLaunch!==false?'checked':'')+'> Email me when wishlisted games launch</label><p class="fine">Launch emails are queued and will be sent after studio email delivery is configured.</p></div><button class="btn btn--line-ink" id="accountLogout" type="button">Sign out</button>';$('#accountNotify').onchange=async(e)=>{try{const r=await accountRequest('account/preferences',{method:'PATCH',body:JSON.stringify({notifyLaunch:e.target.checked})});ACCOUNT=r.user;toast('Preference saved');}catch(err){e.target.checked=!e.target.checked;toast(err.message);}};$('#accountLogout').onclick=async()=>{try{await accountRequest('auth/logout',{method:'POST',body:'{}'});ACCOUNT=null;renderAccount();updateAccountButton();toast('Signed out');}catch(err){toast(err.message);}};}else{signed.hidden=true;forms.hidden=false;}}
   async function accountSubmit(form,mode){const msg=$('.form__msg',form),button=$('button[type=submit]',form),payload=Object.fromEntries(new FormData(form));button.disabled=true;msg.textContent=mode==='register'?'Creating account…':'Signing in…';try{const result=await accountRequest('auth/'+mode,{method:'POST',body:JSON.stringify(payload)});ACCOUNT=result.user;await initAccount();renderAccount();updateAccountButton();form.reset();msg.textContent='';toast(result.emailSetupPending?'Account created. Email verification will be enabled later.':'Signed in. Wishlist synced.');}catch(err){msg.className='form__msg is-err';msg.textContent=err.message;}finally{button.disabled=false;}}
   /* ---------- helpers ---------- */
@@ -347,10 +347,10 @@
     const d = $('#wishDrawer'); lastFocus = document.activeElement; d.hidden = false; document.body.classList.add('locked');
     requestAnimationFrame(() => d.classList.add('is-open'));
     const f = $('#wishNotify');
+    if (f && ACCOUNT) f.email.value = ACCOUNT.email;
     if (f) f.onsubmit = async (e) => {
       e.preventDefault(); const email = f.email.value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email');
-      for (const slug of wish) await post('wishlist', { slug, email, notifyOnly: true }).catch(() => {});
       try { await accountRequest('notifications/subscribe',{method:'POST',body:JSON.stringify({email,slugs:[...wish]})}); store.set('cg-wish-email',email); toast('Saved. Launch emails will start after email delivery is configured.'); f.reset(); } catch(err) { toast(err.message); }
     };
   }
