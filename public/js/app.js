@@ -295,6 +295,7 @@
                 : (b.status === 'available' || b.status === 'beta') ? `<a class="btn btn--line btn--sm" href="#" data-needs-server>${icon('download')}Download</a>`
                 : `<span class="status status--muted">${BUILD_STATUS[b.status] || esc(b.status)}</span>`}</div>`;
           }).join('')}</div>` : '<p class="muted">No builds yet.</p>'}
+          <p class="verify-note">After downloading, compare the full SHA-256 fingerprint with a checksum calculated on your device. Windows: <code>Get-FileHash filename -Algorithm SHA256</code>. Linux: <code>sha256sum filename</code>. On Android, use a trusted checksum utility.</p>
         </section>
         <section data-pane="2" hidden>
           ${(g.versions || []).length ? `<ol class="timeline">${g.versions.map((v, i) => `<li ${i === 0 ? 'class="is-latest"' : ''}><div class="timeline__h"><b>v${esc(v.version)}</b>${i === 0 ? '<span class="status status--ok">Latest</span>' : ''}${v.channel && v.channel !== 'stable' ? `<span class="tag">${esc(v.channel)}</span>` : ''}<time>${fmtDate(v.date)}</time></div><ul>${v.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></li>`).join('')}</ol>` : '<p class="muted">No versions published yet.</p>'}
