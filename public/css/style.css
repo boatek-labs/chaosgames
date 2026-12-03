@@ -718,3 +718,27 @@ section::-webkit-scrollbar, .card::-webkit-scrollbar, .gcard::-webkit-scrollbar,
   .spotlight__body { padding:16px; }
   .footer__grid { grid-template-columns:1fr; }
 }
+
+
+/* Player account and cross-device profile */
+.account-trigger{min-height:40px;padding:0 15px;border:1px solid rgba(127,127,150,.32);border-radius:999px;font-size:.84rem;font-weight:650;white-space:nowrap;transition:.2s}
+.account-trigger:hover{background:rgba(127,127,150,.12)}
+.nav.is-dark .account-trigger{color:#fff;border-color:rgba(255,255,255,.24)}
+.account-panel{max-width:480px}
+.account-intro{font-size:.9rem;margin:10px 0 22px}
+.account-switch{display:flex;gap:8px;padding:4px;border:1px solid var(--line);border-radius:999px;margin:0 0 20px}
+.account-switch button{flex:1;min-height:40px;border-radius:999px;font-size:.88rem;color:var(--muted)}
+.account-switch button.is-active{background:var(--ink);color:#fff}
+.account-panel form{display:grid;gap:14px}
+.account-panel form .btn{width:100%;margin-top:4px}
+.account-profile{display:flex;align-items:center;gap:14px;padding:18px 0 22px}
+.account-profile>div{display:grid;gap:3px;min-width:0}
+.account-profile small{color:var(--muted);overflow-wrap:anywhere}
+.account-avatar{width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--grad);color:#fff;font:700 1.2rem var(--f-display)}
+.account-settings{padding:16px 0 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:20px}
+.account-settings label{display:flex;align-items:center;gap:10px;font-size:.9rem}
+.account-settings input{width:18px;height:18px;accent-color:var(--violet)}
+.history-search{display:grid;gap:7px;max-width:420px;margin:0 0 18px;color:var(--muted);font-size:.82rem}
+.history-search input{width:100%;min-height:44px;border:1px solid var(--line-d);border-radius:10px;padding:0 13px;background:var(--ink-2);color:#fff;font:inherit}
+.trailer-link{margin:18px 0}
+@media(max-width:640px){.account-trigger{min-height:40px;padding:0 11px;font-size:.78rem}.account-panel{width:calc(100% - 24px)}.account-switch button{min-height:44px}}
