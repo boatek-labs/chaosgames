@@ -21,7 +21,6 @@ const { clean, emailOk, normEmail, urlOk, slugify, token, sha256, esc, bad, send
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
-const BUILDS = path.join(ROOT, 'builds');
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
@@ -109,8 +108,6 @@ async function init() {
     });
     console.log('  Seeded database with starter content.');
   }
-  // Vercel deployments are read-only. Game builds belong in object storage, not the function filesystem.
-  if (!process.env.VERCEL) await fsp.mkdir(BUILDS, { recursive: true });
 }
 let SALT = null;
 async function salt() {
@@ -289,44 +286,9 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
   const mir = mirror && (b.mirrors || []).find((x) => x.name.toLowerCase() === String(mirror).toLowerCase());
   if (mir) { log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
   if (b.url) { log(); res.writeHead(302, { Location: b.url }); return res.end(); }
-  if (!b.file) return send(res, 404, { error: 'Build not uploaded yet' });
-  const file = path.normalize(path.join(BUILDS, b.file));
-  if (!file.startsWith(BUILDS + path.sep)) return send(res, 403, { error: 'Forbidden' });
-  let st; try { st = await fsp.stat(file); } catch { return send(res, 404, { error: 'Build file missing on server' }); }
-  const headers = { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(file)}"`, 'Accept-Ranges': 'bytes' };
-  const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
-  log();
-  if (range) {
-    const start = range[1] ? +range[1] : 0; const end = range[2] ? Math.min(+range[2], st.size - 1) : st.size - 1;
-    if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
-    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
-    return fs.createReadStream(file, { start, end }).pipe(res);
-  }
-  res.writeHead(200, { ...headers, 'Content-Length': st.size });
-  fs.createReadStream(file).pipe(res);
+  if (b.file) return send(res, 410, { error: 'This legacy server-stored build must be re-uploaded to Vercel Blob.' });
+  return send(res, 404, { error: 'Build not uploaded yet' });
 }
-async function uploadBuild(req, res, q) {
-  const slug = q.get('slug'); const platform = q.get('platform');
-  const version = clean(q.get('version'), 30); const filename = clean(q.get('filename'), 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
-  const g = await rawGame(slug);
-  if (!g || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.\-+]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
-  const dir = path.join(BUILDS, slug, version); await fsp.mkdir(dir, { recursive: true });
-  const dest = path.join(dir, filename);
-  const hash = crypto.createHash('sha256'); let size = 0; let aborted = false;
-  await new Promise((resolve, reject) => {
-    const out = fs.createWriteStream(dest);
-    req.on('data', (c) => { size += c.length; hash.update(c); if (size > MAX_UPLOAD && !aborted) { aborted = true; req.destroy(); out.destroy(); fsp.unlink(dest).catch(() => {}); reject(new HttpError(413, 'File larger than 2 GB')); } });
-    req.pipe(out); out.on('finish', resolve); out.on('error', reject);
-  });
-  const key = q.get('channel') === 'beta' ? 'betaBuilds' : 'builds';
-  g[key] = g[key] || {};
-  g[key][platform] = { ...(g[key][platform] || {}), status: 'available', version, file: path.relative(BUILDS, dest).split(path.sep).join('/'),
-    filename, size, sha256: hash.digest('hex'), uploadedAt: new Date().toISOString() };
-  delete g[key][platform].url;
-  await putContent('game', slug, g);
-  send(res, 200, { ok: true, beta: key === 'betaBuilds', build: g[key][platform] });
-}
-
 /* =====================================================================
    API
    ===================================================================== */
@@ -809,7 +771,7 @@ async function admin(req, res, url, m, seg, ok) {
     if ((b.channel || 'stable') === 'stable') g.currentVersion = clean(b.version, 30);
     await putContent('game', g.slug, g); extras.onRelease(g, g.versions[0]); return ok({ game: g });
   }
-  if (m === 'PUT' && seg[1] === 'upload') { extras.can(req.staff, 'builds', url.searchParams.get('slug')); return uploadBuild(req, res, url.searchParams); }
+  if (m === 'PUT' && seg[1] === 'upload') throw new HttpError(410, 'Build uploads now use Vercel Blob. Refresh the admin page and try again.');
   if (r === 'POST /game') {
     const b = await body(); const slug = slugify(b.slug || b.title); if (!slug) throw bad('A title is required');
     const prev = await rawGame(slug);
