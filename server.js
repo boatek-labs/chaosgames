@@ -839,7 +839,7 @@ async function landings(req, res, url) {
     if (k === 'launches') await db.query('update users set notify_launches=false where id=$1', [id]);
     else if (k === 'news') await db.query('update subscribers set unsubscribed_at=now() where token=$1', [id]);
     else if (k === 'alert') await db.query('delete from launch_alerts where token=$1', [id]);
-    else if (k === 'usernews') await db.query('update users set newsletter=false where id=$1', [Number(id)]);
+    else if (k === 'usernews') await db.query('update users set newsletter=false where id=$1', [id]);
     else if (k === 'updates') await db.query('update users set notify_updates=false where id=$1', [Number(id)]);
     if (req.method === 'POST') return send(res, 200, 'Unsubscribed'), true; // RFC 8058 one-click
     return notice(res, 'You are unsubscribed', "You won't get these emails any more. You can turn them back on from your account settings.", { href: '/account', label: 'Email settings' }), true;
