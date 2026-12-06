@@ -241,15 +241,28 @@
         e.preventDefault(); const f = e.currentTarget; const file = $('#upFile').files[0];
         if (!f.elements.version.value.trim()) return C.setErrors(f, { version: 'Enter the version number.' });
         if (!file) return C.setMsg(f, 'Choose a file first.', 'err');
-        const p = new URLSearchParams({ channel: f.elements.channel?.value || 'stable', slug: f.elements.slug.value, platform: f.elements.platform.value, version: f.elements.version.value.trim(), filename: file.name });
-        const x = new XMLHttpRequest(); x.open('PUT', '/api/admin/upload?' + p); x.setRequestHeader('x-cg', '1'); if (KEY) x.setRequestHeader('x-admin-key', KEY);
-        x.setRequestHeader('Content-Type', 'application/octet-stream'); x.withCredentials = true;
-        const bar = $('#upProg'); bar.hidden = false; x.upload.onprogress = (ev) => ev.lengthComputable && (bar.value = ev.loaded / ev.total * 100);
-        x.onload = async () => { bar.hidden = true; const j = JSON.parse(x.responseText || '{}');
-          if (x.status >= 400) return C.setMsg(f, j.error || 'Upload failed', 'err');
-          C.setMsg(f, `Uploaded. SHA-256: ${j.build.sha256}`); await reloadSite(); };
-        x.onerror = () => { bar.hidden = true; C.setMsg(f, 'Upload failed. Check your connection.', 'err'); };
-        x.send(file);
+        const bar = $('#upProg'); bar.hidden = false; bar.value = 0;
+        try {
+          const { upload } = await import('https://esm.sh/@vercel/blob@2/client');
+          const slug = f.elements.slug.value;
+          const platform = f.elements.platform.value;
+          const version = f.elements.version.value.trim();
+          const channel = f.elements.channel?.value || 'stable';
+          const pathname = `game-builds/${slug}/${platform}/${version}/${file.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+          const blob = await upload(pathname, file, {
+            access: 'public',
+            handleUploadUrl: '/api/blob/upload',
+            clientPayload: JSON.stringify({ slug, platform, version, channel, filename: file.name }),
+            onUploadProgress: (progress) => { if (progress.total) bar.value = progress.percentage; },
+          });
+          bar.hidden = true;
+          C.setMsg(f, 'Uploaded to game storage. Updating the game record…');
+          await reloadSite();
+          C.setMsg(f, `Uploaded successfully: ${blob.pathname}`);
+        } catch (err) {
+          bar.hidden = true;
+          C.setMsg(f, err.message || 'Upload failed. Check your connection.', 'err');
+        }
       });
       $('#aiNotes').onclick = async (e) => {
         const f = $('#relForm'); const rough = f.elements.notes.value.trim(); if (!rough) return C.setMsg(f, 'Type your rough notes first, then tap Tidy with AI.', 'err');
