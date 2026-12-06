@@ -9,6 +9,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
+const { handleUpload } = require('@vercel/blob/client');
 
 loadEnv(path.join(__dirname, '.env'));
 
@@ -334,8 +335,55 @@ async function api(req, res, url) {
   const body = () => readJson(req);
   const ok = (data = {}) => send(res, 200, { ok: true, ...data });
 
+  // Vercel Blob direct upload: browser uploads large files directly to object storage.
+  if (m === 'POST' && p === '/api/blob/upload') {
+    const uploadBody = await readJson(req, 64 * 1024);
+    const result = await handleUpload({
+      body: uploadBody,
+      request: req,
+      onBeforeGenerateToken: async (_pathname, clientPayload) => {
+        const staff = await extras.staff(req);
+        if (!staff) throw new HttpError(401, 'Admin access required');
+        let meta;
+        try { meta = JSON.parse(clientPayload || '{}'); } catch { throw bad('Invalid upload details'); }
+        const slug = clean(meta.slug, 80);
+        const platform = clean(meta.platform, 20);
+        const version = clean(meta.version, 30);
+        const filename = clean(meta.filename, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\\.+/, '');
+        if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.\\-+]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
+        extras.can(staff, 'builds', slug);
+        if (!/\\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
+        return {
+          addRandomSuffix: true,
+          maximumSizeInBytes: MAX_UPLOAD,
+          tokenPayload: JSON.stringify({ slug, platform, version, filename, channel: meta.channel === 'beta' ? 'beta' : 'stable' }),
+        };
+      },
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        const meta = JSON.parse(tokenPayload || '{}');
+        const g = await rawGame(meta.slug);
+        if (!g || !PLATFORMS.includes(meta.platform)) throw new Error('Game or platform no longer exists');
+        const response = await fetch(blob.url);
+        if (!response.ok || !response.body) throw new Error('Could not verify uploaded build');
+        const hash = crypto.createHash('sha256');
+        let measuredSize = 0;
+        for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
+        const key = meta.channel === 'beta' ? 'betaBuilds' : 'builds';
+        g[key] = g[key] || {};
+        g[key][meta.platform] = {
+          ...(g[key][meta.platform] || {}), status: 'available', version: meta.version,
+          url: blob.url, filename: meta.filename, size: Number(blob.size) || measuredSize,
+          sha256: hash.digest('hex'), uploadedAt: new Date().toISOString(),
+        };
+        delete g[key][meta.platform].file;
+        await putContent('game', meta.slug, g);
+      },
+    });
+    return send(res, 200, result);
+  }
+
   // CSRF: state-changing requests must come from our own pages
-  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook') { // the webhook is authenticated by its HMAC signature instead
+  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook' && p !== '/api/blob/upload') { // the webhook is authenticated by its HMAC signature instead
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Cross-site request blocked');
     if (req.headers['x-cg'] !== '1' && !req.headers['x-admin-key']) throw new HttpError(403, 'Missing request header');
