@@ -1,1 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Team & Credits — Chaos Games</title><link rel="stylesheet" href="/css/style.css"><style>body{background:#0c0d13;color:#fff}.page{width:min(1080px,calc(100% - 32px));margin:auto;padding:48px 0}.hero{padding:30px 0;border-bottom:1px solid #343746}.hero img{width:210px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:28px}.member{padding:22px;border:1px solid #303442;border-radius:16px;background:#151720}.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#282d3a}</style></head><body><main class="page"><header class="hero"><img src="/assets/logo-full-light.png" alt="Chaos Games"><p class="kicker">THE PEOPLE BEHIND THE PLAY</p><h1>Team & credits</h1><p class="muted">Meet the collaborators helping build Chaos Games.</p><a href="/">← Back to studio</a></header><section id="team" class="grid">Loading profiles…</section></main><script>const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");(async()=>{const root=document.querySelector('#team');try{const d=await fetch('/api/team').then(r=>r.json());root.innerHTML=(d.members||[]).map(x=>'<article class="member">'+(x.avatar?'<img class="avatar" src="'+esc(x.avatar)+'" alt="">':'<div class="avatar">'+esc(x.name.slice(0,1))+'</div>')+'<h2>'+esc(x.name)+'</h2><b>'+esc(x.role)+'</b><p>'+esc(x.bio)+'</p>'+(x.links?'<a href="'+esc(x.links)+'" target="_blank" rel="noopener">Portfolio ↗</a>':'')+'</article>').join('')||'<p>Profiles will appear as the team grows.</p>';}catch{root.textContent='Profiles unavailable.';}})();</script></body></html>
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!--SEO-->
+  <meta name="theme-color" content="#f4f4f6">
+  <link rel="icon" href="/assets/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="team">
+<a class="skip" href="#main">Skip to content</a>
+<div id="siteHeader" data-solid="1"></div>
+<main id="main" class="article pg">
+  <div class="wrap">
+    <header class="pg__head"><span class="eyebrow">The people</span><h1>Team &amp; credits</h1><p class="muted">Chaos Games is a small studio. These are the people who build the games.</p></header>
+    <div id="teamBox" aria-live="polite"><p class="fine">Loading…</p></div>
+  </div>
+</main>
+<div id="siteFooter"></div>
+<script src="/js/art.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/pages.js"></script>
+</body>
+</html>

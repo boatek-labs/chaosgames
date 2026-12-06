@@ -1,21 +1,17 @@
 {
   "name": "chaos-games-site",
-  "version": "1.0.0",
-  "description": "Chaos Games studio website: games, downloads, wishlist, upcoming titles, careers and admin.",
+  "version": "2.0.0",
+  "description": "Chaos Games studio website: games, downloads with SHA-256 verification, player accounts, wishlists, launch emails, bug/crash reports, careers and an admin dashboard. Neon PostgreSQL, zero npm dependencies.",
   "main": "server.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "reset": "node -e \"require('fs').rmSync('data/db.json',{force:true});console.log('Database reset to seed data')\""
+    "check": "node --check server.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=18.17"
   },
   "author": "Gad Ackah / Chaos Games",
-  "license": "UNLICENSED",
-  "dependencies": {
-    "@neondatabase/serverless": "^1.0.2",
-    "nodemailer": "^10.6.3"
-  }
+  "license": "UNLICENSED"
 }

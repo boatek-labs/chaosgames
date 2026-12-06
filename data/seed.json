@@ -14,7 +14,29 @@
       "tiktok": "https://tiktok.com/",
       "discord": "https://discord.com/",
       "itch": "https://itch.io/"
-    }
+    },
+    "founded": "",
+    "legalName": "Chaos Games",
+    "privacyEmail": "privacy@chaosgames.dev",
+    "quote": "I make the games I wanted to play growing up: fast, bold, and playable on whatever device you have.",
+    "facts": [
+      {
+        "label": "Founded by",
+        "value": "Gad Ackah"
+      },
+      {
+        "label": "Based in",
+        "value": "Ghana"
+      },
+      {
+        "label": "Platforms",
+        "value": "Android · Windows · Linux"
+      },
+      {
+        "label": "Team",
+        "value": "Solo dev + growing crew"
+      }
+    ]
   },
   "games": [
     {
@@ -24,19 +46,39 @@
       "description": "A fast arcade runner across a city that never stops moving. Pick your runner, chain tricks across rooftops, dodge traffic in the sky and chase the leaderboard.",
       "status": "released",
       "featured": true,
-      "genre": ["Runner", "Arcade", "Action"],
-      "palette": ["#1b1f3a", "#ff2fd0", "#1fe3ff"],
+      "genre": [
+        "Runner",
+        "Arcade",
+        "Action"
+      ],
+      "palette": [
+        "#1b1f3a",
+        "#ff2fd0",
+        "#1fe3ff"
+      ],
       "currentVersion": "1.1.0",
       "releaseDate": "2026-10-01",
       "rating": "Everyone",
       "engine": "Custom",
-      "wishlists": 0,
-      "downloads": 0,
-      "features": ["Three playable runners with unique moves", "Endless procedurally built skyline", "Daily challenges & high-score chase", "Runs smoothly on low-end phones"],
+      "features": [
+        "Three playable runners with unique moves",
+        "Endless procedurally built skyline",
+        "Daily challenges & high-score chase",
+        "Runs smoothly on low-end phones"
+      ],
       "characters": [
-        { "name": "Hoops", "trait": "Bouncing-ball tricks" },
-        { "name": "Rocky", "trait": "Heavy hitter with a punching bag" },
-        { "name": "Ace", "trait": "Precision swings with a golf club" }
+        {
+          "name": "Hoops",
+          "trait": "Bouncing-ball tricks"
+        },
+        {
+          "name": "Rocky",
+          "trait": "Heavy hitter with a punching bag"
+        },
+        {
+          "name": "Ace",
+          "trait": "Precision swings with a golf club"
+        }
       ],
       "requirements": {
         "android": "Android 7.0+, 2 GB RAM, 150 MB free space",
@@ -44,16 +86,45 @@
         "linux": "Ubuntu 20.04+ or equivalent, 64-bit, OpenGL 3.3"
       },
       "builds": {
-        "android": { "status": "available", "version": "1.1.0", "filename": "SkylineRush-1.1.0.apk", "size": 0, "sha256": "" },
-        "windows": { "status": "coming-soon" },
-        "linux": { "status": "coming-soon" },
-        "macos": { "status": "planned" },
-        "web": { "status": "planned" }
+        "android": {
+          "status": "available",
+          "version": "1.1.0",
+          "filename": "SkylineRush-1.1.0.apk",
+          "size": 0,
+          "sha256": ""
+        },
+        "windows": {
+          "status": "coming-soon"
+        },
+        "linux": {
+          "status": "coming-soon"
+        },
+        "macos": {
+          "status": "planned"
+        }
       },
       "versions": [
-        { "version": "1.1.0", "date": "2026-10-09", "channel": "stable", "notes": ["New runner animations for Hoops, Rocky and Ace", "Better performance on low-end Android devices", "Fixed rare crash when pausing mid-jump"] },
-        { "version": "1.0.0", "date": "2026-10-01", "channel": "stable", "notes": ["First public release"] }
-      ]
+        {
+          "version": "1.1.0",
+          "date": "2026-10-09",
+          "channel": "stable",
+          "notes": [
+            "New runner animations for Hoops, Rocky and Ace",
+            "Better performance on low-end Android devices",
+            "Fixed rare crash when pausing mid-jump"
+          ]
+        },
+        {
+          "version": "1.0.0",
+          "date": "2026-10-01",
+          "channel": "stable",
+          "notes": [
+            "First public release"
+          ]
+        }
+      ],
+      "media": [],
+      "trailer": ""
     },
     {
       "slug": "project-shardfall",
@@ -62,22 +133,53 @@
       "tagline": "A world broken into a thousand pieces.",
       "description": "An action-adventure set across floating islands of shattered crystal. Rebuild the world one shard at a time. (Working title — details change as development moves.)",
       "status": "in-development",
-      "genre": ["Action", "Adventure"],
-      "palette": ["#120d24", "#7b5cff", "#1fe3ff"],
+      "genre": [
+        "Action",
+        "Adventure"
+      ],
+      "palette": [
+        "#120d24",
+        "#7b5cff",
+        "#1fe3ff"
+      ],
       "currentVersion": "0.3.0-alpha",
       "releaseDate": "2027-06-15",
-      "wishlists": 0,
-      "downloads": 0,
-      "progress": { "Design": 70, "Code": 45, "Art": 30, "Animation": 15, "Audio": 10 },
-      "features": ["Hand-crafted floating islands", "Combo-based melee combat", "Shard crafting system"],
+      "progress": {
+        "Design": 70,
+        "Code": 45,
+        "Art": 30,
+        "Animation": 15,
+        "Audio": 10
+      },
+      "features": [
+        "Hand-crafted floating islands",
+        "Combo-based melee combat",
+        "Shard crafting system"
+      ],
       "builds": {
-        "windows": { "status": "planned" },
-        "android": { "status": "planned" },
-        "linux": { "status": "planned" }
+        "windows": {
+          "status": "planned"
+        },
+        "android": {
+          "status": "planned"
+        },
+        "linux": {
+          "status": "planned"
+        }
       },
       "versions": [
-        { "version": "0.3.0-alpha", "date": "2026-11-20", "channel": "internal", "notes": ["First combat prototype", "Island streaming test"] }
-      ]
+        {
+          "version": "0.3.0-alpha",
+          "date": "2026-11-20",
+          "channel": "internal",
+          "notes": [
+            "First combat prototype",
+            "Island streaming test"
+          ]
+        }
+      ],
+      "media": [],
+      "trailer": ""
     },
     {
       "slug": "project-nexus",
@@ -86,52 +188,272 @@
       "tagline": "Connect the dots. Break the system.",
       "description": "A neon puzzle-strategy game about hacking a living network — every node you link changes the map. Announced early so players can follow development from day one.",
       "status": "announced",
-      "genre": ["Puzzle", "Strategy"],
-      "palette": ["#0d1418", "#1fe3ff", "#ff2fd0"],
+      "genre": [
+        "Puzzle",
+        "Strategy"
+      ],
+      "palette": [
+        "#0d1418",
+        "#1fe3ff",
+        "#ff2fd0"
+      ],
       "currentVersion": "concept",
       "releaseDate": "TBA",
-      "wishlists": 0,
-      "downloads": 0,
-      "progress": { "Design": 35, "Code": 10, "Art": 15, "Animation": 0, "Audio": 0 },
-      "features": ["Living network maps", "Short sessions, deep strategy", "Cross-platform saves (planned)"],
-      "builds": {
-        "windows": { "status": "planned" },
-        "android": { "status": "planned" },
-        "web": { "status": "planned" }
+      "progress": {
+        "Design": 35,
+        "Code": 10,
+        "Art": 15,
+        "Animation": 0,
+        "Audio": 0
       },
-      "versions": []
+      "features": [
+        "Living network maps",
+        "Short sessions, deep strategy",
+        "Cross-platform saves (planned)"
+      ],
+      "builds": {
+        "windows": {
+          "status": "planned"
+        },
+        "android": {
+          "status": "planned"
+        }
+      },
+      "versions": [],
+      "media": [],
+      "trailer": ""
     }
   ],
   "roles": [
-    { "id": "3d-animator", "title": "3D Character Animator", "type": "Remote · Contract / Rev-share", "level": "Mid / Senior", "open": true,
+    {
+      "id": "3d-animator",
+      "title": "3D Character Animator",
+      "type": "Remote · Contract / Rev-share",
+      "level": "Mid / Senior",
+      "open": true,
       "summary": "Bring our runners and heroes to life: runs, jumps, attacks, idles and personality.",
-      "skills": ["Body mechanics", "Game-ready loops", "Blender or Maya", "Unity/Unreal export"] },
-    { "id": "rigging-artist", "title": "Rigging Artist / Character TD", "type": "Remote · Contract / Rev-share", "level": "Mid", "open": true,
+      "skills": [
+        "Body mechanics",
+        "Game-ready loops",
+        "Blender or Maya",
+        "Unity/Unreal export"
+      ],
+      "responsibilities": [
+        "Animate game-ready loops: run, jump, slide, idle and hit reactions",
+        "Give each runner a distinct personality through motion",
+        "Export clean animations to the engine and fix issues in-game"
+      ],
+      "requirements": [
+        "A showreel with game or character animation",
+        "Solid body mechanics and timing",
+        "Blender or Maya"
+      ],
+      "niceToHave": [
+        "Unity or Godot animation workflow",
+        "Experience with mobile performance limits"
+      ],
+      "compensation": "Paid per animation set or revenue share, agreed up front"
+    },
+    {
+      "id": "rigging-artist",
+      "title": "Rigging Artist / Character TD",
+      "type": "Remote · Contract / Rev-share",
+      "level": "Mid",
+      "open": true,
       "summary": "Build clean, animator-friendly rigs with IK/FK, facial controls and prop attachments.",
-      "skills": ["IK/FK switching", "Skin weighting", "Facial rigs", "Prop & weapon constraints"] },
-    { "id": "3d-modeler", "title": "3D Character & Prop Modeler", "type": "Remote · Contract", "level": "Junior / Mid", "open": true,
+      "skills": [
+        "IK/FK switching",
+        "Skin weighting",
+        "Facial rigs",
+        "Prop & weapon constraints"
+      ],
+      "responsibilities": [
+        "Build animator-friendly character rigs with IK/FK switching",
+        "Set up facial controls and prop attachments (balls, bags, clubs)",
+        "Keep bone counts within mobile budgets"
+      ],
+      "requirements": [
+        "Rigs you can show (video or playable file)",
+        "Skin weighting and constraint experience",
+        "Blender or Maya"
+      ],
+      "niceToHave": [
+        "Scripting (Python) for rig tools",
+        "Engine export (FBX/glTF) experience"
+      ],
+      "compensation": "Paid per rig or revenue share, agreed up front"
+    },
+    {
+      "id": "3d-modeler",
+      "title": "3D Character & Prop Modeler",
+      "type": "Remote · Contract",
+      "level": "Junior / Mid",
+      "open": true,
       "summary": "Model stylised, low-to-mid poly characters and props that look great on phones.",
-      "skills": ["Retopology", "UV & baking", "Stylised texturing", "Optimised for mobile"] },
-    { "id": "vfx-artist", "title": "Technical Artist / VFX", "type": "Remote · Part-time", "level": "Mid", "open": true,
+      "skills": [
+        "Retopology",
+        "UV & baking",
+        "Stylised texturing",
+        "Optimised for mobile"
+      ],
+      "responsibilities": [
+        "Model stylised characters and props",
+        "UV, bake and texture assets for mobile",
+        "Work from concept art and feedback"
+      ],
+      "requirements": [
+        "Portfolio of stylised models",
+        "Retopology and UV skills"
+      ],
+      "niceToHave": [
+        "Hand-painted texturing",
+        "Substance Painter"
+      ],
+      "compensation": "Paid per asset"
+    },
+    {
+      "id": "vfx-artist",
+      "title": "Technical Artist / VFX",
+      "type": "Remote · Part-time",
+      "level": "Mid",
+      "open": true,
       "summary": "Shaders, particles and the glitch-energy look that makes a Chaos Games title feel like one.",
-      "skills": ["Particle systems", "Shader graphs", "Performance budgets"] },
-    { "id": "concept-artist", "title": "Concept Artist", "type": "Remote · Freelance", "level": "Any", "open": true,
+      "skills": [
+        "Particle systems",
+        "Shader graphs",
+        "Performance budgets"
+      ],
+      "responsibilities": [
+        "Create particles and shaders with the Chaos Games glitch look",
+        "Profile and optimise effects for low-end phones"
+      ],
+      "requirements": [
+        "Examples of real-time VFX",
+        "Shader graph or node experience"
+      ],
+      "niceToHave": [
+        "Unity VFX Graph or Godot shaders"
+      ],
+      "compensation": "Paid per effect pack or part-time contract"
+    },
+    {
+      "id": "concept-artist",
+      "title": "Concept Artist",
+      "type": "Remote · Freelance",
+      "level": "Any",
+      "open": true,
       "summary": "Characters, environments and key art for upcoming games.",
-      "skills": ["Character design", "Environment sketches", "Colour keys"] },
-    { "id": "sound-designer", "title": "Sound Designer / Composer", "type": "Remote · Freelance", "level": "Any", "open": false,
+      "skills": [
+        "Character design",
+        "Environment sketches",
+        "Colour keys"
+      ],
+      "responsibilities": [
+        "Design characters, environments and key art for upcoming games"
+      ],
+      "requirements": [
+        "Portfolio of original concept work"
+      ],
+      "niceToHave": [
+        "Experience designing for 3D production"
+      ],
+      "compensation": "Paid per piece"
+    },
+    {
+      "id": "sound-designer",
+      "title": "Sound Designer / Composer",
+      "type": "Remote · Freelance",
+      "level": "Any",
+      "open": false,
       "summary": "SFX and music that hit as hard as the gameplay.",
-      "skills": ["Game SFX", "Adaptive music", "FMOD/Wwise a plus"] }
+      "skills": [
+        "Game SFX",
+        "Adaptive music",
+        "FMOD/Wwise a plus"
+      ],
+      "responsibilities": [
+        "Create SFX and adaptive music"
+      ],
+      "requirements": [
+        "Portfolio of game audio"
+      ],
+      "niceToHave": [
+        "FMOD or Wwise"
+      ],
+      "compensation": "Paid per project"
+    }
   ],
   "posts": [
-    { "id": "p1", "date": "2026-10-09", "tag": "Update", "game": "skyline-rush", "title": "Skyline Rush 1.1 is live", "body": "New animations for every runner, smoother frame rate on budget phones and a fix for the pause-jump crash. Update from the downloads page." },
-    { "id": "p2", "date": "2026-11-20", "tag": "Devlog", "game": "project-shardfall", "title": "Shardfall: first combat prototype", "body": "The first melee prototype is running. Next up: enemy reactions, which is exactly where our new animators and riggers come in." },
-    { "id": "p3", "date": "2026-12-01", "tag": "Studio", "game": "", "title": "We're hiring: animators & riggers", "body": "Chaos Games is growing. If you animate, rig or model characters and want your name in the credits of real shipped games, apply on the careers page." }
+    {
+      "id": "p1",
+      "date": "2026-10-09",
+      "tag": "Update",
+      "game": "skyline-rush",
+      "title": "Skyline Rush 1.1 is live",
+      "body": "New animations for every runner, smoother frame rate on budget phones and a fix for the pause-jump crash. Update from the downloads page.",
+      "author": "Gad Ackah"
+    },
+    {
+      "id": "p2",
+      "date": "2026-11-20",
+      "tag": "Devlog",
+      "game": "project-shardfall",
+      "title": "Shardfall: first combat prototype",
+      "body": "The first melee prototype is running. Next up: enemy reactions, which is exactly where our new animators and riggers come in.",
+      "author": "Gad Ackah"
+    },
+    {
+      "id": "p3",
+      "date": "2026-12-01",
+      "tag": "Studio",
+      "game": "",
+      "title": "We're hiring: animators & riggers",
+      "body": "Chaos Games is growing. If you animate, rig or model characters and want your name in the credits of real shipped games, apply on the careers page.",
+      "author": "Gad Ackah"
+    }
   ],
   "faq": [
-    { "q": "How do I install the Android APK?", "a": "Download the .apk, open it, and allow 'Install unknown apps' for your browser or file manager when Android asks. Check the SHA-256 on the download page matches if you want to be sure the file is genuine." },
-    { "q": "Windows says 'Windows protected your PC'", "a": "That's SmartScreen warning about a new indie publisher. Click 'More info' → 'Run anyway'. Only do this for files downloaded from this site." },
-    { "q": "How do I run the Linux build?", "a": "For .AppImage files: chmod +x SkylineRush.AppImage then double-click or run ./SkylineRush.AppImage. For .tar.gz: extract and run the launcher script inside." },
-    { "q": "Will my progress carry over when I update?", "a": "Yes. Updates install on top of the old version and keep your save data, unless the patch notes say otherwise." },
-    { "q": "How does the wishlist work?", "a": "Tap the heart on any game. It's saved on your device instantly, and if you leave your email we'll send one message when that game launches — nothing else." }
+    {
+      "q": "How do I install the Android APK?",
+      "a": "Download the .apk, open it, and allow 'Install unknown apps' for your browser or file manager when Android asks. Check the SHA-256 on the download page matches if you want to be sure the file is genuine."
+    },
+    {
+      "q": "Windows says 'Windows protected your PC'",
+      "a": "That's SmartScreen warning about a new indie publisher. Click 'More info' → 'Run anyway'. Only do this for files downloaded from this site."
+    },
+    {
+      "q": "How do I run the Linux build?",
+      "a": "For .AppImage files: chmod +x SkylineRush.AppImage then double-click or run ./SkylineRush.AppImage. For .tar.gz: extract and run the launcher script inside."
+    },
+    {
+      "q": "Will my progress carry over when I update?",
+      "a": "Yes. Updates install on top of the old version and keep your save data, unless the patch notes say otherwise."
+    },
+    {
+      "q": "How does the wishlist work?",
+      "a": "Tap the heart on any game. It's saved on your device instantly, and if you leave your email we'll send one message when that game launches — nothing else."
+    },
+    {
+      "q": "How do I check that a download is genuine?",
+      "a": "Every build lists a SHA-256 fingerprint. Use the 'Verify a download' tool on the game page, or run the command for your system (shown on each game page) and compare the result."
+    }
+  ],
+  "hiringSteps": [
+    {
+      "t": "Apply",
+      "d": "Send your portfolio or showreel with the form below. Takes about 5 minutes."
+    },
+    {
+      "t": "Review",
+      "d": "Gad reviews every application and replies within about a week."
+    },
+    {
+      "t": "Short task",
+      "d": "For some roles, a small paid or clearly scoped test that reflects real work."
+    },
+    {
+      "t": "Chat & onboard",
+      "d": "A call to agree scope, credit and payment, then you're on the team."
+    }
   ]
 }

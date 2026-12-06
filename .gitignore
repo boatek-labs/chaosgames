@@ -1,4 +1,4 @@
-node_modules
-data/db.json
-builds/*
-!builds/.gitkeep
+.env
+node_modules/
+builds/
+*.log

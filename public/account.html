@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Your account · Chaos Games</title>
+  <meta name="description" content="Sign in to Chaos Games to sync your wishlist across devices and get launch emails.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f4f6">
+  <link rel="icon" href="/assets/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="siteHeader" data-solid="1"></div>
+
+<main id="main" class="acct">
+  <div class="wrap">
+    <p class="fine" id="loading" style="text-align:center;padding:60px 0">Loading your account…</p>
+
+    <!-- SIGN IN / SIGN UP -->
+    <section class="auth-card card" id="authView" hidden aria-labelledby="authTitle">
+      <h1 id="authTitle">Welcome</h1>
+      <p class="muted" id="authLead">Sign in to sync your wishlist across devices and get an email when games launch.</p>
+      <div id="inviteBox"></div>
+      <form class="form" id="otpForm" novalidate>
+        <div data-step="email" style="display:grid;gap:14px">
+          <div class="field"><label for="otEmail">Email</label><input id="otEmail" name="email" type="email" inputmode="email" autocomplete="email" required data-req="Enter your email address."><span class="err"></span><span class="hint">We'll email you a 6-digit code. No password to remember. New here? This creates your account.</span></div>
+          <button class="btn btn--grad btn--block" type="submit">Email me a code</button>
+        </div>
+        <div data-step="code" hidden style="display:none;gap:14px">
+          <p class="muted" id="otSent"></p>
+          <div class="field"><label for="otCode">6-digit code</label><input id="otCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9]*" style="font:600 1.6rem var(--f-display);letter-spacing:.35em;text-align:center"><span class="err"></span></div>
+          <div id="otNew" hidden style="display:grid;gap:12px">
+            <div class="field"><label for="otName">Your name</label><input id="otName" name="name" autocomplete="name" maxlength="60"><span class="err"></span></div>
+            <div class="field"><span>Pick an avatar</span><div class="av-pick" id="otAv"></div></div>
+            <label class="check"><input type="checkbox" name="terms" value="1"><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label><span class="err" data-e="terms"></span>
+            <label class="check"><input type="checkbox" name="newsletter" value="1"><span>Send me occasional studio news.</span></label>
+          </div>
+          <button class="btn btn--grad btn--block" type="submit">Continue</button>
+          <p class="auth-alt"><button type="button" id="otResend">Send a new code</button> · <button type="button" id="otBack">Use a different email</button></p>
+        </div>
+        <div class="msg" role="status" aria-live="polite"></div>
+        <p class="auth-alt">Prefer a password? <button type="button" data-view="signin">Sign in with password</button> · <button type="button" data-view="signup">Create account with password</button></p>
+      </form>
+
+      <div class="tabs" role="tablist" aria-label="Account">
+        <button role="tab" id="tabIn" data-view="signin" aria-selected="true" aria-controls="signinForm">Sign in</button>
+        <button role="tab" id="tabUp" data-view="signup" aria-selected="false" aria-controls="signupForm">Create account</button>
+      </div>
+
+      <form class="form" id="signinForm" novalidate aria-labelledby="tabIn">
+        <div class="field"><label for="siEmail">Email</label><input id="siEmail" name="email" type="email" inputmode="email" autocomplete="username" required data-req="Enter your email address."><span class="err"></span></div>
+        <div class="field"><label for="siPw">Password</label><div class="pw"><input id="siPw" name="password" type="password" autocomplete="current-password" required data-req="Enter your password."><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div><span class="err"></span></div>
+        <div style="display:flex;justify-content:space-between;gap:10px"><button type="button" class="linkbtn" data-view="otp">Email me a code instead</button><button type="button" class="linkbtn" data-view="forgot">Forgot password?</button></div>
+        <button class="btn btn--ink btn--block" type="submit">Sign in</button>
+        <div class="msg" role="status" aria-live="polite"></div>
+      </form>
+
+      <form class="form" id="signupForm" novalidate hidden aria-labelledby="tabUp">
+        <div class="field"><label for="suName">Name</label><input id="suName" name="name" autocomplete="name" required data-req="Enter your name." maxlength="60"><span class="err"></span></div>
+        <div class="field"><label for="suEmail">Email</label><input id="suEmail" name="email" type="email" inputmode="email" autocomplete="email" required data-req="Enter your email address."><span class="hint">We'll send a link to confirm it's you.</span><span class="err"></span></div>
+        <div class="field"><label for="suPw">Password</label><div class="pw"><input id="suPw" name="password" type="password" autocomplete="new-password" required data-req="Choose a password." maxlength="128" aria-describedby="suReqs"><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div>
+          <div class="meter" data-s="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <ul class="reqs" id="suReqs"><li data-r="len">At least 8 characters</li><li data-r="mix">A letter and a number</li><li data-r="own">Doesn't contain your name or email</li></ul><span class="err"></span></div>
+        <div class="field"><label for="suConfirm">Confirm password</label><div class="pw"><input id="suConfirm" name="confirm" type="password" autocomplete="new-password" required data-req="Type your password again."><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div><span class="hint" data-match aria-live="polite"></span><span class="err"></span></div>
+        <div class="field"><label class="check"><input type="checkbox" name="terms" value="1" required data-req="Please accept to continue."><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy Policy</a>.</span></label><span class="err"></span></div>
+        <label class="check"><input type="checkbox" name="newsletter" value="1"><span>Send me occasional studio news (you can unsubscribe any time).</span></label>
+        <button class="btn btn--grad btn--block" type="submit">Create account</button>
+        <div class="msg" role="status" aria-live="polite"></div>
+      </form>
+
+      <form class="form" id="forgotForm" novalidate hidden>
+        <p class="muted">Enter the email you signed up with and we'll send a link to choose a new password.</p>
+        <div class="field"><label for="fgEmail">Email</label><input id="fgEmail" name="email" type="email" inputmode="email" autocomplete="email" required data-req="Enter your email address."><span class="err"></span></div>
+        <button class="btn btn--ink btn--block" type="submit">Send reset link</button>
+        <div class="msg" role="status" aria-live="polite"></div>
+        <p class="auth-alt"><button type="button" data-view="signin">Back to sign in</button></p>
+      </form>
+
+      <form class="form" id="resetForm" novalidate hidden>
+        <div class="field"><label for="rsPw">New password</label><div class="pw"><input id="rsPw" name="password" type="password" autocomplete="new-password" required data-req="Choose a new password." maxlength="128"><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div>
+          <div class="meter" data-s="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <ul class="reqs"><li data-r="len">At least 8 characters</li><li data-r="mix">A letter and a number</li></ul><span class="err"></span></div>
+        <div class="field"><label for="rsConfirm">Confirm new password</label><div class="pw"><input id="rsConfirm" name="confirm" type="password" autocomplete="new-password" required data-req="Type your new password again."><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div><span class="hint" data-match aria-live="polite"></span><span class="err"></span></div>
+        <p class="fine">Setting a new password signs you out on every other device.</p>
+        <button class="btn btn--grad btn--block" type="submit">Save new password</button>
+        <div class="msg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <!-- DASHBOARD -->
+    <div class="dash" id="dashView" hidden>
+      <div id="banner"></div>
+      <section class="card profile" aria-labelledby="whoName">
+        <div class="profile__who"><span class="avatar avatar--lg" id="whoAv"></span><div style="min-width:0"><h1 id="whoName"></h1><p id="whoEmail"></p></div></div>
+        <dl id="whoFacts"></dl>
+        <div id="verifyBox"></div>
+      </section>
+
+      <nav class="hwrap" aria-label="Account sections"><div class="hscroll dash__nav" id="dashNav">
+        <a href="#wishlist" class="is-active"><svg width="18" height="18"><use href="#i-heart"/></svg>Wishlist</a>
+        <a href="#prefs"><svg width="18" height="18"><use href="#i-bell"/></svg>Notifications</a>
+        <a href="#beta" data-beta-nav><svg width="18" height="18"><use href="#i-spark"/></svg>Beta</a>
+        <a href="#profile"><svg width="18" height="18"><use href="#i-user"/></svg>Profile</a>
+        <a href="#security"><svg width="18" height="18"><use href="#i-lock"/></svg>Security</a>
+      </div></nav>
+
+      <section class="card panel" id="wishlist" aria-labelledby="h-wl">
+        <div class="panel__head"><h2 id="h-wl">Your wishlist</h2><span class="sync"><svg width="16" height="16"><use href="#i-check"/></svg>Synced on all your devices</span></div>
+        <div id="wlList" style="display:grid;gap:10px"></div>
+      </section>
+
+      <section class="card panel" id="prefs" aria-labelledby="h-prefs">
+        <h2 id="h-prefs">Email notifications</h2>
+        <div id="prefsNote"></div>
+        <div>
+          <label class="switch"><span><b>Launch alerts</b><small>One email when a game on your wishlist is released.</small></span><input type="checkbox" data-pref="launches"></label>
+          <label class="switch"><span><b>Major updates</b><small>Big updates to games on your wishlist.</small></span><input type="checkbox" data-pref="updates"></label>
+          <label class="switch"><span><b>Studio news</b><small>Occasional devlog highlights and announcements.</small></span><input type="checkbox" data-pref="newsletter"></label>
+        </div>
+      </section>
+
+      <section class="card panel" id="beta" aria-labelledby="h-beta" hidden>
+        <h2 id="h-beta">Beta program</h2>
+        <p class="muted" style="margin:0">Try test builds before everyone else and tell us what breaks. Apply, and we'll approve testers in batches.</p>
+        <div id="betaBox" style="display:grid;gap:12px"></div>
+      </section>
+
+      <section class="card panel" id="profile" aria-labelledby="h-prof">
+        <h2 id="h-prof">Profile</h2>
+        <form class="form" id="nameForm" novalidate>
+          <div class="field"><label for="pfName">Display name</label><input id="pfName" name="name" autocomplete="name" required maxlength="60" data-req="Enter your name."><span class="err"></span></div>
+          <div class="field"><span>Avatar</span><div class="av-pick" id="pfAv" role="group" aria-label="Choose your avatar"></div></div>
+          <div class="field"><label for="pfEmail">Email</label><input id="pfEmail" disabled><span class="hint">To change your email, contact us from the footer.</span></div>
+          <div><button class="btn btn--ink" type="submit">Save changes</button></div>
+          <div class="msg" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+
+      <section class="card panel" id="security" aria-labelledby="h-sec">
+        <h2 id="h-sec">Security</h2>
+        <form class="form" id="pwForm" novalidate>
+          <b id="pwTitle">Change password</b>
+          <div class="field" id="cpCurBox"><label for="cpCur">Current password</label><div class="pw"><input id="cpCur" name="current" type="password" autocomplete="current-password" required data-req="Enter your current password."><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div><span class="err"></span></div>
+          <div class="field"><label for="cpNew">New password</label><div class="pw"><input id="cpNew" name="password" type="password" autocomplete="new-password" required data-req="Choose a new password." maxlength="128"><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div>
+            <div class="meter" data-s="0" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <ul class="reqs"><li data-r="len">At least 8 characters</li><li data-r="mix">A letter and a number</li><li data-r="diff">Different from your current password</li></ul><span class="err"></span></div>
+          <div class="field"><label for="cpConfirm">Confirm new password</label><div class="pw"><input id="cpConfirm" name="confirm" type="password" autocomplete="new-password" required data-req="Type your new password again."><button type="button" data-pw aria-label="Show password"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div><span class="hint" data-match aria-live="polite"></span><span class="err"></span></div>
+          <p class="fine">For your safety, changing your password signs you out on all other devices.</p>
+          <div><button class="btn btn--ink" type="submit">Update password</button></div>
+          <div class="msg" role="status" aria-live="polite"></div>
+        </form>
+
+        <div style="border-top:1px solid var(--line);padding-top:18px;display:grid;gap:12px">
+          <div class="panel__head"><b>Where you're signed in</b><button class="btn btn--outline btn--sm" id="outOthers">Sign out other devices</button></div>
+          <div class="sessions" id="sessList"></div>
+        </div>
+
+        <div style="border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center">
+          <span class="muted" style="font-size:.9rem">Done for now?</span>
+          <button class="btn btn--outline" id="signOut"><svg width="18" height="18"><use href="#i-logout"/></svg>Sign out</button>
+        </div>
+      </section>
+
+      <section class="card panel danger" aria-labelledby="h-del">
+        <h2 id="h-del">Delete account</h2>
+        <p class="muted">Permanently deletes your account, wishlist and email preferences. Bug reports you sent stay, without your account attached. This can't be undone.</p>
+        <details><summary class="linkbtn" style="color:var(--err);cursor:pointer;list-style:none">I want to delete my account</summary>
+          <form class="form" id="delForm" novalidate style="margin-top:14px">
+            <div class="field"><label for="delPw" id="delLabel">Enter your password to confirm</label><input id="delPw" name="password" type="password" autocomplete="current-password" required data-req="Enter your password."><span class="err"></span></div>
+            <div><button class="btn btn--danger" type="submit"><svg width="18" height="18"><use href="#i-trash"/></svg>Delete my account</button></div>
+            <div class="msg" role="status" aria-live="polite"></div>
+          </form>
+        </details>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div id="siteFooter"></div>
+<script src="/js/art.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/account.js"></script>
+</body>
+</html>

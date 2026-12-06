@@ -1,97 +1,81 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Chaos Games — Admin</title>
-<link rel="icon" href="/assets/icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css">
-<style>
-  body { background: var(--ink); color: #fff; }
-  .a-wrap { width: min(1160px, 100% - 32px); margin: 0 auto; padding: 28px 0 60px; }
-  .a-top { display: flex; align-items: center; gap: 18px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 24px; }
-  .a-top img { height: 46px; width: auto; }
-  .a-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 22px; }
-  .a-tabs button { padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line-d); color: var(--muted-d); font-size: .9rem; }
-  .a-tabs button.on { background: #fff; color: var(--ink); border-color: #fff; }
-  .a-card { background: var(--ink-3); border: 1px solid var(--line-d); border-radius: 18px; padding: 20px; }
-  .a-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
-  .a-card h3 { font-size: 1.05rem; margin-bottom: 6px; }
-  .a-card p, .a-card small { color: var(--muted-d); font-size: .86rem; }
-  .a-card a { color: var(--cyan); }
-  .a-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-  .dark-form .form label { color: var(--muted-d); }
-  .dark-form .form input, .dark-form .form select, .dark-form .form textarea { background: var(--ink-2); border-color: var(--line-d); color: #fff; }
-  .a-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 22px; }
-  .a-stats div { background: var(--ink-3); border: 1px solid var(--line-d); border-radius: 14px; padding: 14px 16px; }
-  .a-stats b { font: 700 1.7rem var(--f-display); display: block; }
-  .a-stats small { color: var(--muted-d); }
-  .prog { height: 8px; border-radius: 4px; background: var(--ink-2); overflow: hidden; margin-top: 8px; }
-  .prog i { display: block; height: 100%; width: 0; background: var(--grad); transition: width .2s; }
-  .login { max-width: 420px; margin: 14vh auto; }
-  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-  td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-d); }
-  th { color: var(--muted-d); font-weight: 500; }
-  select.inline { background: var(--ink-2); color: #fff; border: 1px solid var(--line-d); border-radius: 8px; padding: 4px 8px; font: inherit; }
-  textarea.code { font: 400 .8rem ui-monospace, Menlo, monospace; min-height: 380px; }
-
-  @media (max-width: 640px) {
-    .a-wrap { width: calc(100% - 24px); padding: 18px 0 36px; }
-    .a-top { align-items: flex-start; gap: 12px; }
-    .a-top img { height: 38px; max-width: 150px; }
-    .a-top > div { flex-wrap: wrap; justify-content: flex-start; }
-    .a-grid { grid-template-columns: minmax(0, 1fr); }
-    .a-card { min-width: 0; padding: 16px; border-radius: 15px; }
-    .a-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .a-stats div { min-width: 0; padding: 12px; }
-    .a-stats b { font-size: 1.4rem; }
-    .a-tabs { flex-wrap: nowrap; overflow-x: auto; padding: 2px 1px 8px; margin-right: -12px; }
-    .a-tabs button { flex: 0 0 auto; padding: 9px 13px; }
-    .login { margin: 8vh auto 0; }
-    .form .row2 { grid-template-columns: 1fr; }
-    #view { min-width: 0; overflow-wrap: anywhere; }
-    #view table { display: block; max-width: 100%; overflow-x: auto; white-space: nowrap; }
-    textarea.code { min-height: 260px; }
-  }
-
-  .analytics-days{display:grid;gap:8px;margin-top:14px}.analytics-days>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line-d)}.analytics-days small{display:block;color:var(--muted-d)}#analyticsDays{display:block;margin:8px 0 18px;padding:10px;border-radius:9px;background:var(--ink-2);color:#fff;border:1px solid var(--line-d)}
-</style>
-<style>.admin-brand{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;padding:20px 14px 0;color:#aeb4c4;font:600 .72rem Inter,sans-serif;letter-spacing:.12em}.admin-brand img{width:min(180px,42vw);height:auto;object-fit:contain}.admin-brand a{color:#8de7ff;letter-spacing:0;text-decoration:none}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Studio dashboard · Chaos Games</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f4f4f6">
+  <link rel="icon" href="/assets/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .ad { padding: calc(var(--nav-h) + 20px) 0 60px; min-height: 100svh; }
+    .ad-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .ad-top h1 { font-size: clamp(1.5rem, 5vw, 2.1rem); }
+    .ad-tabs { position: sticky; top: var(--nav-h); z-index: 30; background: var(--paper); padding: 8px 0; margin-bottom: 18px; }
+    .ad-tabs .tabs { background: var(--paper-2); }
+    .ad-tabs [role=tab] { flex: 0 0 auto; }
+    .ad-tabs .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--mag); color: #fff; font-size: .7rem; display: inline-grid; place-items: center; }
+    .ad-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+    .stat { padding: 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+    .stat small { color: var(--text-2); font-size: .78rem; display: block; }
+    .stat b { font: 700 1.8rem var(--f-display); display: block; margin-top: 4px; }
+    .stat em { font-style: normal; font-size: .78rem; color: var(--text-2); }
+    .ad-sec { display: grid; gap: 14px; }
+    .ad-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .ad-row .field { flex: 1 1 150px; }
+    .chart { width: 100%; height: auto; display: block; }
+    .chart text { font: 13px var(--f-body); fill: var(--text-2); }
+    .hbars { display: grid; gap: 8px; }
+    .hbar { display: grid; grid-template-columns: minmax(70px, 34%) 1fr auto; gap: 10px; align-items: center; font-size: .86rem; }
+    .hbar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hbar i { height: 10px; border-radius: 5px; background: var(--violet); width: var(--w); min-width: 2px; }
+    .hbar b { font-variant-numeric: tabular-nums; }
+    .two { display: grid; gap: 14px; }
+    @media (min-width: 860px) { .two { grid-template-columns: 1fr 1fr; } }
+    .item { display: grid; gap: 8px; padding: 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+    .item__top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .item p, .item pre { font-size: .9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .item pre { background: var(--paper); padding: 10px; border-radius: 10px; max-height: 220px; overflow: auto; font-size: .78rem; }
+    .item small { color: var(--text-2); }
+    .item .thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .item .thumbs img { width: 96px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+    .tbl { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    .tbl th, .tbl td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .tbl th { color: var(--text-2); font-weight: 600; }
+    .json { font: 400 .8rem/1.5 ui-monospace, Menlo, Consolas, monospace !important; min-height: 380px !important; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
 </head>
-<body class="dark-form">
-<div class="a-wrap">
-  <div class="a-top">
-    <img src="/assets/logo-full-light.png" alt="Chaos Games">
-    <div style="display:flex;gap:8px;align-items:center"><span class="status status--dev">Studio admin</span><a class="btn btn--line btn--sm" href="/">View site</a><button class="btn btn--line btn--sm" id="logout" hidden>Log out</button></div>
-  </div>
+<body>
+<div id="siteHeader" data-solid="1"></div>
+<main class="ad">
+  <div class="wrap">
+    <!-- login -->
+    <section id="gate" hidden class="auth-card card">
+      <h1 style="font-size:1.8rem">Studio dashboard</h1>
+      <p class="muted" style="margin-bottom:16px">Sign in with an admin account, or use the admin key from your server settings.</p>
+      <a class="btn btn--ink btn--block" href="/account?next=/admin">Sign in with an account</a>
+      <form class="form" id="keyForm" novalidate style="margin-top:18px;border-top:1px solid var(--line);padding-top:18px">
+        <div class="field"><label for="key">Admin key</label><div class="pw"><input id="key" name="key" type="password" autocomplete="off" required data-req="Enter the admin key."><button type="button" data-pw aria-label="Show key"><svg width="20" height="20"><use href="#i-eye"/></svg></button></div><span class="err"></span></div>
+        <button class="btn btn--outline btn--block" type="submit">Use admin key</button>
+        <div class="msg" role="status"></div>
+      </form>
+    </section>
 
-  <form class="a-card form login" id="login">
-    <h3>Sign in</h3>
-    <p>Enter the <code>ADMIN_KEY</code> the server was started with.</p>
-    <label>Admin key<input type="password" name="key" required autocomplete="current-password"></label>
-    <button class="btn btn--grad">Enter</button>
-    <p class="form__msg" role="status"></p>
-  </form>
-
-  <div id="app" hidden>
-    <div class="a-stats" id="stats"></div>
-    <div class="a-tabs" id="tabs">
-      <button data-t="apps" class="on">Applications</button>
-      <button data-t="bugs">Bug reports</button>
-      <button data-t="release">Release &amp; upload</button>
-      <button data-t="post">Devlog post</button>
-      <button data-t="msgs">Messages</button>
-      <button data-t="subs">Subscribers &amp; wishlists</button>
-      <button data-t="games">Edit games (JSON)</button>
-      <button data-t="analytics">Analytics</button>
-      <button data-t="notifications">Launch queue</button>
+    <!-- app -->
+    <div id="app" hidden>
+      <div class="ad-top"><div><p class="eyebrow" style="margin:0">Chaos Games</p><h1>Studio dashboard</h1></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn--outline btn--sm" href="/api/admin/export" id="exportBtn">Backup content</a><button class="btn btn--outline btn--sm" id="lock" hidden>Forget key</button></div></div>
+      <nav class="ad-tabs"><div class="hwrap"><div class="tabs" role="tablist" id="tabs"></div></div></nav>
+      <div id="view" class="form" aria-live="polite"></div>
     </div>
-    <div id="view"></div>
   </div>
-</div>
-<div class="toast" id="toast" role="status"></div>
+</main>
+<script src="/js/art.js"></script>
+<script src="/js/core.js"></script>
 <script src="/js/admin.js"></script>
+<script src="/js/admin2.js"></script>
 </body>
 </html>

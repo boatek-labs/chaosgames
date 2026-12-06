@@ -1,1 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Support Chaos Games</title><link rel="stylesheet" href="/css/style.css"><style>body{background:#0c0d13;color:#fff}.box{width:min(560px,calc(100% - 32px));margin:10vh auto;padding:28px;border:1px solid #303442;border-radius:18px;background:#151720}.box img{width:190px}.box p{color:#aeb4c4;line-height:1.6}</style></head><body><main class="box"><img src="/assets/logo-full-light.png" alt="Chaos Games"><p class="kicker">SUPPORT INDIE GAMES</p><h1>Support the studio</h1><p>Help fund future updates, testing devices and development time. Ghanaian Mobile Money support can be enabled through a verified payment page.</p><div id="action">Checking options…</div><a href="/">← Back to studio</a></main><script>(async()=>{const d=await fetch('/api/support').then(r=>r.json());document.querySelector('#action').innerHTML=d.configured?'<a class="btn btn--grad" href="'+d.url+'" target="_blank" rel="noopener">Support Chaos Games</a>':'<p>Support contributions are not open yet. A verified payment link will appear here after setup.</p>';})();</script></body></html>
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!--SEO-->
+  <meta name="theme-color" content="#f4f4f6">
+  <link rel="icon" href="/assets/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="support">
+<a class="skip" href="#main">Skip to content</a>
+<div id="siteHeader" data-solid="1"></div>
+<main id="main" class="article pg">
+  <div class="wrap">
+    <header class="pg__head"><span class="eyebrow">Support the studio</span><h1>Help us build more</h1><p class="muted">Chaos Games is independent. Every contribution pays for art, animation and test devices. Pay with Mobile Money or card through Paystack.</p></header>
+    <div id="supportBox" aria-live="polite"><p class="fine">Loading…</p></div>
+  </div>
+</main>
+<div id="siteFooter"></div>
+<script src="/js/art.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/pages.js"></script>
+</body>
+</html>

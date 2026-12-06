@@ -1,149 +1,349 @@
-/* Chaos Games admin panel */
+/* Studio dashboard */
 (() => {
-  const $ = (s, el = document) => el.querySelector(s);
-  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const C = window.Chaos; const { $, $$, esc, icon } = C;
   let KEY = sessionStorage.getItem('cg-admin') || '';
-  let INBOX = null, SITE = null, tab = 'apps';
-  const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('is-on'); setTimeout(() => t.classList.remove('is-on'), 2600); };
-  const when = (d) => new Date(d).toLocaleString();
+  let site = null; let overview = null; let ME = null; const ALLOWED_COLLAB = ['releases', 'tickets', 'media'];
+  let tabOrder = null;  let tab = location.hash.slice(1) || 'overview';
 
-  async function api(path, opts = {}) {
-    const r = await fetch('/api/' + path, { ...opts, headers: { 'Content-Type': 'application/json', 'x-admin-key': KEY, ...(opts.headers || {}) } });
+  async function A(path, { method = 'GET', body, raw, headers = {} } = {}) {
+    const h = { ...headers, 'x-cg': '1' }; if (KEY) h['x-admin-key'] = KEY;
+    if (body !== undefined && !(body instanceof Blob)) h['Content-Type'] = 'application/json';
+    const r = await fetch('/api/admin/' + path, { method, headers: h, credentials: 'same-origin', body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body) });
+    if (raw) { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText); return r; }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || r.statusText);
+    if (!r.ok) { const e = new Error(j.error || 'Request failed'); e.status = r.status; throw e; }
     return j;
   }
-  async function refresh() {
-    [INBOX, SITE] = await Promise.all([api('admin/inbox'), api('site')]);
-    const dl = SITE.games.reduce((a, g) => a + (g.downloads || 0), 0);
-    const wl = SITE.games.reduce((a, g) => a + (g.wishlists || 0), 0);
-    $('#stats').innerHTML = [
-      [INBOX.applications.filter((a) => a.status === 'new').length, 'New applications'],
-      [INBOX.bugs.filter((b) => b.status === 'open').length, 'Open bugs'],
-      [dl, 'Downloads'], [wl, 'Wishlists'], [INBOX.subscribers.length, 'Subscribers'], [INBOX.notificationQueue.filter((n)=>n.status==='pending').length, 'Launch emails queued'],
-    ].map(([n, l]) => `<div><b>${n}</b><small>${l}</small></div>`).join('');
-    render();
+  const toastErr = (e) => C.toast(e.message || String(e));
+  const reloadSite = async () => { site = await C.api('site'); };
+
+  /* ---------- gate ---------- */
+  async function boot() {
+    try {
+      ME = await A('whoami'); await reloadSite();
+      if (ME.admin) overview = await A('overview'); else { overview = { tickets: { open: 0 }, apps: { n: 0 }, mail: { held: 0, failed: 0 } }; TABS.splice(0, TABS.length, ...TABS.filter(([k]) => ALLOWED_COLLAB.includes(k))); if (!TABS.some(([k]) => k === tab)) tab = 'releases'; }
+      $('#gate').hidden = true; $('#app').hidden = false; $('#lock').hidden = !KEY; $('#exportBtn').hidden = !ME.admin; tabs(); show(tab);
+    }
+    catch (e) { if (e.status === 401) { KEY = ''; sessionStorage.removeItem('cg-admin'); $('#gate').hidden = false; $('#app').hidden = true; } else toastErr(e); }
   }
-
-  const statusSel = (kind, item, opts) => `<select class="inline" data-status="${kind}" data-id="${item.id}">${opts.map((o) => `<option ${o === item.status ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
-
-  function render() {
-    $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
-    const v = $('#view');
-    if (tab === 'analytics') {
-      v.innerHTML = '<div class="a-card"><h3>Download analytics</h3><p>Choose a window to review download activity.</p><label>Reporting period<select id="analyticsDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label><div id="analyticsView" class="a-grid"></div></div>';
-      const loadAnalytics = () => api('admin/analytics?days='+$('#analyticsDays').value).then((data) => {
-        const daily=Object.entries(data.daily||{}).sort((a,b)=>a[0].localeCompare(b[0])).reverse();
-        const games=Object.entries(data.byGame||{}).map(([slug,n])=>({slug,n,title:SITE.games.find(g=>g.slug===slug)?.title||slug})).sort((a,b)=>b.n-a.n);
-        const platforms=Object.entries(data.byPlatform||{}).sort((a,b)=>b[1]-a[1]);
-        $('#analyticsView').innerHTML='<div class="a-card"><h3>'+data.total+' downloads in '+data.days+' days</h3><p>By game</p>'+games.map(g=>'<p>'+esc(g.title)+' <b>'+g.n+'</b></p>').join('')+'</div><div class="a-card"><h3>Platforms</h3>'+platforms.map(p=>'<p>'+esc(p[0])+' <b>'+p[1]+'</b></p>').join('')+'</div><div class="a-card"><h3>Daily activity</h3><div class="analytics-days">'+daily.map(d=>'<div><time>'+esc(d[0])+'</time><b>'+d[1]+'</b></div>').join('')+'</div></div>';
-      }).catch((err)=>toast(err.message));
-      $('#analyticsDays').onchange=loadAnalytics; loadAnalytics();
-    }
-    if (tab === 'notifications') {
-      const queue=INBOX.notificationQueue||[];
-      const pending=queue.filter(n=>n.status==='pending').length;
-      v.innerHTML='<div class="a-card"><h3>Launch notification queue ('+pending+' pending)</h3><p>Notifications are stored in the database. Delivery is paused until SMTP environment variables are configured; nothing is sent yet.</p><div class="analytics-days">'+queue.map(n=>'<div><span><b>'+esc(n.gameTitle||n.slug)+'</b><small>'+esc(n.email)+' · '+esc(n.version||'launch')+'</small></span><span class="tag">'+esc(n.status)+'</span></div>').join('')+'</div></div>';
-    }
-    if (tab === 'apps') {
-      v.innerHTML = INBOX.applications.length ? `<div class="a-grid">${INBOX.applications.map((a) => `
-        <div class="a-card"><div class="a-meta"><span class="status status--${a.status === 'new' ? 'dev' : a.status === 'accepted' ? 'ok' : 'muted'}">${esc(a.status)}</span><small>${when(a.at)}</small></div>
-        <h3>${esc(a.name)} · ${esc(a.roleTitle)}</h3>
-        <p><a href="mailto:${esc(a.email)}">${esc(a.email)}</a>${a.location ? ' · ' + esc(a.location) : ''} · ${esc(a.availability)}</p>
-        ${a.portfolio ? `<p><a href="${esc(a.portfolio)}" target="_blank" rel="noopener noreferrer">Portfolio ↗</a></p>` : ''}
-        ${a.tools ? `<p>Tools: ${esc(a.tools)}</p>` : ''}
-        <p style="margin:10px 0;color:#ddd">${esc(a.message)}</p>
-        ${statusSel('applications', a, ['new', 'reviewing', 'interview', 'accepted', 'declined'])}</div>`).join('')}</div>` : '<p class="muted">No applications yet.</p>';
-    }
-    if (tab === 'bugs') {
-      v.innerHTML = INBOX.bugs.length ? `<div class="a-grid">${INBOX.bugs.map((b) => `
-        <div class="a-card"><div class="a-meta"><span class="status status--${b.severity === 'crash' ? 'warn' : 'muted'}">${esc(b.severity)}</span><small>#${b.id} · ${when(b.at)}</small></div>
-        <h3>${esc(b.game)} · ${esc(b.platform)} v${esc(b.version)}</h3>
-        <p>${esc(b.device)}</p><p style="margin:10px 0;color:#ddd;white-space:pre-wrap">${esc(b.description)}</p>
-        ${b.email ? `<p><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></p>` : ''}
-        ${statusSel('bugs', b, ['open', 'confirmed', 'fixed', 'wont-fix', 'duplicate'])}</div>`).join('')}</div>` : '<p class="muted">No bug reports. Nice.</p>';
-    }
-    if (tab === 'msgs') {
-      v.innerHTML = INBOX.messages.length ? `<div class="a-grid">${INBOX.messages.map((m) => `<div class="a-card"><div class="a-meta"><span class="tag">${esc(m.topic)}</span><small>${when(m.at)}</small></div><h3>${esc(m.name)}</h3><p><a href="mailto:${esc(m.email)}">${esc(m.email)}</a></p><p style="margin-top:10px;color:#ddd;white-space:pre-wrap">${esc(m.message)}</p></div>`).join('')}</div>` : '<p class="muted">No messages.</p>';
-    }
-    if (tab === 'subs') {
-      const emails = INBOX.subscribers.map((s) => s.email).join(', ');
-      v.innerHTML = `<div class="a-grid">
-        <div class="a-card"><h3>Newsletter (${INBOX.subscribers.length})</h3><p style="margin:8px 0">Copy into your mail tool's BCC field.</p><textarea class="form" style="width:100%;min-height:120px;background:var(--ink-2);color:#fff;border:1px solid var(--line-d);border-radius:12px;padding:10px">${esc(emails)}</textarea></div>
-        <div class="a-card"><h3>Launch notifications</h3><table><tr><th>Game</th><th>Email</th></tr>${INBOX.wishlistEmails.map((w) => `<tr><td>${esc(w.slug)}</td><td>${esc(w.email)}</td></tr>`).join('') || '<tr><td colspan=2 class="muted">None yet</td></tr>'}</table></div>
-        <div class="a-card"><h3>Backup</h3><p style="margin:8px 0">Download the whole database as JSON.</p><button class="btn btn--line btn--sm" id="backup">Download backup</button></div></div>`;
-      $('#backup').onclick = async () => { const d = await api('admin/export'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `chaos-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); };
-    }
-    if (tab === 'release') {
-      const opts = SITE.games.map((g) => `<option value="${esc(g.slug)}">${esc(g.title)} (now ${esc(g.currentVersion)})</option>`).join('');
-      v.innerHTML = `<div class="a-grid">
-        <form class="a-card form" id="relForm"><h3>1 · Publish a version</h3><p>Adds a changelog entry and sets the game's current version.</p>
-          <label>Game<select name="slug">${opts}</select></label>
-          <div class="row2"><label>Version<input name="version" placeholder="1.2.0" required></label><label>Channel<select name="channel"><option>stable</option><option>beta</option><option>internal</option></select></label></div>
-          <label>Patch notes (one per line)<textarea name="notes" rows="5" placeholder="Added…&#10;Fixed…"></textarea></label>
-          <button class="btn btn--grad">Publish version</button></form>
-        <form class="a-card form" id="upForm"><h3>2 · Upload a build</h3><p>Streams the file to the server, computes SHA-256 and lists it on the download page.</p>
-          <label>Game<select name="slug">${opts}</select></label>
-          <div class="row2"><label>Platform<select name="platform"><option value="android">Android (.apk)</option><option value="windows">Windows (.exe/.zip)</option><option value="linux">Linux (.AppImage/.tar.gz)</option><option value="macos">macOS (.dmg)</option><option value="web">Web (.zip)</option></select></label><label>Version<input name="version" placeholder="1.2.0" required></label></div>
-          <label>File<input type="file" name="file" required></label>
-          <div class="prog"><i id="bar"></i></div><p id="upMsg" class="form__msg"></p>
-          <button class="btn btn--grad">Upload build</button></form>
-        <form class="a-card form" id="extForm"><h3>Or link an external build</h3><p>Hosting the file on Play Store, itch.io or GitHub Releases? Paste the link.</p>
-          <label>Game<select name="slug">${opts}</select></label>
-          <div class="row2"><label>Platform<select name="platform"><option>android</option><option>windows</option><option>linux</option><option>macos</option><option>web</option></select></label><label>Version<input name="version" placeholder="1.2.0"></label></div>
-          <label>URL<input name="url" type="url" placeholder="https://…" required></label>
-          <label>Status<select name="status"><option>available</option><option>beta</option><option>coming-soon</option><option>planned</option></select></label>
-          <button class="btn btn--line">Save link</button></form></div>`;
-      $('#relForm').onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { await api('admin/release', { method: 'POST', body: JSON.stringify(f) }); toast('Version published'); e.target.reset(); refresh(); } catch (err) { toast(err.message); } };
-      $('#upForm').onsubmit = (e) => {
-        e.preventDefault(); const f = e.target; const file = f.file.files[0]; if (!file) return;
-        const q = new URLSearchParams({ slug: f.slug.value, platform: f.platform.value, version: f.version.value, filename: file.name });
-        const x = new XMLHttpRequest(); x.open('PUT', '/api/admin/upload?' + q); x.setRequestHeader('x-admin-key', KEY);
-        x.upload.onprogress = (ev) => { if (ev.lengthComputable) { $('#bar').style.width = (ev.loaded / ev.total * 100) + '%'; $('#upMsg').textContent = `${(ev.loaded / 1e6).toFixed(1)} / ${(ev.total / 1e6).toFixed(1)} MB`; } };
-        x.onload = () => { const j = JSON.parse(x.responseText || '{}'); if (x.status === 200) { $('#upMsg').textContent = 'Uploaded ✓ SHA-256 ' + j.build.sha256.slice(0, 16) + '…'; toast('Build is live'); refresh(); } else $('#upMsg').textContent = j.error || 'Upload failed'; };
-        x.onerror = () => ($('#upMsg').textContent = 'Network error');
-        x.send(file);
-      };
-      $('#extForm').onsubmit = async (e) => {
-        e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const g = SITE.games.find((x) => x.slug === f.slug);
-        const builds = { ...(g.builds || {}), [f.platform]: { ...(g.builds?.[f.platform] || {}), status: f.status, url: f.url, version: f.version || g.currentVersion } };
-        try { await api('admin/game', { method: 'POST', body: JSON.stringify({ slug: g.slug, builds }) }); toast('Saved'); refresh(); } catch (err) { toast(err.message); }
-      };
-    }
-    if (tab === 'post') {
-      v.innerHTML = `<form class="a-card form" id="postForm" style="max-width:640px"><h3>New devlog post</h3>
-        <div class="row2"><label>Tag<select name="tag"><option>Update</option><option>Devlog</option><option>Studio</option><option>Event</option></select></label>
-        <label>Game<select name="game"><option value="">Studio-wide</option>${SITE.games.map((g) => `<option value="${esc(g.slug)}">${esc(g.title)}</option>`).join('')}</select></label></div>
-        <label>Title<input name="title" required></label><label>Body<textarea name="body" rows="6" required></textarea></label>
-        <button class="btn btn--grad">Publish post</button></form>`;
-      $('#postForm').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/post', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) }); toast('Posted'); e.target.reset(); } catch (err) { toast(err.message); } };
-    }
-    if (tab === 'games') {
-      v.innerHTML = `<div class="a-card form"><h3>Games data</h3><p>Edit any game: title, status, release date, palette, features, cover image path (<code>"cover": "/assets/my-art.jpg"</code>), trailer URL (<code>"trailer": "https://…"</code>) and screenshot paths (<code>"screenshots": ["/assets/shot-1.webp"]</code>). Save one game at a time.</p>
-        <label>Game<select id="gSel">${SITE.games.map((g) => `<option value="${esc(g.slug)}">${esc(g.title)}</option>`).join('')}<option value="__new">+ New game</option></select></label>
-        <textarea class="code" id="gJson"></textarea>
-        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn--grad" id="gSave">Save game</button><button class="btn btn--line" id="gDel">Delete game</button></div></div>`;
-      const tpl = { title: 'New Game', tagline: '', description: '', status: 'announced', genre: [], palette: ['#14142a', '#ff2fd0', '#1fe3ff'], currentVersion: 'concept', releaseDate: 'TBA', progress: { Design: 0, Code: 0, Art: 0, Animation: 0, Audio: 0 }, features: [], builds: { windows: { status: 'planned' }, android: { status: 'planned' }, linux: { status: 'planned' } } };
-      const fill = () => { const s = $('#gSel').value; $('#gJson').value = JSON.stringify(s === '__new' ? tpl : SITE.games.find((g) => g.slug === s), null, 2); };
-      $('#gSel').onchange = fill; fill();
-      $('#gSave').onclick = async () => { try { const obj = JSON.parse($('#gJson').value); await api('admin/game', { method: 'POST', body: JSON.stringify(obj) }); toast('Game saved'); refresh(); } catch (err) { toast('Error: ' + err.message); } };
-      $('#gDel').onclick = async () => { const s = $('#gSel').value; if (s === '__new' || !confirm(`Delete ${s}? This removes it from the site.`)) return; await api('admin/game/' + s, { method: 'DELETE' }); toast('Deleted'); refresh(); };
-    }
-  }
-
-  document.addEventListener('change', async (e) => {
-    const s = e.target.closest('[data-status]'); if (!s) return;
-    try { await api(`admin/${s.dataset.status}/${s.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: s.value }) }); toast('Updated'); refresh(); } catch (err) { toast(err.message); }
+  $('#keyForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.currentTarget; KEY = f.elements.key.value.trim();
+    if (!KEY) return C.setErrors(f, { key: 'Enter the admin key.' });
+    try { await A('whoami'); sessionStorage.setItem('cg-admin', KEY); boot(); }
+    catch { KEY = ''; C.setErrors(f, { key: 'That key was not accepted.' }); }
   });
-  $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; render(); } };
-  $('#logout').onclick = () => { sessionStorage.removeItem('cg-admin'); location.reload(); };
-  $('#login').onsubmit = async (e) => { e.preventDefault(); KEY = e.target.key.value; await start(true); };
+  document.addEventListener('click', (e) => { const p = e.target.closest('[data-pw]'); if (p) { const i = $('input', p.parentElement); i.type = i.type === 'password' ? 'text' : 'password'; } });
+  $('#lock').onclick = () => { sessionStorage.removeItem('cg-admin'); location.reload(); };
+  $('#exportBtn').addEventListener('click', async (e) => { e.preventDefault(); try { download(await (await A('export', { raw: true })).blob(), 'chaos-content-backup.json'); } catch (err) { toastErr(err); } });
+  function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
-  async function start(manual) {
-    if (!KEY) return;
-    try { await refresh(); sessionStorage.setItem('cg-admin', KEY); $('#login').hidden = true; $('#app').hidden = false; $('#logout').hidden = false; }
-    catch (err) { if (manual) $('#login .form__msg').textContent = err.message; KEY = ''; }
+  /* ---------- tabs ---------- */
+  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['team', 'Collaborators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
+  function tabs() {
+    const badge = { tickets: overview.tickets.open, inbox: overview.apps.n, audience: overview.mail.held + overview.mail.failed, community: overview.reported || 0, beta: overview.betaPending || 0 };
+    $('#tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${badge[k] ? ` <span class="n">${badge[k]}</span>` : ''}</button>`).join('');
+    C.enhanceScrollers();
   }
-  start();
+  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
+  async function show(k) {
+    tab = TABS.some(([x]) => x === k) ? k : 'overview'; history.replaceState(null, '', '#' + tab);
+    $$('#tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+    $(`#tabs [data-tab=${tab}]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    $('#view').innerHTML = '<p class="muted">Loading…</p>';
+    try { await VIEWS[tab](); } catch (e) { $('#view').innerHTML = `<div class="msg msg--err">${esc(e.message)}</div>`; }
+  }
+  const gameName = (slug) => site.games.find((g) => g.slug === slug)?.title || slug;
+  const gameOpts = (sel, all) => (all ? `<option value="">All games</option>` : '') + site.games.map((g) => `<option value="${esc(g.slug)}" ${g.slug === sel ? 'selected' : ''}>${esc(g.title)}</option>`).join('');
+  const when = (d) => d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+
+  /* ---------- views ---------- */
+  const VIEWS = {
+    async overview() {
+      overview = await A('overview'); tabs();
+      const o = overview; const m = o.mail;
+      const stats = [['Players', o.users.n, `${o.users.week} new this week · ${o.users.verified} verified`], ['Downloads (7 days)', o.downloads7, 'All games and platforms'],
+        ['Open tickets', o.tickets.open, `${o.tickets.crashes} crash${o.tickets.crashes === 1 ? '' : 'es'}`], ['New applications', o.apps.n, 'Animators, riggers and more'],
+        ['Newsletter', o.subscribers, 'Confirmed subscribers'], ['Email', m.configured ? 'On' : 'Off', m.configured ? `${m.sent} sent · ${m.queued} queued` : `${m.held} waiting for SMTP`]];
+      $('#view').innerHTML = `<div class="ad-sec">
+        ${m.configured ? '' : `<div class="msg msg--warn">Email sending is off. Set SMTP_HOST, SMTP_USER, SMTP_PASS and MAIL_FROM in your server environment. ${m.held} email${m.held === 1 ? ' is' : 's are'} held until then.</div>`}
+        <div class="ad-grid">${stats.map(([l, v, s]) => `<div class="stat"><small>${l}</small><b>${typeof v === 'number' ? C.fmtNum(v) : v}</b><em>${s}</em></div>`).join('')}</div>
+        <div class="two">
+          <div class="item"><b>Games</b>${site.games.map((g) => `<div class="item__top"><span>${esc(g.title)} <span class="ver">${esc(C.verLabel(g.currentVersion))}</span></span><span>${C.statusPill(g)} <small>${C.fmtNum(g.downloads || 0)} dl · ${C.fmtNum(g.wishlists || 0)} ♥</small></span></div>`).join('')}</div>
+          <div class="item"><b>Quick actions</b><div class="filters">
+            <button class="btn btn--ink btn--sm" data-go="releases">Publish a build</button><button class="btn btn--outline btn--sm" data-go="content">Write a devlog post</button>
+            <button class="btn btn--outline btn--sm" data-go="tickets">Triage bugs</button><button class="btn btn--outline btn--sm" data-go="analytics">See downloads</button></div></div>
+        </div></div>`;
+    },
+
+    async analytics() {
+      const today = new Date().toISOString().slice(0, 10); const d30 = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
+      $('#view').innerHTML = `<div class="ad-sec">
+        <form class="form ad-row card" id="anForm" style="padding:16px">
+          <div class="field"><label for="anFrom">From</label><input type="date" id="anFrom" name="from" value="${d30}" max="${today}"></div>
+          <div class="field"><label for="anTo">To</label><input type="date" id="anTo" name="to" value="${today}" max="${today}"></div>
+          <div class="field"><label for="anGame">Game</label><select id="anGame" name="game">${gameOpts('', true)}</select></div>
+          <div class="filters"><button type="button" class="chip" data-range="7">7 days</button><button type="button" class="chip" data-range="30">30 days</button><button type="button" class="chip" data-range="90">90 days</button></div>
+          <div class="filters"><button class="btn btn--ink btn--sm" type="submit">Update</button><button type="button" class="btn btn--outline btn--sm" id="csv">Export CSV</button></div>
+        </form>
+        <div id="anOut"></div></div>`;
+      const f = $('#anForm');
+      const run = async () => {
+        const p = new URLSearchParams(Object.fromEntries(new FormData(f))); if (!p.get('game')) p.delete('game');
+        const a = await A('analytics?' + p); const sum = (r) => r.reduce((x, y) => x + y.n, 0);
+        $('#anOut').innerHTML = `<div class="ad-sec">
+          <div class="ad-grid">
+            <div class="stat"><small>Downloads</small><b>${C.fmtNum(a.total)}</b><em>${a.from} → ${a.to}</em></div>
+            <div class="stat"><small>Page views</small><b>${C.fmtNum(sum(a.views))}</b><em>All pages</em></div>
+            <div class="stat"><small>Unique visitors</small><b>${C.fmtNum(sum(a.uniques))}</b><em>Daily, cookieless</em></div>
+            <div class="stat"><small>Top platform</small><b style="font-size:1.3rem">${esc(C.PLATFORM[a.byPlatform[0]?.k]?.label || a.byPlatform[0]?.k || '—')}</b><em>${a.byPlatform[0] ? Math.round(a.byPlatform[0].n / a.total * 100) + '% of downloads' : ''}</em></div>
+          </div>
+          <div class="item"><b>Downloads per day</b>${lineChart(a.byDay, 'Downloads')}</div>
+          <div class="item"><b>Visitors per day</b>${lineChart(a.uniques, 'Unique visitors', 'var(--cyan, #1fe3ff)')}</div>
+          <div class="two">
+            <div class="item"><b>By platform</b>${hbars(a.byPlatform, (k) => C.PLATFORM[k]?.label || k)}</div>
+            <div class="item"><b>By game</b>${hbars(a.byGame, gameName)}</div>
+            <div class="item"><b>Most wishlisted</b>${hbars(a.wishTop || [], gameName)}</div>
+            <div class="item"><b>By country</b>${hbars(a.byCountry)}</div>
+            <div class="item"><b>By version</b>${hbars(a.byVersion, (k) => { const [s, v] = k.split(' '); return `${gameName(s)} ${C.verLabel(v)}`; })}</div>
+            <div class="item" style="grid-column:1/-1"><b>Top pages</b>${hbars(a.pages)}</div>
+          </div></div>`;
+      };
+      f.addEventListener('submit', (e) => { e.preventDefault(); run().catch(toastErr); });
+      f.addEventListener('click', (e) => { const r = e.target.closest('[data-range]'); if (!r) return; f.elements.from.value = new Date(Date.now() - (r.dataset.range - 1) * 864e5).toISOString().slice(0, 10); f.elements.to.value = today; run().catch(toastErr); });
+      $('#csv').onclick = async () => { const p = new URLSearchParams(Object.fromEntries(new FormData(f))); if (!p.get('game')) p.delete('game'); p.set('format', 'csv');
+        try { download(await (await A('analytics?' + p, { raw: true })).blob(), `chaos-downloads-${p.get('from')}-to-${p.get('to')}.csv`); } catch (e) { toastErr(e); } };
+      await run();
+    },
+
+    async tickets() {
+      const rows = await A('tickets'); let k = 'open';
+      const paint = () => {
+        const list = rows.filter((t) => k === 'all' ? true : k === 'open' ? ['open', 'confirmed', 'in-progress'].includes(t.status) : t.kind === k);
+        $('#tkList').innerHTML = list.map((t) => `<article class="item" data-id="${esc(t.id)}">
+          <div class="item__top"><b>${esc(t.id)} · ${esc(t.title || '(no title)')}</b><span class="status status--${t.kind === 'crash' ? 'err' : 'warn'}">${t.kind}${t.severity ? ' · ' + esc(t.severity) : ''}</span></div>
+          <small>${esc(gameName(t.game))} · ${esc(t.platform || '?')} ${esc(C.verLabel(t.version))} · ${esc(t.device || 'device not given')} · ${when(t.created_at)}${t.email ? ' · ' + esc(t.email) : ''}</small>
+          <p>${esc(t.description || '')}</p>${t.steps ? `<p><b>Steps:</b> ${esc(t.steps)}</p>` : ''}${t.log ? `<pre>${esc(t.log)}</pre>` : ''}
+          ${t.files?.length ? `<div class="thumbs">${t.files.map((f) => `<a href="#" data-att="${f.id}" data-mime="${esc(f.mime)}">${f.mime.startsWith('image/') ? `<img data-src="${f.id}" alt="${esc(f.name)}">` : `${icon('file')} ${esc(f.name)}`}</a>`).join('')}</div>` : ''}
+          <div class="ad-row">
+            <div class="field"><label>Status</label><select data-f="status">${['open', 'confirmed', 'in-progress', 'fixed', 'closed', 'wont-fix', 'duplicate'].map((s) => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+            <div class="field" style="flex:3 1 240px"><label>Public note (shown when the player tracks this ticket)</label><input data-f="public_note" value="${esc(t.public_note || '')}" maxlength="2000"></div>
+          </div>
+          <div class="ad-row"><label class="check" style="min-height:0;padding:0"><input type="checkbox" data-f="is_public" ${t.is_public ? 'checked' : ''}><span>Show in Known issues</span></label>
+            ${t.email ? `<label class="check" style="min-height:0;padding:0"><input type="checkbox" data-f="notify"><span>Email the reporter</span></label>` : ''}
+            <button class="btn btn--ink btn--sm" data-save>Save</button></div>
+        </article>`).join('') || '<p class="muted">Nothing here. Nice.</p>';
+        $$('#tkList img[data-src]').forEach(async (img) => { try { img.src = URL.createObjectURL(await (await A('attachments/' + img.dataset.src, { raw: true })).blob()); } catch { /* ignore */ } });
+      };
+      $('#view').innerHTML = `<div class="ad-sec"><div class="filters">${[['open', 'Needs attention'], ['bug', 'Bugs'], ['crash', 'Crashes'], ['all', 'Everything']].map(([v, l]) => `<button class="chip ${v === k ? 'is-on' : ''}" data-k="${v}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><div id="tkList" class="ad-sec"></div></div>`;
+      $('#view').onclick = async (e) => {
+        const c = e.target.closest('[data-k]'); if (c) { k = c.dataset.k; $$('[data-k]').forEach((x) => { x.classList.toggle('is-on', x === c); x.setAttribute('aria-pressed', x === c); }); return paint(); }
+        const a = e.target.closest('[data-att]'); if (a) { e.preventDefault(); const w = window.open(); try { const b = await (await A('attachments/' + a.dataset.att, { raw: true })).blob(); w.location = URL.createObjectURL(b); } catch (err) { w?.close(); toastErr(err); } return; }
+        const s = e.target.closest('[data-save]'); if (!s) return;
+        const art = s.closest('[data-id]'); const v = (f) => $(`[data-f=${f}]`, art);
+        try { const r = await A('tickets/' + art.dataset.id, { method: 'PATCH', body: { status: v('status').value, public_note: v('public_note').value, is_public: v('is_public').checked, notify: Boolean(v('notify')?.checked) } });
+          Object.assign(rows.find((t) => t.id === art.dataset.id), r.ticket); C.toast('Ticket saved' + (v('notify')?.checked ? ' and reporter emailed' : '')); }
+        catch (err) { toastErr(err); }
+      };
+      paint();
+    },
+
+    async inbox() {
+      let kind = 'application'; let rows = [];
+      $('#view').innerHTML = `<div class="ad-sec"><div class="filters"><button class="chip is-on" data-kind="application" aria-pressed="true">Job applications</button><button class="chip" data-kind="message" aria-pressed="false">Messages</button></div><div id="ibList" class="ad-sec"></div></div>`;
+      const DEFAULT_BRIEF = 'Create one original character concept for a fast, colourful mobile runner game: a full-body turnaround (front, side, back) or a short idle animation loop (2 to 4 seconds). Keep it playful and readable at small sizes. Use any tools you like. Do not use AI-generated images or copy existing characters.';
+      const artTest = (r) => { const t = r.data?.artTest; return `<details class="item" style="background:var(--paper)"${t ? ' open' : ''}><summary style="cursor:pointer;font-weight:600">Art test ${t ? `· sent, due ${esc(t.dueAt)}${t.submission ? ' · <span class="status status--ok">received</span>' : ''}` : '· not sent'}</summary>
+        ${t ? `<p class="fine" style="white-space:pre-wrap">${esc(t.brief)}</p>` : ''}
+        <div class="ad-row"><div class="field" style="flex:3 1 260px"><label>Brief</label><textarea data-f="brief" rows="3">${esc(t?.brief || DEFAULT_BRIEF)}</textarea></div><div class="field" style="flex:0 1 90px"><label>Days</label><input data-f="days" type="number" min="1" max="30" value="${t?.days || 7}"></div><button class="btn btn--grad btn--sm" data-send-test>${t ? 'Resend' : 'Email the test'}</button></div>
+        <div class="ad-row"><div class="field" style="flex:3 1 260px"><label>Submission link</label><input data-f="sub" placeholder="https://" value="${esc(t?.submission || '')}"></div><div class="field" style="flex:0 1 90px"><label>Score /10</label><input data-f="score" type="number" min="0" max="10" value="${t?.score ?? ''}"></div><button class="btn btn--outline btn--sm" data-save-sub>Save result</button></div></details>`; };
+      const load = async () => { rows = await A('inbox?kind=' + kind); paint(); };
+      const paint = () => {
+        $('#ibList').innerHTML = rows.map((r) => { const d = r.data || {};
+          const fields = Object.entries(d).filter(([k]) => !['name', 'email', 'message'].includes(k));
+          return `<article class="item" data-id="${r.id}"><div class="item__top"><b>${esc(d.name || 'Unknown')} ${d.email ? `· <a href="mailto:${esc(d.email)}" style="text-decoration:underline">${esc(d.email)}</a>` : ''}</b><span class="status status--${r.status === 'new' ? 'warn' : 'muted'}">${esc(r.status)}</span></div>
+            <small>${when(r.created_at)}</small>
+            ${fields.map(([k, v]) => `<p><b>${esc(k)}:</b> ${/^https?:\/\//.test(v) ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">${esc(v)}</a>` : esc(String(v))}</p>`).join('')}
+            ${d.message ? `<p>${esc(d.message)}</p>` : ''}
+            ${kind === 'application' ? artTest(r) : ''}
+            <div class="ad-row"><div class="field"><label>Status</label><select data-f="status">${(kind === 'application' ? ['new', 'reviewing', 'test task', 'test received', 'interview', 'hired', 'declined'] : ['new', 'replied', 'archived']).map((s) => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+              <div class="field" style="flex:3 1 240px"><label>Private note</label><input data-f="note" value="${esc(r.note || '')}"></div><button class="btn btn--ink btn--sm" data-save>Save</button></div></article>`; }).join('') || '<p class="muted">Nothing yet.</p>';
+      };
+      $('#view').onclick = async (e) => {
+        const c = e.target.closest('[data-kind]'); if (c) { kind = c.dataset.kind; $$('[data-kind]').forEach((x) => { x.classList.toggle('is-on', x === c); x.setAttribute('aria-pressed', x === c); }); return load(); }
+        const st = e.target.closest('[data-send-test]'); if (st) { const art = st.closest('[data-id]'); st.disabled = true;
+          try { const r = await A(`applications/${art.dataset.id}/art-test`, { method: 'POST', body: { brief: $('[data-f=brief]', art).value, days: $('[data-f=days]', art).value } }); C.toast(r.mailEnabled ? `Art test emailed. Due ${r.dueAt}.` : 'Saved. Email will send once SMTP is set up.'); await load(); } catch (err) { toastErr(err); st.disabled = false; } return; }
+        const sv = e.target.closest('[data-save-sub]'); if (sv) { const art = sv.closest('[data-id]');
+          try { await A(`applications/${art.dataset.id}/submission`, { method: 'POST', body: { url: $('[data-f=sub]', art).value.trim(), score: $('[data-f=score]', art).value } }); C.toast('Result saved'); await load(); } catch (err) { toastErr(err); } return; }
+        const s = e.target.closest('[data-save]'); if (!s) return; const art = s.closest('[data-id]');
+        try { await A('inbox/' + art.dataset.id, { method: 'PATCH', body: { status: $('[data-f=status]', art).value, note: $('[data-f=note]', art).value } }); C.toast('Saved'); } catch (err) { toastErr(err); }
+      };
+      await load();
+    },
+
+    async users() {
+      const rows = await A('users');
+      $('#view').innerHTML = `<div class="ad-sec"><div class="item"><b>${rows.length} player account${rows.length === 1 ? '' : 's'}</b>
+        <div class="hwrap"><div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Verified</th><th>Wishlist</th><th>Joined</th><th>Last sign-in</th><th>Role</th></tr></thead><tbody>
+        ${rows.map((u) => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${u.email_verified_at ? '✓' : '—'}</td><td>${u.wishlist}</td><td>${C.fmtDate(u.created_at)}</td><td>${u.last_login_at ? C.fmtDate(u.last_login_at) : '—'}</td>
+          <td><select data-uid="${u.id}" aria-label="Role for ${esc(u.name)}" style="min-height:36px;border-radius:8px;border:1px solid var(--line);padding:0 6px">${['player', 'admin'].map((r) => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('')}
+        </tbody></table></div></div></div></div>`;
+      $('#view').onchange = async (e) => { const s = e.target.closest('[data-uid]'); if (!s) return;
+        if (s.value === 'admin' && !confirm('Give this person full access to the studio dashboard?')) { s.value = 'player'; return; }
+        try { await A('users/' + s.dataset.uid, { method: 'PATCH', body: { role: s.value } }); C.toast('Role updated'); } catch (err) { toastErr(err); } };
+      C.enhanceScrollers();
+    },
+
+    async audience() {
+      const [aud, mail] = await Promise.all([A('audience'), A('mail')]);
+      const reach = (slug) => { const w = aud.wishlists.find((x) => x.slug === slug); const a = aud.alerts.find((x) => x.slug === slug); return { wl: w?.n || 0, reachable: (w?.reachable || 0) + (a?.confirmed || 0) - (a?.notified || 0), alerts: a?.confirmed || 0 }; };
+      const held = mail.items.filter((m) => m.status === 'held').length;
+      $('#view').innerHTML = `<div class="ad-sec">
+        <div class="item"><b>Launch alerts</b><p class="muted">When you set a game to <b>Released</b> in Content, these emails go out automatically. You can also send them by hand. Nobody is emailed twice for the same game.</p>
+          ${site.games.map((g) => { const r = reach(g.slug); return `<div class="item__top" style="border-top:1px solid var(--line);padding-top:10px"><span><b>${esc(g.title)}</b> ${C.statusPill(g)}<br><small>${r.wl} wishlists · ${r.alerts} email alerts · ~${Math.max(0, r.reachable)} to notify</small></span>
+            <button class="btn btn--outline btn--sm" data-launch="${esc(g.slug)}">${icon('mail')}Send launch email</button></div>`; }).join('')}</div>
+        <div class="item"><div class="item__top"><b>Email outbox</b><span class="status status--${mail.configured ? 'ok' : 'warn'}">SMTP ${mail.configured ? 'connected' : 'not configured'}</span></div>
+          <div class="ad-row"><div class="field"><label for="testTo">Send a test email</label><input id="testTo" type="email" placeholder="you@example.com" value="${esc(C.state.me?.email || '')}"></div><button class="btn btn--ink btn--sm" id="testBtn">Send test</button>
+            ${held ? `<button class="btn btn--grad btn--sm" id="releaseBtn">Send ${held} held email${held === 1 ? '' : 's'}</button>` : ''}</div>
+          ${held && !mail.configured ? `<p class="fine">Held launch and ticket emails will send once SMTP is configured. Account emails (verification, password reset) that waited too long are dropped. People can request new ones.</p>` : ''}
+          <div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>To</th><th>Subject</th><th>Type</th><th>Status</th><th>Created</th></tr></thead><tbody>
+            ${mail.items.map((m) => `<tr><td>${esc(m.to_email)}</td><td>${esc(m.subject)}</td><td>${esc(m.kind)}</td><td><span class="status status--${{ sent: 'ok', failed: 'err', held: 'warn' }[m.status] || 'muted'}" title="${esc(m.error || '')}">${esc(m.status)}</span></td><td>${when(m.created_at)}</td></tr>`).join('') || '<tr><td colspan="5">No emails yet.</td></tr>'}
+          </tbody></table></div></div>
+        <div class="item"><b>Newsletter subscribers (${aud.subscribers.filter((s) => s.confirmed_at && !s.unsubscribed_at).length} confirmed)</b>
+          <div class="admin-scroll" style="overflow-x:auto;max-height:340px"><table class="tbl"><thead><tr><th>Email</th><th>Status</th><th>Since</th></tr></thead><tbody>
+          ${aud.subscribers.map((s) => `<tr><td>${esc(s.email)}</td><td>${s.unsubscribed_at ? 'Unsubscribed' : s.confirmed_at ? 'Confirmed' : 'Pending'}</td><td>${C.fmtDate(s.created_at)}</td></tr>`).join('') || '<tr><td colspan="3">None yet.</td></tr>'}</tbody></table></div></div>
+      </div>`;
+      $('#view').onclick = async (e) => {
+        const l = e.target.closest('[data-launch]');
+        if (l) { if (!confirm(`Email everyone waiting for ${gameName(l.dataset.launch)} now?`)) return; try { const r = await A('launch/' + l.dataset.launch, { method: 'POST', body: {} }); C.toast(`${r.queued ?? 0} launch email${r.queued === 1 ? '' : 's'} queued`); VIEWS.audience(); } catch (err) { toastErr(err); } }
+        if (e.target.closest('#testBtn')) { try { const r = await A('mail/test', { method: 'POST', body: { to: $('#testTo').value } }); C.toast(r.configured ? 'Test email sent' : 'Queued. SMTP isn’t configured, so it is held.'); VIEWS.audience(); } catch (err) { toastErr(err); } }
+        if (e.target.closest('#releaseBtn')) { try { const r = await A('mail/release-held', { method: 'POST', body: {} }); C.toast(`${r.released} emails sending`); VIEWS.audience(); } catch (err) { toastErr(err); } }
+      };
+    },
+
+    async releases() {
+      $('#view').innerHTML = `<div class="two">
+        <form class="item form" id="upForm" novalidate><b>1 · Upload a build</b><p class="fine">The file is stored on the server and its SHA-256 fingerprint is calculated automatically.</p>
+          <div class="field"><label for="upGame">Game</label><select id="upGame" name="slug">${gameOpts()}</select></div>
+          <div class="row2"><div class="field"><label for="upPlat">Platform</label><select id="upPlat" name="platform">${Object.entries(C.PLATFORM).filter(([k]) => k !== 'web').map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
+          <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="1.2.0" required data-req="Enter the version number."><span class="err"></span></div></div>
+          <div class="field"><label for="upCh">Who gets it?</label><select id="upCh" name="channel"><option value="stable">Everyone (public download)</option><option value="beta">Approved beta testers only</option></select></div>
+          <label class="drop"><input type="file" id="upFile" name="file"><span id="upName">Choose the build file (.exe, .zip, .apk, .AppImage…)</span></label>
+          <progress id="upProg" max="100" value="0" hidden style="width:100%"></progress>
+          <button class="btn btn--ink" type="submit">${icon('download')}Upload build</button><div class="msg" role="status"></div></form>
+        <form class="item form" id="relForm" novalidate><b>2 · Publish release notes</b><p class="fine">Adds an entry to the game's update history. Stable releases also become the current version.</p>
+          <div class="field"><label for="rlGame">Game</label><select id="rlGame" name="slug">${gameOpts()}</select></div>
+          <div class="row2"><div class="field"><label for="rlVer">Version</label><input id="rlVer" name="version" required data-req="Enter the version number."><span class="err"></span></div>
+          <div class="field"><label for="rlCh">Channel</label><select id="rlCh" name="channel"><option>stable</option><option>beta</option><option>hotfix</option><option>alpha</option></select></div></div>
+          <div class="field"><label for="rlNotes">What changed (one per line) <button type="button" class="linkbtn" id="aiNotes" style="margin-left:6px">✨ Tidy with AI</button></label><textarea id="rlNotes" name="notes" required data-req="Add at least one change." placeholder="New runner animations&#10;Fixed a rare crash when pausing"></textarea><span class="err"></span></div>
+          <button class="btn btn--grad" type="submit">Publish release</button><div class="msg" role="status"></div></form>
+      </div>`;
+      $('#upFile').onchange = (e) => { const f = e.target.files[0]; $('#upName').textContent = f ? `${f.name} · ${C.fmtSize(f.size)}` : 'Choose the build file'; };
+      $('#upForm').addEventListener('submit', (e) => {
+        e.preventDefault(); const f = e.currentTarget; const file = $('#upFile').files[0];
+        if (!f.elements.version.value.trim()) return C.setErrors(f, { version: 'Enter the version number.' });
+        if (!file) return C.setMsg(f, 'Choose a file first.', 'err');
+        const p = new URLSearchParams({ channel: f.elements.channel?.value || 'stable', slug: f.elements.slug.value, platform: f.elements.platform.value, version: f.elements.version.value.trim(), filename: file.name });
+        const x = new XMLHttpRequest(); x.open('PUT', '/api/admin/upload?' + p); x.setRequestHeader('x-cg', '1'); if (KEY) x.setRequestHeader('x-admin-key', KEY);
+        x.setRequestHeader('Content-Type', 'application/octet-stream'); x.withCredentials = true;
+        const bar = $('#upProg'); bar.hidden = false; x.upload.onprogress = (ev) => ev.lengthComputable && (bar.value = ev.loaded / ev.total * 100);
+        x.onload = async () => { bar.hidden = true; const j = JSON.parse(x.responseText || '{}');
+          if (x.status >= 400) return C.setMsg(f, j.error || 'Upload failed', 'err');
+          C.setMsg(f, `Uploaded. SHA-256: ${j.build.sha256}`); await reloadSite(); };
+        x.onerror = () => { bar.hidden = true; C.setMsg(f, 'Upload failed. Check your connection.', 'err'); };
+        x.send(file);
+      });
+      $('#aiNotes').onclick = async (e) => {
+        const f = $('#relForm'); const rough = f.elements.notes.value.trim(); if (!rough) return C.setMsg(f, 'Type your rough notes first, then tap Tidy with AI.', 'err');
+        const b = e.currentTarget; b.disabled = true; b.textContent = 'Thinking…';
+        try { const r = await A('ai/release-notes', { method: 'POST', body: { slug: f.elements.slug.value, version: f.elements.version.value || 'next', rough } }); f.elements.notes.value = r.notes.join('\n'); C.setMsg(f, `Cleaned up by ${r.model.split('/').pop()}. Edit anything you like, then publish.`); }
+        catch (err) { C.setMsg(f, err.message, 'err'); } finally { b.disabled = false; b.textContent = '✨ Tidy with AI'; }
+      };
+      $('#relForm').addEventListener('submit', async (e) => {
+        e.preventDefault(); const f = e.currentTarget; const d = Object.fromEntries(new FormData(f)); const errs = {};
+        if (!d.version.trim()) errs.version = 'Enter the version number.'; if (!d.notes.trim()) errs.notes = 'Add at least one change.';
+        if (Object.keys(errs).length) return C.setErrors(f, errs); C.setErrors(f, {});
+        try { await A('release', { method: 'POST', body: d }); C.setMsg(f, `${gameName(d.slug)} ${C.verLabel(d.version)} published.`); f.reset(); await reloadSite(); } catch (err) { C.setMsg(f, err.message, 'err'); }
+      });
+    },
+
+    async content() {
+      let kind = 'games';
+      const raw = await A('export'); const by = (k) => raw.filter((r) => r.kind === k).map((r) => r.data);
+      const paint = () => {
+        const tpl = {
+          games: { slug: 'new-game', title: 'New game', tagline: '', description: '', status: 'announced', genre: [], palette: ['#0c0c11', '#7b5cff', '#ff2fd0'], currentVersion: 'TBA', releaseDate: 'TBA', engine: '', features: [], requirements: {}, builds: {}, versions: [], media: [], trailer: '', progress: { Design: 0, Art: 0, Code: 0 } },
+          roles: { id: 'new-role', title: 'New role', type: 'Freelance', level: 'Mid', open: true, summary: '', skills: [], responsibilities: [], requirements: [], niceToHave: [], compensation: '' },
+        };
+        if (kind === 'posts') {
+          const posts = by('post');
+          $('#ctBody').innerHTML = `<div class="two"><form class="item form" id="postForm" novalidate><b>Write a devlog post</b>
+              <div class="field"><label for="pTitle">Title</label><input id="pTitle" name="title" required data-req="Add a title." maxlength="160"><span class="err"></span></div>
+              <div class="row2"><div class="field"><label for="pTag">Tag</label><input id="pTag" name="tag" placeholder="Update, Behind the scenes…"></div><div class="field"><label for="pGame">Game</label><select id="pGame" name="game"><option value="">Studio post</option>${gameOpts()}</select></div></div>
+              <div class="row2"><div class="field"><label for="pDate">Date</label><input type="date" id="pDate" name="date" value="${new Date().toISOString().slice(0, 10)}"></div><div class="field"><label for="pAuthor">Author</label><input id="pAuthor" name="author" value="${esc(site.studio.founder)}"></div></div>
+              <div class="field"><label for="pBody">Post (blank line = new paragraph)</label><textarea id="pBody" name="body" style="min-height:220px" required data-req="Write something."></textarea><span class="err"></span></div>
+              <input type="hidden" name="id"><div class="filters"><button class="btn btn--grad" type="submit">Publish post</button><button class="btn btn--outline" type="reset">Clear</button></div><div class="msg" role="status"></div></form>
+            <div class="item"><b>Published (${posts.length})</b>${posts.map((p) => `<div class="item__top" style="border-top:1px solid var(--line);padding-top:10px"><span><b>${esc(p.title)}</b><br><small>${C.fmtDate(p.date)} · ${esc(p.tag || '')}</small></span><span class="filters"><button class="btn btn--outline btn--sm" data-edit-post="${esc(p.id)}">Edit</button><button class="btn btn--outline btn--sm" data-del="post/${esc(p.id)}" aria-label="Delete ${esc(p.title)}">${icon('trash')}</button></span></div>`).join('')}</div></div>`;
+          $('#postForm').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.currentTarget; const d = Object.fromEntries(new FormData(f)); const errs = {};
+            if (!d.title.trim()) errs.title = 'Add a title.'; if (!d.body.trim()) errs.body = 'Write something.'; if (Object.keys(errs).length) return C.setErrors(f, errs); C.setErrors(f, {});
+            try { const r = await A('post', { method: 'POST', body: d }); C.toast('Post published'); refresh(); window.open('/devlog/' + r.id, '_blank'); } catch (err) { C.setMsg(f, err.message, 'err'); } });
+          return;
+        }
+        if (kind === 'studio') {
+          $('#ctBody').innerHTML = editor(by('studio')[0] || site.studio, 'Studio profile', 'Name, founder, bio, quote, facts, social links and contact emails.');
+          return;
+        }
+        const list = kind === 'games' ? by('game') : by('role'); const idk = kind === 'games' ? 'slug' : 'id';
+        $('#ctBody').innerHTML = `<div class="ad-row"><div class="field"><label for="ctPick">${kind === 'games' ? 'Game' : 'Role'}</label><select id="ctPick">${list.map((x) => `<option value="${esc(x[idk])}">${esc(x.title)}</option>`).join('')}<option value="__new">+ New ${kind === 'games' ? 'game' : 'role'}</option></select></div>
+          <button class="btn btn--outline btn--sm" id="ctDel">${icon('trash')}Delete</button></div><div id="ctEd"></div>`;
+        const pick = () => { const v = $('#ctPick').value; const obj = v === '__new' ? tpl[kind] : list.find((x) => x[idk] === v); $('#ctDel').hidden = v === '__new';
+          $('#ctEd').innerHTML = editor(obj, kind === 'games' ? 'Game data' : 'Role data', kind === 'games'
+            ? 'status: announced · in-development · early-access · released. builds.<platform>.status: available · beta · coming-soon · planned. media: [{"type":"image","src":"https://…","caption":"…"}] or {"type":"video","src":"…","poster":"…"}. trailer: a YouTube link. Setting status to "released" emails everyone waiting.'
+            : 'Set open to false to close a role without deleting it.'); };
+        $('#ctPick').onchange = pick; pick();
+      };
+      const editor = (obj, title, help) => `<form class="item form" id="jsonForm" novalidate><b>${title}</b><p class="fine">${help}</p>
+        <textarea class="json" name="json" spellcheck="false">${esc(JSON.stringify(obj, null, 2))}</textarea>
+        <div class="filters"><button class="btn btn--grad" type="submit">Save</button><button class="btn btn--outline" type="button" id="fmt">Tidy JSON</button></div><div class="msg" role="status"></div></form>`;
+      const refresh = async () => { raw.splice(0, raw.length, ...(await A('export'))); await reloadSite(); paint(); };
+      $('#view').innerHTML = `<div class="ad-sec"><div class="filters">${[['games', 'Games'], ['roles', 'Job roles'], ['posts', 'Devlog'], ['studio', 'Studio']].map(([v, l]) => `<button class="chip ${v === kind ? 'is-on' : ''}" data-ct="${v}" aria-pressed="${v === kind}">${l}</button>`).join('')}</div><div id="ctBody"></div></div>`;
+      $('#view').onclick = async (e) => {
+        const c = e.target.closest('[data-ct]'); if (c) { kind = c.dataset.ct; $$('[data-ct]').forEach((x) => { x.classList.toggle('is-on', x === c); x.setAttribute('aria-pressed', x === c); }); return paint(); }
+        if (e.target.closest('#fmt')) { const t = $('#jsonForm textarea'); try { t.value = JSON.stringify(JSON.parse(t.value), null, 2); } catch (err) { C.setMsg($('#jsonForm'), 'Not valid JSON: ' + err.message, 'err'); } }
+        const ep = e.target.closest('[data-edit-post]'); if (ep) { const p = by('post').find((x) => x.id === ep.dataset.editPost); const f = $('#postForm'); ['title', 'tag', 'game', 'date', 'author', 'body', 'id'].forEach((k) => (f.elements[k].value = p[k] || '')); f.scrollIntoView({ behavior: 'smooth' }); }
+        const d = e.target.closest('[data-del]') || (e.target.closest('#ctDel') && { dataset: { del: `${kind === 'games' ? 'game' : 'role'}/${$('#ctPick').value}` } });
+        if (d) { if (!confirm('Delete this permanently? (Tip: “Backup content” first.)')) return; try { await A(d.dataset.del, { method: 'DELETE' }); C.toast('Deleted'); refresh(); } catch (err) { toastErr(err); } }
+      };
+      $('#view').onsubmit = async (e) => {
+        if (e.target.id !== 'jsonForm') return; e.preventDefault(); const f = e.target; let obj;
+        try { obj = JSON.parse(f.elements.json.value); } catch (err) { return C.setMsg(f, 'Not valid JSON: ' + err.message, 'err'); }
+        const ep = kind === 'games' ? 'game' : kind === 'roles' ? 'role' : 'studio';
+        try { const r = await A(ep, { method: 'POST', body: obj }); C.toast(r.launch ? `Saved. ${r.launch.queued ?? 0} launch emails queued.` : 'Saved'); await refresh(); } catch (err) { C.setMsg(f, err.message, 'err'); }
+      };
+      paint();
+    },
+  };
+  $('#view').addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go); });
+
+  /* ---------- tiny SVG charts ---------- */
+  function lineChart(rows, label, color = 'var(--violet)') {
+    if (!rows.length) return '<p class="muted">No data.</p>';
+    const W = 720, H = 200, P = { l: 34, r: 10, t: 10, b: 24 }; const max = Math.max(1, ...rows.map((r) => r.n));
+    const x = (i) => P.l + (rows.length === 1 ? 0 : i * (W - P.l - P.r) / (rows.length - 1)); const y = (v) => H - P.b - v / max * (H - P.t - P.b);
+    const pts = rows.map((r, i) => `${x(i).toFixed(1)},${y(r.n).toFixed(1)}`).join(' ');
+    const ticks = [0, Math.round(max / 2), max]; const every = Math.ceil(rows.length / 6);
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label} per day, peak ${max}">
+      ${ticks.map((t) => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('')}
+      <polygon points="${P.l},${H - P.b} ${pts} ${x(rows.length - 1)},${H - P.b}" fill="${color}" opacity=".12"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      ${rows.map((r, i) => i % every === 0 || i === rows.length - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${r.day.slice(5)}</text>` : '').join('')}
+      ${rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.n)}" r="${rows.length > 45 ? 0 : 3}" fill="${color}"><title>${r.day}: ${r.n}</title></circle>`).join('')}
+    </svg>`;
+  }
+  function hbars(rows, fmt = (k) => k) {
+    if (!rows.length) return '<p class="muted">No data in this range.</p>';
+    const max = Math.max(...rows.map((r) => r.n));
+    return `<div class="hbars">${rows.map((r) => `<div class="hbar"><span title="${esc(fmt(r.k))}">${esc(fmt(r.k))}</span><i style="--w:${(r.n / max * 100).toFixed(1)}%"></i><b>${C.fmtNum(r.n)}</b></div>`).join('')}</div>`;
+  }
+
+  C.ready.then(boot);
+  window.AdminKit = { A, VIEWS, TABS, get site() { return site; }, get me() { return ME; }, get key() { return KEY; }, show, tabs, gameName, gameOpts, when, reloadSite, toastErr, download };
 })();

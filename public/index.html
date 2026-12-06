@@ -1,373 +1,241 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Chaos Games — Dream / Create / Play</title>
-  <meta name="description" content="Chaos Games is an independent game studio by Gad Ackah. Download our games for Windows, Android and Linux, wishlist upcoming titles and join the team.">
-  <meta name="theme-color" content="#0b0b10">
-  <meta property="og:title" content="Chaos Games — Dream / Create / Play">
-  <meta property="og:description" content="Indie games forged in chaos. Download, wishlist, and join the studio.">
-  <meta property="og:image" content="/assets/chaos-hero.jpg">
-  <meta property="og:type" content="website">
+  <!--SEO-->
+  <meta name="theme-color" content="#f4f4f6">
   <link rel="icon" href="/assets/icon-192.png">
   <link rel="apple-touch-icon" href="/assets/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-
-<!-- SVG icon sprite -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></symbol>
-  <symbol id="i-android" viewBox="0 0 24 24"><path fill="currentColor" d="M17.6 9.5H6.4a.9.9 0 0 0-.9.9v6.8c0 .5.4.9.9.9h.9v2.6a1.2 1.2 0 0 0 2.4 0v-2.6h4.6v2.6a1.2 1.2 0 0 0 2.4 0v-2.6h.9c.5 0 .9-.4.9-.9v-6.8a.9.9 0 0 0-.9-.9zM3.8 9.5a1.2 1.2 0 0 0-1.2 1.2v5a1.2 1.2 0 0 0 2.4 0v-5a1.2 1.2 0 0 0-1.2-1.2zm16.4 0a1.2 1.2 0 0 0-1.2 1.2v5a1.2 1.2 0 0 0 2.4 0v-5a1.2 1.2 0 0 0-1.2-1.2zM15.3 4.6l1-1.6a.3.3 0 0 0-.5-.3l-1 1.6a6 6 0 0 0-5.6 0l-1-1.6a.3.3 0 1 0-.5.3l1 1.6a5 5 0 0 0-3 4h12.6a5 5 0 0 0-3-4zM9.6 7.1a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2zm4.8 0a.6.6 0 1 1 0-1.2.6.6 0 0 1 0 1.2z"/></symbol>
-  <symbol id="i-linux" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 15h4"/></symbol>
-  <symbol id="i-macos" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 9V6.5A2.5 2.5 0 1 0 6.5 9H9zm0 0h6m-6 0v6m6-6V6.5A2.5 2.5 0 1 1 17.5 9H15zm0 0v6m0 0h2.5a2.5 2.5 0 1 1-2.5 2.5V15zm0 0H9m0 0v2.5A2.5 2.5 0 1 1 6.5 15H9z"/></symbol>
-  <symbol id="i-web" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.6 5.7 3.6 9s-1.1 6.3-3.6 9c-2.5-2.7-3.6-5.7-3.6-9S9.5 5.7 12 3z"/></g></symbol>
-  <symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
-  <symbol id="i-heart-fill" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/></symbol>
-  <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
-  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/></symbol>
-  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></g></symbol>
-  <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
-  <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></symbol>
-  <symbol id="i-bug" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 11v9M4 13h3m10 0h3M5 8l2.5 2M19 8l-2.5 2M5 19l2.5-2m11.5 2-2.5-2M9 7a3 3 0 0 1 6 0"/></g></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/></symbol>
-  <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
-  <symbol id="i-yt" viewBox="0 0 24 24"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></symbol>
-  <symbol id="i-xsocial" viewBox="0 0 24 24"><path fill="currentColor" d="M17.7 3h3.1l-6.8 7.7L22 21h-6.3l-4.9-6.4L5.2 21H2.1l7.3-8.3L1.8 3h6.4l4.4 5.9zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></symbol>
-  <symbol id="i-ig" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6" fill="currentColor"/></g></symbol>
-  <symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15 15 0 0 0-5.4 0l-.5-1a16.5 16.5 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.6 16.6 0 0 0 5 2.6l1.1-1.7a10.7 10.7 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 11 0l.4.3-1.7.8 1.1 1.7a16.6 16.6 0 0 0 5-2.6c.4-4.3-.7-8-2.9-11.4zM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></symbol>
-  <symbol id="i-tiktok" viewBox="0 0 24 24"><path fill="currentColor" d="M16.6 3h-3.1v12.2a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.4a5.9 5.9 0 1 0 5 5.8V9a7.4 7.4 0 0 0 4.3 1.4V7.3A4.3 4.3 0 0 1 16.6 3z"/></symbol>
-</svg>
-
-<!-- ============ NAV ============ -->
-<header class="nav" id="nav">
-  <div class="nav__in wrap">
-    <a href="#home" class="nav__logo" aria-label="Chaos Games home">
-      <img src="/assets/logo-full.png" alt="Chaos Games" class="logo-dark-on-light">
-    </a>
-    <nav class="nav__links" aria-label="Main">
-      <a href="#games">Games</a>
-      <a href="#downloads">Downloads</a>
-      <a href="#upcoming">Upcoming</a>
-      <a href="#studio">Studio</a>
-      <a href="#careers">Careers <span class="pill pill--hot" id="navRoles">0</span></a>
-      <a href="#devlog">Devlog</a>
-      <a href="#support">Support</a>
-    </nav>
-    <div class="nav__tools">
-      <button class="account-trigger" id="openAccount" type="button">Sign in</button>
-      <button class="iconbtn" id="openSearch" aria-label="Search games (press /)"><svg><use href="#i-search"/></svg></button>
-      <button class="iconbtn" id="openWishlist" aria-label="Your wishlist"><svg><use href="#i-heart"/></svg><span class="badge" id="wishCount" hidden>0</span></button>
-      <a href="#downloads" class="btn btn--ink btn--sm nav__cta"><svg><use href="#i-download"/></svg>Download</a>
-      <button class="iconbtn nav__burger" id="burger" aria-label="Menu" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
-    </div>
-  </div>
-</header>
+<div id="siteHeader"></div>
 
 <main id="main">
-
-<!-- ============ HERO ============ -->
-<section class="hero" id="home">
-  <canvas class="plexus" id="plexus" aria-hidden="true"></canvas>
-  <div class="wrap hero__grid">
-    <div class="hero__copy">
-      <p class="kicker"><span class="dot"></span>Independent game studio · Est. by Gad Ackah</p>
-      <h1 class="hero__title">
-        <span>Dream.</span>
-        <span>Create.</span>
-        <span class="glitch" data-text="Play.">Play.</span>
-      </h1>
-      <p class="hero__lead">Chaos Games builds fast, stylish games that run everywhere: on your phone, your PC and your Linux box. Download the latest builds, wishlist what's next, or join the team making it.</p>
-      <div class="hero__actions">
-        <a href="#game/skyline-rush" class="btn btn--grad" id="heroPrimary">Play Skyline Rush <svg><use href="#i-arrow"/></svg></a>
-        <a href="#games" class="btn btn--ghost"><span class="playdot"><svg><use href="#i-play"/></svg></span>Explore games</a>
+  <!-- HERO -->
+  <section class="hero" id="home" aria-label="Chaos Games">
+    <canvas class="plexus" id="plexus" aria-hidden="true"></canvas>
+    <div class="wrap hero__grid">
+      <div class="hero__art">
+        <img src="/assets/logo-full.png" alt="Chaos Games" class="hero__logo" width="975" height="390" fetchpriority="high">
+        <p class="hero__motto">Dream <i>/</i> Create <i>/</i> Play</p>
+        <a class="float-card float-card--a" href="/#upcoming" id="floatNext"><span class="float-card__ic"></span><span><b>Coming next</b><small>Loading…</small></span><svg class="arr" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        <a class="float-card float-card--b" href="/#careers"><span class="float-card__ic float-card__ic--m"></span><span><b>We're hiring</b><small>Animators · Riggers · Modelers</small></span><svg class="arr" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
-      <dl class="stats" id="heroStats">
-        <div><dt data-count="games">0</dt><dd>Games</dd></div>
-        <div><dt data-count="platforms">0</dt><dd>Platforms</dd></div>
-        <div><dt data-count="downloads">0</dt><dd>Downloads</dd></div>
-        <div><dt data-count="wishlists">0</dt><dd>Wishlists</dd></div>
-      </dl>
+      <div class="hero__copy">
+        <p class="kicker"><span class="dot"></span>Independent game studio by Gad Ackah</p>
+        <h1 class="hero__title"><span>Dream.</span><span>Create.</span><span class="glitch" data-text="Play.">Play.</span></h1>
+        <p class="hero__lead">Fast, stylish games built to run on the devices you already own. Download the latest builds, wishlist what's next, or join the crew making it.</p>
+        <div class="hero__actions">
+          <a href="/#downloads" class="btn btn--grad" id="heroPrimary"><svg aria-hidden="true"><use href="#i-download"/></svg>Download games</a>
+          <a href="/#games" class="btn btn--ghost"><span class="playdot"><svg aria-hidden="true"><use href="#i-play"/></svg></span>Explore games</a>
+        </div>
+        <a class="hero__latest" href="/" id="heroLatest" hidden><span class="ic"><svg aria-hidden="true"><use href="#i-download"/></svg></span><span><b></b><small></small></span></a>
+        <dl class="stats" id="heroStats">
+          <div><dt data-count="games">–</dt><dd>Games</dd></div>
+          <div><dt data-count="platforms">–</dt><dd>Platforms</dd></div>
+          <div><dt data-count="downloads">–</dt><dd>Downloads</dd></div>
+          <div><dt data-count="wishlists">–</dt><dd>Wishlists</dd></div>
+        </dl>
+      </div>
     </div>
+    <a href="/#games" class="scrollcue" aria-label="Scroll to games"><span></span>Scroll</a>
+  </section>
 
-    <div class="hero__art">
-      <img src="/assets/logo-full.png" alt="Chaos Games logo" class="hero__logo" width="975" height="390">
-      <p class="hero__motto">Dream <i>/</i> Create <i>/</i> Play</p>
+  <div class="ticker" aria-hidden="true"><div class="ticker__track" id="ticker"></div></div>
 
-      <a class="float-card float-card--a" href="#game/skyline-rush" id="floatLatest">
-        <span class="float-card__ic"><svg><use href="#i-download"/></svg></span>
-        <span><b>Latest release</b><small>Loading…</small></span>
-        <svg class="arr"><use href="#i-arrow"/></svg>
-      </a>
-      <a class="float-card float-card--b" href="#upcoming" id="floatNext">
-        <span class="float-card__ic float-card__ic--c"><svg><use href="#i-bell"/></svg></span>
-        <span><b>Coming next</b><small>Loading…</small></span>
-        <svg class="arr"><use href="#i-arrow"/></svg>
-      </a>
-      <a class="float-card float-card--c" href="#careers">
-        <span class="float-card__ic float-card__ic--m"><svg><use href="#i-play"/></svg></span>
-        <span><b>We're hiring</b><small>Animators · Riggers · Modelers</small></span>
-        <svg class="arr"><use href="#i-arrow"/></svg>
-      </a>
+  <!-- LIBRARY -->
+  <section class="section dark" id="games" aria-labelledby="h-games">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow">01 · Library</p><h2 id="h-games">Our games</h2></div>
+        <div class="hwrap"><div class="hscroll" role="toolbar" aria-label="Filter games" id="gameFilters">
+          <button class="chip is-on" data-filter="all" aria-pressed="true">All</button>
+          <button class="chip" data-filter="playable" aria-pressed="false">Playable now</button>
+          <button class="chip" data-filter="dev" aria-pressed="false">In development</button>
+          <button class="chip" data-filter="android" aria-pressed="false"><svg aria-hidden="true"><use href="#i-android"/></svg>Android</button>
+          <button class="chip" data-filter="windows" aria-pressed="false"><svg aria-hidden="true"><use href="#i-windows"/></svg>Windows</button>
+          <button class="chip" data-filter="linux" aria-pressed="false"><svg aria-hidden="true"><use href="#i-linux"/></svg>Linux</button>
+        </div></div>
+      </div>
+      <article class="spotlight" id="spotlight"></article>
+      <div class="game-grid" id="gameGrid" aria-live="polite"></div>
     </div>
-  </div>
-  <a href="#games" class="scrollcue" aria-label="Scroll down"><span></span>Scroll</a>
-</section>
+  </section>
 
-<div class="ticker" aria-hidden="true"><div class="ticker__track" id="ticker"></div></div>
+  <!-- DOWNLOADS -->
+  <section class="section dark dark--2" id="downloads" aria-labelledby="h-dl">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow">02 · Download center</p><h2 id="h-dl">Get the latest builds</h2></div>
+        <p class="sec-head__note">Pick a game and your platform. Every file lists its version, size and SHA-256 fingerprint so you can check it's genuine.</p>
+      </div>
+      <div class="detect" id="detect"></div>
+      <div class="dl-list" id="dlList"></div>
+    </div>
+  </section>
 
-<!-- ============ GAMES LIBRARY (dark launcher) ============ -->
-<section class="section dark" id="games">
-  <div class="wrap">
-    <div class="sec-head">
+  <!-- UPCOMING -->
+  <section class="section" id="upcoming" aria-labelledby="h-up">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow">03 · On the horizon</p><h2 id="h-up">Upcoming games</h2></div>
+        <p class="sec-head__note">Follow development as it happens. Wishlist a game and we'll email you once on launch day.</p>
+      </div>
+      <div class="upcoming" id="upcomingList"></div>
+    </div>
+  </section>
+
+  <!-- STUDIO -->
+  <section class="section alt" id="studio" aria-labelledby="h-studio">
+    <div class="wrap studio__grid">
+      <div class="founder reveal">
+        <canvas class="founder__art" id="founderArt" aria-hidden="true"></canvas>
+        <div class="founder__tag"><span class="dot"></span>Founder</div>
+        <div class="founder__card">
+          <div class="founder__who"><span class="avatar avatar--lg" id="founderMono">GA</span><div><b id="founderName">Gad Ackah</b><small id="founderRole">Founder &amp; Lead Developer</small></div></div>
+          <p class="founder__quote" id="founderQuote"></p>
+        </div>
+      </div>
       <div>
-        <p class="eyebrow">01 — Library</p>
-        <h2>Our games</h2>
-      </div>
-      <div class="filters" role="tablist" aria-label="Filter games" id="gameFilters">
-        <button class="chip is-on" data-filter="all">All</button>
-        <button class="chip" data-filter="playable">Playable now</button>
-        <button class="chip" data-filter="dev">In development</button>
-        <button class="chip" data-filter="android"><svg><use href="#i-android"/></svg>Android</button>
-        <button class="chip" data-filter="windows"><svg><use href="#i-windows"/></svg>Windows</button>
-        <button class="chip" data-filter="linux"><svg><use href="#i-linux"/></svg>Linux</button>
-      </div>
-    </div>
-
-    <article class="spotlight" id="spotlight"></article>
-    <div class="game-grid" id="gameGrid"></div>
-  </div>
-</section>
-
-<!-- ============ DOWNLOAD CENTER ============ -->
-<section class="section dark dark--2" id="downloads">
-  <div class="wrap">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow">02 — Download center</p>
-        <h2>Get the latest builds</h2>
-      </div>
-      <p class="sec-head__note">Every file shows its version, size and SHA-256 fingerprint so you can confirm it really came from Chaos Games.</p>
-    </div>
-    <div class="detect" id="detect"></div>
-    <div class="dl-table" id="dlTable" role="table" aria-label="Downloads by game and platform"></div>
-    <p class="fine">Developers: games can call <code>/api/latest/&lt;game&gt;?platform=android&amp;current=1.0.0</code> to show an in-game "update available" prompt.</p>
-  </div>
-</section>
-
-<!-- ============ UPCOMING ============ -->
-<section class="section" id="upcoming">
-  <div class="wrap">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow eyebrow--ink">03 — On the horizon</p>
-        <h2>Upcoming games</h2>
-      </div>
-      <p class="sec-head__note">Wishlist a game and we'll tell you the moment it launches. One email, no spam.</p>
-    </div>
-    <div class="upcoming" id="upcomingList"></div>
-  </div>
-</section>
-
-<!-- ============ STUDIO ============ -->
-<section class="section studio" id="studio">
-  <div class="wrap studio__grid">
-    <div class="founder">
-      <canvas class="founder__art" id="founderArt" aria-hidden="true"></canvas>
-      <div class="founder__tag"><span class="dot"></span>Founder</div>
-      <div class="founder__card">
-        <div class="founder__mono">GA</div>
-        <div><b id="founderName">Gad Ackah</b><small id="founderRole">Founder &amp; Lead Developer</small></div>
+        <p class="eyebrow">04 · The studio</p>
+        <h2 id="h-studio">One developer. <span class="grad-text">Big ideas.</span> A growing crew.</h2>
+        <p class="muted" id="founderBio" style="margin-top:16px"></p>
+        <dl class="facts" id="facts"></dl>
+        <ol class="process">
+          <li><span>01</span><div><b>Dream</b><p>Every game starts as a wild idea and a paper sketch.</p></div></li>
+          <li><span>02</span><div><b>Create</b><p>Prototype fast, playtest early, polish what's fun.</p></div></li>
+          <li><span>03</span><div><b>Play</b><p>Ship to every platform we can, then keep updating.</p></div></li>
+        </ol>
       </div>
     </div>
-    <div class="studio__copy">
-      <p class="eyebrow eyebrow--ink">04 — The studio</p>
-      <h2>A one-person studio that <em>thinks big</em>, now building a crew.</h2>
-      <p id="founderBio" class="muted"></p>
-      <ol class="process">
-        <li><span>01</span><div><b>Dream</b><p>Every game starts as a wild idea and a paper sketch.</p></div></li>
-        <li><span>02</span><div><b>Create</b><p>Prototype fast, playtest early, polish what's fun.</p></div></li>
-        <li><span>03</span><div><b>Play</b><p>Ship to every platform we can, and keep updating.</p></div></li>
-      </ol>
-    </div>
-  </div>
-</section>
+  </section>
 
-<!-- ============ CAREERS ============ -->
-<section class="section careers" id="careers">
-  <div class="wrap">
-    <div class="sec-head">
-      <div>
-        <p class="eyebrow eyebrow--ink">05 — Careers</p>
-        <h2>Join the <span class="grad-text">chaos</span></h2>
+  <!-- CAREERS -->
+  <section class="section" id="careers" aria-labelledby="h-careers">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow">05 · Careers</p><h2 id="h-careers">Join the <span class="grad-text">chaos</span></h2></div>
+        <p class="sec-head__note">Remote, flexible roles for animators, riggers and artists. Clear terms before you start, and your name in the credits of shipped games.</p>
       </div>
-      <p class="sec-head__note">Remote-first. Contract, freelance and revenue-share roles. Your name in the credits of shipped games.</p>
+      <ol class="steps" id="hiringSteps"></ol>
+      <div class="roles" id="roleList"></div>
     </div>
-    <div class="perks">
-      <div><b>Remote, worldwide</b><span>Work from anywhere, async-friendly.</span></div>
-      <div><b>Real credits</b><span>Your name on released games and on this site.</span></div>
-      <div><b>Paid or rev-share</b><span>Clear terms agreed before work starts.</span></div>
-      <div><b>Shape the studio</b><span>Early members help define the Chaos Games look.</span></div>
-    </div>
-    <div class="roles" id="roleList"></div>
-  </div>
-</section>
+  </section>
 
-<!-- ============ DEVLOG ============ -->
-<section class="section devlog" id="devlog">
-  <div class="wrap">
-    <div class="sec-head">
-      <div><p class="eyebrow eyebrow--ink">06 — Devlog</p><h2>News &amp; patch notes</h2></div>
+  <!-- DEVLOG -->
+  <section class="section alt" id="devlog" aria-labelledby="h-devlog">
+    <div class="wrap">
+      <div class="sec-head"><div><p class="eyebrow">06 · Devlog</p><h2 id="h-devlog">News &amp; patch notes</h2></div></div>
+      <div class="posts" id="postList"></div>
     </div>
-    <div class="posts" id="postList"></div>
-  </div>
-</section>
+  </section>
 
-<!-- ============ SUPPORT ============ -->
-<section class="section support" id="support">
-  <div class="wrap support__grid">
-    <div>
-      <p class="eyebrow eyebrow--ink">07 — Support</p>
-      <h2>Need a hand?</h2>
-      <div class="faq" id="faqList"></div>
-    </div>
-    <form class="card form" id="bugForm" novalidate>
-      <div class="form__head"><span class="ic"><svg><use href="#i-bug"/></svg></span><div><b>Report a bug</b><small>Goes straight to the developer.</small></div></div>
-      <div class="row2">
-        <label>Game<select name="game" id="bugGame" required></select></label>
-        <label>Platform<select name="platform" id="bugPlatform"><option>android</option><option>windows</option><option>linux</option><option>macos</option><option>web</option></select></label>
+  <!-- REPORT CENTER -->
+  <section class="section" id="report" aria-labelledby="h-report">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><p class="eyebrow">07 · Support</p><h2 id="h-report">Report a bug or crash</h2></div>
+        <p class="sec-head__note">Every report becomes a ticket with an ID you can track. Screenshots and crash logs help us fix things much faster.</p>
       </div>
-      <div class="row2">
-        <label>Version<input name="version" id="bugVersion" placeholder="e.g. 1.1.0"></label>
-        <label>Severity<select name="severity"><option value="minor">Minor / visual</option><option value="major">Major / blocks play</option><option value="crash">Crash</option></select></label>
+      <div class="report">
+        <div class="card">
+          <div class="hwrap"><div class="tabs" role="tablist" aria-label="Report type">
+            <button role="tab" aria-selected="true" aria-controls="rpForm" data-rtab="bug"><svg aria-hidden="true"><use href="#i-bug"/></svg>Bug</button>
+            <button role="tab" aria-selected="false" aria-controls="rpForm" data-rtab="crash"><svg aria-hidden="true"><use href="#i-crash"/></svg>Crash</button>
+            <button role="tab" aria-selected="false" aria-controls="rpTrack" data-rtab="track"><svg aria-hidden="true"><use href="#i-search"/></svg>Track a ticket</button>
+          </div></div>
+          <form class="form" id="rpForm" novalidate style="margin-top:18px">
+            <input type="hidden" name="kind" value="bug">
+            <div class="row2">
+              <label class="field"><span>Game</span><select name="game" id="rpGame" required></select></label>
+              <label class="field"><span>Platform</span><select name="platform" id="rpPlatform"><option value="android">Android</option><option value="windows">Windows</option><option value="linux">Linux</option><option value="macos">macOS</option><option value="ios">iOS</option></select></label>
+            </div>
+            <div class="row2">
+              <label class="field"><span>Game version</span><input name="version" id="rpVersion" placeholder="e.g. 1.1.0" inputmode="decimal"></label>
+              <label class="field" data-only="bug"><span>How bad is it?</span><select name="severity"><option value="minor">Minor or visual</option><option value="major">Blocks me from playing</option><option value="other">Something else</option></select></label>
+              <label class="field" data-only="crash" hidden><span>When does it crash?</span><select name="severity"><option value="crash-start">On launch</option><option value="crash-play">During play</option><option value="crash-random">Randomly</option></select></label>
+            </div>
+            <label class="field"><span>Short title</span><input name="title" maxlength="140" placeholder="e.g. Player falls through the roof on level 3"></label>
+            <label class="field"><span data-label-desc>What happened?</span><textarea name="description" rows="4" required data-req="Please describe what happened." placeholder="What you expected, and what you saw instead."></textarea></label>
+            <label class="field"><span>Steps to reproduce <small class="muted">(optional)</small></span><textarea name="steps" rows="3" placeholder="1. Open the game&#10;2. …"></textarea></label>
+            <label class="field" data-only="crash" hidden><span>Crash log <small class="muted">(paste it, or attach a .txt/.log file below)</small></span><textarea name="log" rows="4" placeholder="Paste any error text here"></textarea></label>
+            <label class="field"><span>Device</span><input name="device" id="rpDevice" placeholder="Phone model or PC specs"></label>
+            <div class="field"><span>Screenshot or log file <small class="muted">(optional, max 3 MB)</small></span>
+              <label class="drop" id="rpDrop"><input type="file" id="rpFile" accept="image/png,image/jpeg,image/webp,.txt,.log,text/plain"><svg aria-hidden="true"><use href="#i-image"/></svg><span><b>Choose a file</b> or drag it here</span></label>
+              <div class="drop__file" id="rpFileInfo" hidden></div>
+            </div>
+            <label class="field"><span>Email <small class="muted">(optional, to hear back)</small></span><input type="email" name="email" autocomplete="email" placeholder="you@example.com"></label>
+            <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <button class="btn btn--ink" type="submit">Send report <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <div class="msg" role="status"></div>
+          </form>
+          <form class="form" id="rpTrack" novalidate hidden style="margin-top:18px">
+            <label class="field"><span>Ticket ID</span><input name="id" placeholder="CG-XXXXXX" autocapitalize="characters" required data-req="Enter the ticket ID from your confirmation."></label>
+            <button class="btn btn--ink" type="submit">Check status</button>
+            <div id="rpTrackOut"></div>
+          </form>
+        </div>
+        <div>
+          <h3 style="margin-bottom:12px">Known issues</h3>
+          <div class="issues" id="knownIssues"><p class="muted">Loading…</p></div>
+          <h3 style="margin:30px 0 4px" id="faq">Frequently asked</h3>
+          <div class="faq" id="faqList"></div>
+        </div>
       </div>
-      <label>Device <input name="device" id="bugDevice" placeholder="Phone model / PC specs"></label>
-      <label>What happened?<textarea name="description" rows="4" required placeholder="Steps to reproduce, what you expected, what you saw…"></textarea></label>
-      <label>Email (optional, for follow-up)<input type="email" name="email" placeholder="you@example.com"></label>
-      <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="btn btn--ink" type="submit">Send report <svg><use href="#i-arrow"/></svg></button>
-      <p class="form__msg" role="status"></p>
-    </form>
-  </div>
-</section>
-
-<!-- ============ CTA BAND ============ -->
-<section class="band">
-  <div class="wrap band__in">
-    <div>
-      <h3>Don't miss a <span class="grad-text">drop</span>.</h3>
-      <p>New games, updates and devlogs, straight to your inbox.</p>
     </div>
-    <form class="band__form" id="newsForm" novalidate>
-      <input type="email" name="email" placeholder="you@example.com" aria-label="Email address" required>
-      <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      <button class="btn btn--grad" type="submit">Subscribe</button>
-      <p class="form__msg" role="status"></p>
-    </form>
-  </div>
-</section>
+  </section>
+
+  <!-- NEWSLETTER -->
+  <section class="band" aria-labelledby="h-band">
+    <div class="wrap"><div class="band__in">
+      <div><h3 id="h-band">Don't miss a <span class="grad-text">drop</span>.</h3><p>New games, updates and devlogs. We confirm your email first, and you can unsubscribe in one click.</p></div>
+      <form class="band__form" id="newsForm" novalidate>
+        <input type="email" name="email" placeholder="you@example.com" aria-label="Email address" required autocomplete="email">
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="btn btn--grad" type="submit">Subscribe</button>
+        <div class="msg" role="status"></div>
+      </form>
+    </div></div>
+  </section>
 </main>
 
-<!-- ============ FOOTER ============ -->
-<footer class="footer">
-  <div class="wrap footer__grid">
-    <div>
-      <img src="/assets/logo-full-light.png" alt="Chaos Games" class="footer__logo">
-      <p class="muted">Dream / Create / Play. Independent games by Gad Ackah.</p>
-      <div class="socials" id="socials"></div>
-    </div>
-    <div><b>Games</b><ul id="footGames"></ul></div>
-    <div><b>Studio</b><ul><li><a href="#studio">About</a></li><li><a href="#careers">Careers</a></li><li><a href="#devlog">Devlog</a></li><li><a href="#" data-open="contact">Contact / Press</a></li></ul></div>
-    <div><b>Help</b><ul><li><a href="#support">FAQ</a></li><li><a href="#support">Report a bug</a></li><li><a href="#downloads">Downloads</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li><li><a href="/admin">Admin</a></li></ul></div>
-  </div>
-  <div class="wrap footer__base"><span>© <span id="year"></span> Chaos Games. All rights reserved.</span><span>Made in Ghana with chaos.</span></div>
-</footer>
+<div id="siteFooter"></div>
 
-<!-- ============ OVERLAYS ============ -->
-<div class="modal" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="gmTitle" hidden>
-  <div class="modal__scrim" data-close></div>
-  <div class="modal__panel modal__panel--wide dark" id="gameModalBody"></div>
-</div>
-
+<!-- Apply modal -->
 <div class="modal" id="applyModal" role="dialog" aria-modal="true" aria-labelledby="apTitle" hidden>
-  <div class="modal__scrim" data-close></div>
-  <form class="modal__panel form" id="applyForm" novalidate>
-    <button type="button" class="iconbtn modal__x" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
-    <p class="eyebrow eyebrow--ink">Application</p>
+  <div class="modal__scrim" data-close-modal></div>
+  <form class="modal__panel form scroll-shadow" id="applyForm" novalidate>
+    <div class="handle"></div>
+    <button type="button" class="iconbtn modal__x" data-close-modal aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    <p class="eyebrow">Application</p>
     <h3 id="apTitle">Apply</h3>
-    <label>Role<select name="role" id="apRole" required></select></label>
+    <p class="muted">Takes about 5 minutes. Gad replies to every application, usually within a week.</p>
+    <label class="field"><span>Role</span><select name="role" id="apRole" required></select></label>
     <div class="row2">
-      <label>Full name<input name="name" required autocomplete="name"></label>
-      <label>Email<input type="email" name="email" required autocomplete="email"></label>
+      <label class="field"><span>Full name</span><input name="name" required autocomplete="name"></label>
+      <label class="field"><span>Email</span><input type="email" name="email" required autocomplete="email"></label>
     </div>
-    <label>Portfolio / showreel link<input type="url" name="portfolio" placeholder="https://artstation.com/you"></label>
+    <label class="field"><span>Portfolio or showreel link</span><input type="url" name="portfolio" placeholder="https://artstation.com/you" inputmode="url"><span class="hint">ArtStation, YouTube, Vimeo, Sketchfab, Google Drive…</span></label>
     <div class="row2">
-      <label>Location / time zone<input name="location" placeholder="Accra, GMT"></label>
-      <label>Availability<select name="availability"><option>Part-time</option><option>Full-time</option><option>Per project</option></select></label>
+      <label class="field"><span>Location / time zone</span><input name="location" placeholder="Accra, GMT"></label>
+      <label class="field"><span>Availability</span><select name="availability"><option>Part-time</option><option>Full-time</option><option>Per project</option></select></label>
     </div>
-    <label>Tools you use<input name="tools" placeholder="Blender, Maya, Unity, Mixamo…"></label>
-    <label>Tell us about you<textarea name="message" rows="4" placeholder="Your best piece of work and why you'd like to join."></textarea></label>
+    <label class="field"><span>Tools you use</span><input name="tools" placeholder="Blender, Maya, Unity, Godot…"></label>
+    <label class="field"><span>Tell us about you</span><textarea name="message" rows="4" placeholder="Your best piece of work and why you'd like to join."></textarea></label>
     <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button class="btn btn--grad" type="submit">Send application <svg><use href="#i-arrow"/></svg></button>
-    <p class="form__msg" role="status"></p>
+    <button class="btn btn--grad" type="submit">Send application <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    <div class="msg" role="status"></div>
   </form>
 </div>
-
-<div class="modal" id="contactModal" role="dialog" aria-modal="true" aria-labelledby="ctTitle" hidden>
-  <div class="modal__scrim" data-close></div>
-  <form class="modal__panel form" id="contactForm" novalidate>
-    <button type="button" class="iconbtn modal__x" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
-    <h3 id="ctTitle">Contact Chaos Games</h3>
-    <label>Topic<select name="topic"><option>General</option><option>Press / Media</option><option>Business</option><option>Content creator</option></select></label>
-    <div class="row2"><label>Name<input name="name" required></label><label>Email<input type="email" name="email" required></label></div>
-    <label>Message<textarea name="message" rows="5" required></textarea></label>
-    <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button class="btn btn--ink" type="submit">Send <svg><use href="#i-arrow"/></svg></button>
-    <p class="form__msg" role="status"></p>
-  </form>
-</div>
-
-<div class="modal" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountTitle" hidden>
-  <div class="modal__scrim" data-close></div>
-  <div class="modal__panel form account-panel">
-    <button type="button" class="iconbtn modal__x" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
-    <p class="eyebrow eyebrow--ink">Player profile</p><h3 id="accountTitle">Your Chaos Games account</h3>
-    <p class="muted account-intro">Keep your wishlist and launch preferences in sync across devices.</p>
-    <div id="accountSignedIn" hidden></div>
-    <div id="accountForms">
-      <div class="account-switch"><button type="button" class="is-active" data-account-mode="login">Sign in</button><button type="button" data-account-mode="register">Create account</button></div>
-      <form id="accountLoginForm"><label>Email<input type="email" name="email" autocomplete="email" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button class="btn btn--grad" type="submit">Sign in</button><p class="form__msg" role="status"></p></form>
-      <form id="accountRegisterForm" hidden><label>Display name<input name="name" autocomplete="name" minlength="2" maxlength="80" required></label><label>Email<input type="email" name="email" autocomplete="email" required></label><label>Password <small>(at least 10 characters)</small><input type="password" name="password" autocomplete="new-password" minlength="10" maxlength="200" required></label><label>Confirm password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="10" maxlength="200" required></label><button class="btn btn--grad" type="submit">Create account</button><p class="form__msg" role="status"></p><p class="fine">Email verification will be enabled when studio email delivery is configured. Use an email address you control.</p></form>
-    </div>
-  </div>
-</div>
-<aside class="drawer" id="wishDrawer" aria-label="Your wishlist" hidden>
-  <div class="drawer__head"><b>Your wishlist</b><button class="iconbtn" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
-  <div class="drawer__body" id="wishBody"></div>
-</aside>
-
-<div class="search" id="searchBox" role="dialog" aria-label="Search games" hidden>
-  <div class="search__panel">
-    <div class="search__bar"><svg><use href="#i-search"/></svg><input id="searchInput" placeholder="Search games, roles, devlogs…" autocomplete="off"><kbd>Esc</kbd></div>
-    <ul class="search__results" id="searchResults"></ul>
-  </div>
-</div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="/js/art.js"></script>
-<script src="/js/app.js"></script>
-
-<nav class="studio-links" aria-label="Studio links"><a href="/team">Team & credits</a><a href="/press-kit">Press kit</a><a href="/roadmap">Public roadmap</a><a href="/leaderboards">Leaderboards</a><a href="/beta">Beta testing</a><a href="/character-lab">Character lab</a><a href="/support">Support the studio</a></nav>
-<style>.studio-links{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;padding:24px 16px;border-top:1px solid rgba(255,255,255,.12)}.studio-links a{color:inherit;opacity:.72;font-size:.82rem}.studio-links a:hover{opacity:1;color:#8de7ff}</style>
+<script src="/js/core.js"></script>
+<script src="/js/home.js"></script>
 </body>
 </html>

@@ -1,605 +1,869 @@
 /**
- * Chaos Games — website server
- * Zero dependencies: runs on plain Node 18+ (works in Termux too).
+ * Chaos Games — website server (Node 18+, zero npm dependencies)
+ * Database: PostgreSQL (Neon). Set DATABASE_URL in .env or the environment.
  *
- *   node server.js                 -> http://localhost:3000
- *   PORT=8080 ADMIN_KEY=secret node server.js
+ *   node server.js            → http://localhost:3000
  */
 const http = require('http');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
-const { createFeatures } = require('./features');
-const { URL } = require('url');
+
+loadEnv(path.join(__dirname, '.env'));
+
+const { createPool, pgArray } = require('./lib/pg');
+const U = require('./lib/util');
+const { createAuth, hashPassword, verifyPassword, passwordProblem, publicUser } = require('./lib/auth');
+const { createMailer } = require('./lib/mail');
+const { clean, emailOk, normEmail, urlOk, slugify, token, sha256, esc, bad, send, readJson, readBody, limited, ipOf, countryOf, cmpVer, ticketId, HttpError } = U;
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
-const DATA_DIR = path.join(ROOT, 'data');
-const DB_FILE = path.join(DATA_DIR, 'db.json');
-const SEED_FILE = path.join(DATA_DIR, 'seed.json');
 const BUILDS = path.join(ROOT, 'builds');
 const PORT = Number(process.env.PORT) || 3000;
-const ADMIN_KEY = process.env.ADMIN_KEY || (process.env.VERCEL ? '' : 'change-me-now');
-const SERVERLESS = Boolean(process.env.VERCEL);
-const DATABASE_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL || '';
-let sql;
-let dbRevision = 0;
-let dbReady;
-const MAX_UPLOAD = 2 * 1024 * 1024 * 1024; // 2 GB per build
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'ios'];
+const MAX_UPLOAD = 2 * 1024 ** 3;
 
-const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'web'];
+if (!process.env.DATABASE_URL) {
+  console.error('\n  Missing DATABASE_URL.\n  Copy .env.example to .env and paste your Neon connection string.\n');
+  process.exit(1);
+}
+const db = createPool(process.env.DATABASE_URL, { max: Number(process.env.DB_POOL) || 5 });
+const auth = createAuth(db);
+const mailer = createMailer(db);
+const { createExtras } = require('./lib/extras');
+let extras = null; // created after helpers are defined (see bottom)
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8',
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml',
+};
+const SEC_HEADERS = {
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
 
-/* ---------------- tiny JSON database ---------------- */
-let db;
-const SEED_DATA = require('./data/seed.json');
-const COLLECTIONS = ['applications','bugs','messages','subscribers','wishlistEmails','users','sessions','notificationQueue','downloadEvents','staff','staffSessions','otpCodes','comments','scores','roadmap','betaApplications','media','newsletterLogs','mailDrafts','teamMembers'];
-
-function normalizeDb(data) {
-  for (const key of COLLECTIONS) data[key] = data[key] || [];
-  return data;
+/* =====================================================================
+   Content (games, roles, posts, FAQ, studio) — cached in memory
+   ===================================================================== */
+let cache = null; let cacheAt = 0;
+async function site(force = false) {
+  if (!force && cache && Date.now() - cacheAt < 15_000) return cache;
+  const [{ rows }, anon, wl, dl] = await Promise.all([
+    db.query('select kind, id, data from content order by sort, id'),
+    db.query('select slug, count from anon_wishlists'),
+    db.query('select slug, count(*)::int as n from wishlists group by slug'),
+    db.query('select slug, platform, count(*)::int as n from downloads group by slug, platform'),
+  ]);
+  const by = (k) => rows.filter((r) => r.kind === k).map((r) => r.data);
+  const wish = {}; anon.rows.forEach((r) => (wish[r.slug] = (wish[r.slug] || 0) + r.count)); wl.rows.forEach((r) => (wish[r.slug] = (wish[r.slug] || 0) + r.n));
+  const dls = {}; dl.rows.forEach((r) => { dls[r.slug] = (dls[r.slug] || 0) + r.n; });
+  const games = by('game').map((g) => ({ ...g, wishlists: wish[g.slug] || 0, downloads: dls[g.slug] || 0 }));
+  cache = {
+    studio: rows.find((r) => r.kind === 'studio')?.data || {},
+    games, roles: by('role'), posts: by('post').sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    faq: by('faq'), hiringSteps: rows.find((r) => r.kind === 'meta' && r.id === 'hiringSteps')?.data || [],
+    mail: { enabled: mailer.configured() },
+  };
+  cacheAt = Date.now();
+  return cache;
+}
+const invalidate = () => { cacheAt = 0; };
+const findGame = async (slug) => (await site()).games.find((g) => g.slug === slug);
+async function putContent(kind, id, data, sort) {
+  await db.query(`insert into content (kind, id, data, sort) values ($1,$2,$3,coalesce($4,0))
+    on conflict (kind, id) do update set data = excluded.data, sort = coalesce($4, content.sort), updated_at = now()`, [kind, id, data, sort ?? null]);
+  invalidate();
+}
+async function rawGame(slug) {
+  const { rows } = await db.query("select data from content where kind='game' and id=$1", [slug]);
+  return rows[0]?.data || null;
 }
 
-function loadLocalDb() {
-  const source = fs.existsSync(DB_FILE) ? DB_FILE : null;
-  db = normalizeDb(source
-    ? JSON.parse(fs.readFileSync(source, 'utf8'))
-    : JSON.parse(JSON.stringify(SEED_DATA)));
-}
-
-async function loadDb() {
-  if (!DATABASE_URL) {
-    if (SERVERLESS) throw Object.assign(new Error('DATABASE_URL is not configured'), { status: 503 });
-    return;
+/* =====================================================================
+   Boot: schema + first-run seed
+   ===================================================================== */
+async function init() {
+  await db.simple(fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8'));
+  const { rows } = await db.query('select count(*)::int as n from content');
+  if (rows[0].n === 0) {
+    const seed = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'seed.json'), 'utf8'));
+    await db.tx(async (q) => {
+      const put = (k, id, d, s) => q('insert into content (kind,id,data,sort) values ($1,$2,$3,$4)', [k, id, d, s]);
+      await put('studio', 'main', seed.studio, 0);
+      for (const [i, g] of seed.games.entries()) await put('game', g.slug, g, i);
+      for (const [i, r] of seed.roles.entries()) await put('role', r.id, r, i);
+      for (const [i, p] of seed.posts.entries()) await put('post', p.id, p, i);
+      for (const [i, f] of seed.faq.entries()) await put('faq', 'f' + i, f, i);
+      await put('meta', 'hiringSteps', seed.hiringSteps || [], 0);
+      await put('system', 'salt', { value: token(32) }, 0);
+    });
+    console.log('  Seeded database with starter content.');
   }
-  if (!sql) {
-    const { neon } = require('@neondatabase/serverless');
-    sql = neon(DATABASE_URL);
+  await fsp.mkdir(BUILDS, { recursive: true });
+}
+let SALT = null;
+async function salt() {
+  if (SALT) return SALT;
+  const { rows } = await db.query("select data from content where kind='system' and id='salt'");
+  if (rows[0]) return (SALT = rows[0].data.value);
+  SALT = token(32); await putContent('system', 'salt', { value: SALT }); return SALT;
+}
+
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+async function isAdmin(req) {
+  const k = String(req.headers['x-admin-key'] || '');
+  if (ADMIN_KEY && k) {
+    const a = Buffer.from(k), b = Buffer.from(ADMIN_KEY);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
   }
-  if (!dbReady) {
-    dbReady = (async () => {
-      await sql`CREATE TABLE IF NOT EXISTS chaos_games_state (
-        id SMALLINT PRIMARY KEY CHECK (id = 1),
-        revision BIGINT NOT NULL DEFAULT 1,
-        data JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`;
-      await sql`INSERT INTO chaos_games_state (id, revision, data)
-        VALUES (1, 1, ${JSON.stringify(SEED_DATA)}::jsonb)
-        ON CONFLICT (id) DO NOTHING`;
-    })();
-  }
-  await dbReady;
-  const rows = await sql`SELECT revision, data FROM chaos_games_state WHERE id = 1`;
-  if (!rows.length) throw new Error('Chaos Games database state row is missing');
-  dbRevision = Number(rows[0].revision);
-  db = normalizeDb(rows[0].data);
+  const u = await auth.load(req);
+  return Boolean(u && (u.role === 'admin' || (ADMIN_EMAILS.includes(u.email) && u.email_verified_at)));
 }
+async function requireAdmin(req) { if (!(await isAdmin(req))) throw new HttpError(401, 'Admin access required'); }
+function rate(req, key, max, windowMs = 60_000) {
+  if (limited(`${key}:${ipOf(req)}`, max, windowMs)) throw new HttpError(429, 'Too many attempts. Please wait a minute and try again.');
+}
+const unsubLink = (kind, id) => `${SITE_URL}/unsubscribe?k=${kind}&id=${encodeURIComponent(id)}&s=${sha256(`${kind}:${id}:${SALT}`).slice(0, 32)}`;
 
-async function save() {
-  if (DATABASE_URL) {
-    const rows = await sql`UPDATE chaos_games_state
-      SET data = ${JSON.stringify(db)}::jsonb,
-          revision = revision + 1,
-          updated_at = NOW()
-      WHERE id = 1 AND revision = ${dbRevision}
-      RETURNING revision`;
-    if (!rows.length) {
-      throw Object.assign(
-        new Error('Another request changed the database. Reload and try again.'),
-        { status: 409 }
-      );
-    }
-    dbRevision = Number(rows[0].revision);
-    return;
-  }
-
-  const tmp = DB_FILE + '.tmp';
-  await fsp.writeFile(tmp, JSON.stringify(db, null, 2));
-  await fsp.rename(tmp, DB_FILE);
-  await exportPublic();
-}
-/** Public snapshot so the front-end still works on static hosting (GitHub Pages, Netlify…) */
-function publicData() {
-  const { studio, games, roles, posts, faq } = db;
-  return { studio, games, roles, posts, faq, generatedAt: new Date().toISOString() };
-}
-async function exportPublic() {
-  await fsp.mkdir(path.join(PUBLIC, 'data'), { recursive: true });
-  await fsp.writeFile(path.join(PUBLIC, 'data', 'site.json'), JSON.stringify(publicData(), null, 2));
-}
-
-/* ---------------- helpers ---------------- */
-const id = () => crypto.randomBytes(6).toString('hex');
-const now = () => new Date().toISOString();
-const emailOk = (e) => typeof e === 'string' && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
-const clean = (s, max = 2000) => String(s ?? '').replace(/[\u0000-\u0008\u000B-\u001F]/g, '').trim().slice(0, max);
-const urlOk = (u) => !u || /^https?:\/\/\S{3,300}$/i.test(u);
-const slugify = (s) => clean(s, 80).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const safeName = (s) => clean(s, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
-
-function send(res, status, body, headers = {}) {
-  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
-  res.writeHead(status, {
-    'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
-    'X-Content-Type-Options': 'nosniff',
-    ...headers,
-  });
-  res.end(isObj ? JSON.stringify(body) : body);
-}
-function readJson(req, limit = 64 * 1024) {
-  return new Promise((resolve, reject) => {
-    let size = 0; const chunks = [];
-    req.on('data', (c) => { size += c.length; if (size > limit) { reject(Object.assign(new Error('Payload too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}); } catch { reject(Object.assign(new Error('Invalid JSON'), { status: 400 })); } });
-    req.on('error', reject);
+async function sendVerification(user) {
+  const raw = await auth.issueToken(user.id, 'verify', 48);
+  await mailer.queue({
+    to: user.email, kind: 'verify', subject: 'Confirm your Chaos Games email',
+    preheader: 'One click to confirm your email address.',
+    intro: [`Hi ${user.name},`, 'Thanks for creating a Chaos Games account. Confirm your email so we can send launch alerts and help you recover your account.'],
+    button: { label: 'Confirm my email', url: `${SITE_URL}/verify-email?token=${raw}` },
+    outro: ["This link expires in 48 hours. If you didn't create an account, you can ignore this email."],
   });
 }
-const ipOf = (req) => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 
-/* simple per-IP rate limiter for public POSTs */
-const hits = new Map();
-function limited(req, max = 12, windowMs = 60_000) {
-  const key = ipOf(req); const t = Date.now();
-  const arr = (hits.get(key) || []).filter((x) => t - x < windowMs);
-  arr.push(t); hits.set(key, arr);
-  return arr.length > max;
-}
-setInterval(() => hits.clear(), 10 * 60_000).unref();
-
-function isAdmin(req) {
-  if (!ADMIN_KEY) return false;
-  const k = req.headers['x-admin-key'] || '';
-  const a = Buffer.from(String(k)); const b = Buffer.from(ADMIN_KEY);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-const findGame = (slug) => db.games.find((g) => g.slug === slug);
-
-function cookieValue(req, name) {
-  const raw = String(req.headers.cookie || '');
-  const item = raw.split(';').map((x) => x.trim()).find((x) => x.startsWith(name + '='));
-  return item ? decodeURIComponent(item.slice(name.length + 1)) : '';
-}
-function sessionUser(req) {
-  const token = cookieValue(req, 'cg_session');
-  if (!token) return null;
-  const digest = crypto.createHash('sha256').update(token).digest('hex');
-  const session = db.sessions.find((s) => s.tokenHash === digest && new Date(s.expiresAt) > new Date());
-  if (!session) return null;
-  return db.users.find((u) => u.id === session.userId) || null;
-}
-function setSessionCookie(res, token, maxAge = 60 * 60 * 24 * 30) {
-  const secure = SERVERLESS ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `cg_session=${encodeURIComponent(token)}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${maxAge}`);
-}
-function createSession(user) {
-  const token = crypto.randomBytes(32).toString('hex');
-  db.sessions = db.sessions.filter((s) => new Date(s.expiresAt) > new Date());
-  db.sessions.push({ id: id(), userId: user.id, tokenHash: crypto.createHash('sha256').update(token).digest('hex'), createdAt: now(), expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() });
-  return token;
-}
-function publicUser(user) {
-  return { id: user.id, name: user.name, email: user.email, emailVerified: Boolean(user.emailVerified), notifyLaunch: user.notifyLaunch !== false, wishlistSlugs: user.wishlistSlugs || [], createdAt: user.createdAt || null, lastLoginAt: user.lastLoginAt || null, passwordChangedAt: user.passwordChangedAt || null };
-}
-function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) {
-  return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
-}
-function queueLaunchNotifications(game, version) {
-  if (process.env.DISCORD_WEBHOOK_URL) fetch(process.env.DISCORD_WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:'Chaos Games release: '+game.title+' '+version})}).catch(()=>{});
-  const recipients = new Set();
-  for (const item of db.wishlistEmails) if (item.slug === game.slug) recipients.add(String(item.email).toLowerCase());
-  for (const user of db.users) if (user.notifyLaunch !== false && (user.wishlistSlugs || []).includes(game.slug)) recipients.add(String(user.email).toLowerCase());
-  for (const email of recipients) {
-    const exists = db.notificationQueue.some((n) => n.slug === game.slug && n.version === version && n.email === email);
-    if (!exists) db.notificationQueue.unshift({ id: id(), type: 'game-launch', slug: game.slug, gameTitle: game.title, version, email, status: 'pending', createdAt: now(), sentAt: null });
+/** Email everyone waiting for a game's launch (wishlisters with alerts on + confirmed alert sign-ups). */
+async function notifyLaunch(slug) {
+  const g = await rawGame(slug); if (!g) throw bad('Unknown game');
+  await salt();
+  const { rows: users } = await db.query(
+    `select u.id, u.email, u.name from wishlists w join users u on u.id = w.user_id
+     where w.slug = $1 and u.notify_launches and u.email_verified_at is not null
+       and not exists (select 1 from launch_sent s where s.email = u.email and s.slug = $1)`, [slug]);
+  const { rows: alerts } = await db.query(
+    `select a.id, a.email, a.token from launch_alerts a where a.slug = $1 and a.confirmed_at is not null and a.notified_at is null
+       and not exists (select 1 from launch_sent s where s.email = a.email and s.slug = $1)`, [slug]);
+  const url = `${SITE_URL}/games/${slug}`;
+  const recipients = [
+    ...users.map((u) => ({ email: u.email, name: u.name, unsub: unsubLink('launches', u.id) })),
+    ...alerts.map((a) => ({ email: a.email, name: '', unsub: unsubLink('alert', a.token), alertId: a.id })),
+  ];
+  const seen = new Set();
+  for (const r of recipients) {
+    if (seen.has(r.email)) continue; seen.add(r.email);
+    await mailer.queue({
+      to: r.email, kind: 'launch', subject: `${g.title} is out now`,
+      preheader: g.tagline || `${g.title} just launched.`,
+      headers: { 'List-Unsubscribe': `<${r.unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+      intro: [r.name ? `Hi ${r.name},` : 'Hi,', `You asked us to tell you when ${g.title} launched. It's here.`, g.description || ''].filter(Boolean),
+      bullets: (g.features || []).slice(0, 4),
+      button: { label: `Get ${g.title}`, url },
+      footer: `You're receiving this because you wishlisted ${esc(g.title)}. <a href="${r.unsub}" style="color:#8a8a9a">Unsubscribe</a>`,
+    });
+    await db.query('insert into launch_sent (email, slug) values ($1,$2) on conflict do nothing', [r.email, slug]);
+    if (r.alertId) await db.query('update launch_alerts set notified_at = now() where id = $1', [r.alertId]);
   }
-}
-async function recordDownload(game, platform, req) {
-  game.downloads = (game.downloads || 0) + 1;
-  const build = game.builds?.[platform];
-  if (build) build.downloads = (build.downloads || 0) + 1;
-  db.downloadEvents.unshift({ id: id(), slug: game.slug, platform, country: clean(req?.headers?.['x-vercel-ip-country'] || 'unknown', 8), at: now() });
-  if (db.downloadEvents.length > 10000) db.downloadEvents.length = 10000;
-  await save();
+  return { queued: seen.size, delivered: mailer.configured() };
 }
 
+function gamePublic(g) { // strip anything private
+  const out = { ...g }; delete out.secret; delete out.betaBuilds;
+  out.hasBeta = Boolean(g.betaBuilds && Object.keys(g.betaBuilds).length) || Boolean(g.betaOpen);
+  return out;
+}
 
-/* ---------------- static files ---------------- */
+/* =====================================================================
+   Static files & server-rendered SEO pages
+   ===================================================================== */
+async function serveFile(req, res, file, { cache: longCache = false, inject } = {}) {
+  const st = await fsp.stat(file);
+  const ext = path.extname(file).toLowerCase();
+  if (inject) {
+    const html = inject(await fsp.readFile(file, 'utf8'));
+    res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+    return res.end(html);
+  }
+  res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size,
+    'Cache-Control': longCache ? 'public, max-age=604800' : 'no-cache' });
+  if (req.method === 'HEAD') return res.end();
+  fs.createReadStream(file).pipe(res);
+}
+function seoBlock({ title, description, url, image, jsonld }) {
+  const img = image ? (image.startsWith('http') ? image : SITE_URL + image) : `${SITE_URL}/assets/og-image.jpg`;
+  return `<title>${esc(title)}</title>
+  <meta name="description" content="${esc(description)}">
+  <link rel="canonical" href="${esc(url)}">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Chaos Games">
+  <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
+  <meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}">
+  <meta name="twitter:card" content="summary_large_image">
+  ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}`;
+}
+async function servePage(req, res, pathname) {
+  const s = await site();
+  let m;
+  if (pathname === '/' || pathname === '/index.html') {
+    return serveFile(req, res, path.join(PUBLIC, 'index.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
+      title: 'Chaos Games: Dream / Create / Play', url: SITE_URL + '/',
+      description: 'Chaos Games is an independent game studio by Gad Ackah. Download our games for Android, Windows and Linux, wishlist upcoming titles and join the team.',
+      jsonld: { '@context': 'https://schema.org', '@type': 'Organization', name: 'Chaos Games', url: SITE_URL, logo: SITE_URL + '/assets/icon-512.png', founder: { '@type': 'Person', name: s.studio.founder } },
+    })) });
+  }
+  if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
+    const g = s.games.find((x) => x.slug === m[1]); if (!g) return notFound(req, res);
+    return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
+      title: `${g.title} | Chaos Games`, description: `${g.tagline} ${g.description}`.slice(0, 300), url: `${SITE_URL}/games/${g.slug}`,
+      image: g.cover || g.media?.find((x) => x.type === 'image')?.src,
+      jsonld: { '@context': 'https://schema.org', '@type': 'VideoGame', name: g.title, description: g.description, genre: g.genre,
+        url: `${SITE_URL}/games/${g.slug}`, gamePlatform: Object.keys(g.builds || {}).filter((p) => g.builds[p].status === 'available'),
+        softwareVersion: g.currentVersion, publisher: { '@type': 'Organization', name: 'Chaos Games' } },
+    })) });
+  }
+  if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
+    const p = s.posts.find((x) => x.id === m[1]); if (!p) return notFound(req, res);
+    return serveFile(req, res, path.join(PUBLIC, 'post.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
+      title: `${p.title} | Chaos Games devlog`, description: String(p.body).slice(0, 200), url: `${SITE_URL}/devlog/${p.id}`,
+      jsonld: { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, datePublished: p.date, author: { '@type': 'Person', name: p.author || s.studio.founder } },
+    })) });
+  }
+  if (pathname === '/sitemap.xml') {
+    const urls = ['/', '/account', '/privacy', '/terms', '/cookies', ...s.games.map((g) => `/games/${g.slug}`), ...s.posts.map((p) => `/devlog/${p.id}`)];
+    res.writeHead(200, { 'Content-Type': MIME['.xml'] });
+    return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${SITE_URL}${u}</loc></url>`).join('')}</urlset>`);
+  }
+  if (pathname === '/robots.txt') {
+    res.writeHead(200, { 'Content-Type': MIME['.txt'] });
+    return res.end(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+  }
+  return null;
+}
+async function notFound(req, res) {
+  try {
+    const html = await fsp.readFile(path.join(PUBLIC, '404.html'));
+    res.writeHead(404, { ...SEC_HEADERS, 'Content-Type': MIME['.html'] }); res.end(html);
+  } catch { send(res, 404, 'Not found'); }
+}
 async function serveStatic(req, res, pathname) {
+  const handled = await servePage(req, res, pathname);
+  if (handled !== null) return;
   let rel = decodeURIComponent(pathname);
-  if (rel.endsWith('/')) rel += 'index.html';
+  const pretty = { '/account': 'account.html', '/reset-password': 'account.html', '/admin': 'admin.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/cookies': 'cookies.html',
+    '/team': 'team.html', '/press': 'press.html', '/support': 'support.html', '/support/thanks': 'support.html', '/roadmap': 'roadmap.html' };
+  if (pretty[rel.replace(/\/$/, '')]) rel = '/' + pretty[rel.replace(/\/$/, '')];
   const file = path.normalize(path.join(PUBLIC, rel));
-  if (!file.startsWith(PUBLIC)) return send(res, 403, 'Forbidden');
+  if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, 'Forbidden');
   try {
     const st = await fsp.stat(file);
-    if (st.isDirectory()) return serveStatic(req, res, rel + '/');
-    const ext = path.extname(file).toLowerCase();
-    const longCache = rel.startsWith('/assets/');
-    res.writeHead(200, {
-      'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': st.size,
-      'Cache-Control': longCache ? 'public, max-age=604800' : 'no-cache',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    if (req.method === 'HEAD') return res.end();
-    fs.createReadStream(file).pipe(res);
-  } catch {
-    // SPA fallback for pretty URLs like /games/skyline-rush
-    if (!path.extname(rel)) return serveStatic(req, res, '/index.html');
-    send(res, 404, 'Not found');
-  }
+    if (st.isDirectory()) return notFound(req, res);
+    return serveFile(req, res, file, { cache: rel.startsWith('/assets/') });
+  } catch { return notFound(req, res); }
 }
 
-/* ---------------- downloads (with resume support) ---------------- */
-async function serveBuild(req, res, slug, platform) {
-  const game = findGame(slug);
-  const build = game?.builds?.[platform];
-  if (!build) return send(res, 404, { error: 'No build for this platform' });
-  if (build.url) { // external host (itch.io, Play Store, GitHub releases…)
-    await recordDownload(game, platform, req);
-    res.writeHead(302, { Location: build.url }); return res.end();
-  }
-  if (!build.file) return send(res, 404, { error: 'Build not uploaded yet' });
-  const file = path.normalize(path.join(BUILDS, build.file));
-  if (!file.startsWith(BUILDS)) return send(res, 403, { error: 'Forbidden' });
+/* =====================================================================
+   Downloads
+   ===================================================================== */
+async function serveBuild(req, res, slug, platform, { beta = false, mirror = null } = {}) {
+  const g = await rawGame(slug);
+  const b = beta ? g?.betaBuilds?.[platform] : g?.builds?.[platform];
+  if (!b || (!beta && !['available', 'beta'].includes(b.status))) return send(res, 404, { error: 'No build for this platform yet' });
+  const isFirstByte = !req.headers.range || /bytes=0-/.test(req.headers.range);
+  const log = () => isFirstByte && db.query('insert into downloads (slug, platform, version, country) values ($1,$2,$3,$4)',
+    [slug, platform, b.version || g.currentVersion, countryOf(req)]).then(invalidate).catch((e) => console.error('dl log', e.message));
+  const mir = mirror && (b.mirrors || []).find((x) => x.name.toLowerCase() === String(mirror).toLowerCase());
+  if (mir) { log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
+  if (b.url) { log(); res.writeHead(302, { Location: b.url }); return res.end(); }
+  if (!b.file) return send(res, 404, { error: 'Build not uploaded yet' });
+  const file = path.normalize(path.join(BUILDS, b.file));
+  if (!file.startsWith(BUILDS + path.sep)) return send(res, 403, { error: 'Forbidden' });
   let st; try { st = await fsp.stat(file); } catch { return send(res, 404, { error: 'Build file missing on server' }); }
-
-  const headers = {
-    'Content-Type': 'application/octet-stream',
-    'Content-Disposition': `attachment; filename="${path.basename(file)}"`,
-    'Accept-Ranges': 'bytes',
-  };
+  const headers = { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(file)}"`, 'Accept-Ranges': 'bytes' };
   const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
+  log();
   if (range) {
-    const start = range[1] ? +range[1] : 0;
-    const end = range[2] ? Math.min(+range[2], st.size - 1) : st.size - 1;
+    const start = range[1] ? +range[1] : 0; const end = range[2] ? Math.min(+range[2], st.size - 1) : st.size - 1;
     if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
     res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
     return fs.createReadStream(file, { start, end }).pipe(res);
   }
-  await recordDownload(game, platform);
   res.writeHead(200, { ...headers, 'Content-Length': st.size });
   fs.createReadStream(file).pipe(res);
 }
-
-/* admin: stream an uploaded build straight to disk while hashing it */
 async function uploadBuild(req, res, q) {
-  if (SERVERLESS) return send(res, 501, { error: 'Build uploads need durable object storage; use an external release URL for now.' });
-  const game = findGame(q.get('slug'));
-  const platform = q.get('platform');
-  const version = clean(q.get('version'), 30);
-  const filename = safeName(q.get('filename'));
-  if (!game || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.\-+]{1,30}$/.test(version) || !filename)
-    return send(res, 400, { error: 'Need valid slug, platform, version and filename' });
-  const dir = path.join(BUILDS, game.slug, version);
-  await fsp.mkdir(dir, { recursive: true });
+  const slug = q.get('slug'); const platform = q.get('platform');
+  const version = clean(q.get('version'), 30); const filename = clean(q.get('filename'), 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+  const g = await rawGame(slug);
+  if (!g || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.\-+]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
+  const dir = path.join(BUILDS, slug, version); await fsp.mkdir(dir, { recursive: true });
   const dest = path.join(dir, filename);
-  const hash = crypto.createHash('sha256');
-  let size = 0;
-  const out = fs.createWriteStream(dest);
-  req.on('data', (c) => {
-    size += c.length; hash.update(c);
-    if (size > MAX_UPLOAD) { req.destroy(); out.destroy(); fsp.unlink(dest).catch(() => {}); }
+  const hash = crypto.createHash('sha256'); let size = 0; let aborted = false;
+  await new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(dest);
+    req.on('data', (c) => { size += c.length; hash.update(c); if (size > MAX_UPLOAD && !aborted) { aborted = true; req.destroy(); out.destroy(); fsp.unlink(dest).catch(() => {}); reject(new HttpError(413, 'File larger than 2 GB')); } });
+    req.pipe(out); out.on('finish', resolve); out.on('error', reject);
   });
-  req.pipe(out);
-  out.on('finish', async () => {
-    game.builds = game.builds || {};
-    game.builds[platform] = {
-      ...(game.builds[platform] || {}),
-      status: 'available', version, file: path.relative(BUILDS, dest).split(path.sep).join('/'),
-      filename, size, sha256: hash.digest('hex'), uploadedAt: now(), url: undefined,
-    };
-    await save();
-    send(res, 200, { ok: true, build: game.builds[platform] });
-  });
-  out.on('error', (e) => send(res, 500, { error: e.message }));
+  const key = q.get('channel') === 'beta' ? 'betaBuilds' : 'builds';
+  g[key] = g[key] || {};
+  g[key][platform] = { ...(g[key][platform] || {}), status: 'available', version, file: path.relative(BUILDS, dest).split(path.sep).join('/'),
+    filename, size, sha256: hash.digest('hex'), uploadedAt: new Date().toISOString() };
+  delete g[key][platform].url;
+  await putContent('game', slug, g);
+  send(res, 200, { ok: true, beta: key === 'betaBuilds', build: g[key][platform] });
 }
 
-/* ---------------- API router ---------------- */
-const featureRoutes = createFeatures({getDb:()=>db,save,send:(...args)=>{send(...args);return true;},readJson,clean,emailOk,id,now,sessionUser,createSession,setSessionCookie,isAdmin,SERVERLESS,limited,ipOf});
+/* =====================================================================
+   API
+   ===================================================================== */
 async function api(req, res, url) {
-  if (await featureRoutes.handle(req,res,url)) return;
   const p = url.pathname.replace(/\/+$/, '');
   const m = req.method;
-  const seg = p.split('/').slice(2); // after /api
+  const seg = p.split('/').slice(2);
+  const body = () => readJson(req);
+  const ok = (data = {}) => send(res, 200, { ok: true, ...data });
 
-  // ---- public reads
-  if (m === 'GET' && p === '/api/site') return send(res, 200, publicData());
-  if (m === 'GET' && p === '/api/games') return send(res, 200, db.games);
+  // CSRF: state-changing requests must come from our own pages
+  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook') { // the webhook is authenticated by its HMAC signature instead
+    const origin = req.headers.origin;
+    if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Cross-site request blocked');
+    if (req.headers['x-cg'] !== '1' && !req.headers['x-admin-key']) throw new HttpError(403, 'Missing request header');
+  }
+
+  /* ---------- public reads ---------- */
+  if (m === 'GET' && p === '/api/site') {
+    const s = await site(); const u = await auth.load(req);
+    let wishlist = null;
+    if (u) wishlist = (await db.query('select slug from wishlists where user_id = $1', [u.id])).rows.map((r) => r.slug);
+    return send(res, 200, { ...s, games: s.games.map(gamePublic), me: publicUser(u), wishlist });
+  }
   if (m === 'GET' && seg[0] === 'games' && seg[1]) {
-    const g = findGame(seg[1]); return g ? send(res, 200, g) : send(res, 404, { error: 'Unknown game' });
+    const g = await findGame(seg[1]); return g ? send(res, 200, gamePublic(g)) : send(res, 404, { error: 'Unknown game' });
   }
-  if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) return serveBuild(req, res, seg[1], seg[2]);
-  if (m === 'GET' && p === '/api/stats') {
-    return send(res, 200, {
-      games: db.games.length,
-      released: db.games.filter((g) => g.status === 'released' || g.status === 'early-access').length,
-      downloads: db.games.reduce((a, g) => a + (g.downloads || 0), 0),
-      wishlists: db.games.reduce((a, g) => a + (g.wishlists || 0), 0),
-      openRoles: db.roles.filter((r) => r.open).length,
-    });
+  if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
+  if (m === 'GET' && seg[0] === 'checksums' && seg[1]) {
+    const g = await findGame(seg[1]); if (!g) return send(res, 404, 'Unknown game');
+    const lines = Object.values(g.builds || {}).filter((b) => b.sha256).map((b) => `${b.sha256}  ${b.filename}`);
+    return send(res, 200, lines.join('\n') + '\n', { 'Content-Type': MIME['.txt'], 'Content-Disposition': `inline; filename="${g.slug}-SHA256SUMS.txt"` });
   }
-  /* update checker for in-game "new version available" popups:
-     GET /api/latest/skyline-rush?platform=android&current=1.0.0  */
   if (m === 'GET' && seg[0] === 'latest' && seg[1]) {
-    const g = findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
+    const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
     const plat = url.searchParams.get('platform'); const cur = url.searchParams.get('current');
-    const b = plat ? g.builds?.[plat] : null;
-    const latest = b?.version || g.currentVersion;
-    return send(res, 200, {
-      game: g.slug, latest, current: cur || null,
-      updateAvailable: cur ? cmpVer(latest, cur) > 0 : null,
-      download: b && b.status === 'available' ? `/api/download/${g.slug}/${plat}` : null,
-      notes: g.versions?.[0]?.notes || [],
+    const b = plat ? g.builds?.[plat] : null; const latest = b?.version || g.currentVersion;
+    return send(res, 200, { game: g.slug, latest, current: cur, updateAvailable: cur ? cmpVer(latest, cur) > 0 : null,
+      download: b && b.status === 'available' ? `${SITE_URL}/api/download/${g.slug}/${plat}` : null, sha256: b?.sha256 || null, notes: g.versions?.[0]?.notes || [] });
+  }
+  if (m === 'GET' && seg[0] === 'tickets' && seg[1]) {
+    const { rows } = await db.query('select id, kind, status, game, platform, version, title, public_note, created_at, updated_at from tickets where id = $1', [clean(seg[1], 12).toUpperCase()]);
+    return rows[0] ? send(res, 200, rows[0]) : send(res, 404, { error: 'No ticket with that ID. Check it and try again.' });
+  }
+  if (m === 'GET' && p === '/api/known-issues') {
+    const { rows } = await db.query("select id, kind, status, game, platform, version, title, public_note, updated_at from tickets where is_public order by updated_at desc limit 30");
+    return send(res, 200, rows);
+  }
+
+  /* ---------- analytics beacon (cookieless) ---------- */
+  if (m === 'POST' && p === '/api/t') {
+    const b = await body(); const pth = clean(b.path, 120).split('?')[0];
+    if (!/^\/[\w\-/.]*$/.test(pth) || limited('t:' + ipOf(req), 60, 60_000)) return send(res, 204, '');
+    const day = new Date().toISOString().slice(0, 10);
+    const vh = sha256(`${await salt()}:${day}:${ipOf(req)}:${req.headers['user-agent'] || ''}`).slice(0, 24);
+    await db.query('insert into pageviews (day, path, views) values ($1,$2,1) on conflict (day, path) do update set views = pageviews.views + 1', [day, pth]);
+    await db.query('insert into visitors (day, hash) values ($1,$2) on conflict do nothing', [day, vh]);
+    return send(res, 204, '');
+  }
+
+  /* ---------- wishlist & launch alerts ---------- */
+  if (m === 'POST' && p === '/api/wishlist') {
+    rate(req, 'wish', 40);
+    const b = await body(); const g = await findGame(b.slug); if (!g) throw bad('Unknown game');
+    const u = await auth.load(req); const on = Boolean(b.on);
+    if (u) {
+      if (on) await db.query('insert into wishlists (user_id, slug) values ($1,$2) on conflict do nothing', [u.id, g.slug]);
+      else await db.query('delete from wishlists where user_id = $1 and slug = $2', [u.id, g.slug]);
+    } else {
+      await db.query(`insert into anon_wishlists (slug, count) values ($1, greatest($2,0)) on conflict (slug) do update set count = greatest(anon_wishlists.count + $2, 0)`, [g.slug, on ? 1 : -1]);
+    }
+    invalidate();
+    return ok({ wishlists: (await findGame(g.slug)).wishlists, synced: Boolean(u) });
+  }
+  if (m === 'POST' && p === '/api/launch-alert') {
+    rate(req, 'alert', 6);
+    const b = await body(); const g = await findGame(b.slug); const email = normEmail(b.email);
+    if (!g) throw bad('Unknown game'); if (!emailOk(email)) throw bad('Please enter a valid email address.');
+    const u = await auth.load(req);
+    const trusted = u && u.email === email && u.email_verified_at;
+    const tk = token(24);
+    const { rows } = await db.query(`insert into launch_alerts (email, slug, token, confirmed_at) values ($1,$2,$3,$4)
+      on conflict (email, slug) do update set email = excluded.email returning token, confirmed_at`, [email, g.slug, tk, trusted ? new Date() : null]);
+    if (!rows[0].confirmed_at) {
+      await mailer.queue({ to: email, kind: 'confirm-alert', subject: `Confirm your ${g.title} launch alert`,
+        preheader: 'Confirm to get one email when it launches.',
+        intro: [`Someone (hopefully you) asked to be emailed when ${g.title} launches.`, 'Confirm below and we will send exactly one email on launch day.'],
+        button: { label: 'Yes, notify me', url: `${SITE_URL}/confirm-alert?token=${rows[0].token}` },
+        outro: ["If this wasn't you, ignore this email and you won't hear from us."] });
+    }
+    return ok({ confirmed: Boolean(rows[0].confirmed_at), needsConfirm: !rows[0].confirmed_at });
+  }
+  if (m === 'POST' && p === '/api/newsletter') {
+    rate(req, 'news', 6);
+    const b = await body(); const email = normEmail(b.email); if (!emailOk(email)) throw bad('Please enter a valid email address.');
+    const { rows } = await db.query(`insert into subscribers (email, token) values ($1,$2)
+      on conflict (email) do update set unsubscribed_at = null returning token, confirmed_at`, [email, token(24)]);
+    if (!rows[0].confirmed_at) await mailer.queue({ to: email, kind: 'confirm-news', subject: 'Confirm your Chaos Games newsletter subscription',
+      intro: ['Confirm your subscription to get new games, updates and devlogs from Chaos Games.'],
+      button: { label: 'Confirm subscription', url: `${SITE_URL}/confirm-news?token=${rows[0].token}` },
+      outro: ["Didn't sign up? Ignore this email."] });
+    return ok({ needsConfirm: !rows[0].confirmed_at });
+  }
+
+  /* ---------- forms: careers, contact ---------- */
+  if (m === 'POST' && (p === '/api/apply' || p === '/api/contact')) {
+    rate(req, 'form', 5);
+    const b = await body(); if (b.website) return ok();
+    if (p === '/api/apply') {
+      const s = await site(); const role = s.roles.find((r) => r.id === b.role && r.open);
+      if (!clean(b.name) || !emailOk(normEmail(b.email)) || !role) throw bad('Name, a valid email and an open role are required.');
+      if (!urlOk(b.portfolio)) throw bad('Portfolio must be a full link starting with https://');
+      await db.query("insert into inbox (kind, data) values ('application', $1)", [{ role: role.id, roleTitle: role.title, name: clean(b.name, 120), email: normEmail(b.email),
+        portfolio: clean(b.portfolio, 400), location: clean(b.location, 120), availability: clean(b.availability, 60), tools: clean(b.tools, 400), message: clean(b.message, 4000) }]);
+    } else {
+      if (!clean(b.name) || !emailOk(normEmail(b.email)) || !clean(b.message)) throw bad('Please fill in every field.');
+      await db.query("insert into inbox (kind, data) values ('message', $1)", [{ topic: clean(b.topic, 40), name: clean(b.name, 120), email: normEmail(b.email), message: clean(b.message, 4000) }]);
+    }
+    return ok();
+  }
+
+  /* ---------- bug & crash tickets ---------- */
+  if (m === 'POST' && p === '/api/tickets') {
+    rate(req, 'ticket', 5);
+    const b = await readJson(req, 4.5 * 1024 * 1024); if (b.website) return ok({ ticket: 'CG-000000' });
+    const kind = b.kind === 'crash' ? 'crash' : 'bug';
+    if (!(await findGame(b.game))) throw bad('Choose the game this is about.');
+    if (clean(b.description).length < 10) throw bad('Please describe what happened (at least a sentence).');
+    const email = b.email ? normEmail(b.email) : null; if (email && !emailOk(email)) throw bad('That email address looks wrong.');
+    const u = await auth.load(req);
+    let att = null;
+    if (b.attachment?.data) {
+      const buf = Buffer.from(String(b.attachment.data), 'base64');
+      const mime = String(b.attachment.mime);
+      const isImg = (buf[0] === 0x89 && buf[1] === 0x50) || (buf[0] === 0xff && buf[1] === 0xd8) || buf.subarray(8, 12).toString() === 'WEBP';
+      const isText = mime.startsWith('text/') && !buf.includes(0);
+      if (!(isImg || isText) || buf.length > 3 * 1024 * 1024) throw bad('Attach a PNG/JPG/WebP screenshot or a .txt/.log file under 3 MB.');
+      att = { mime: isImg ? (buf[0] === 0x89 ? 'image/png' : buf[0] === 0xff ? 'image/jpeg' : 'image/webp') : 'text/plain', name: clean(b.attachment.name, 120), buf };
+    }
+    const id = ticketId();
+    await db.tx(async (q) => {
+      await q(`insert into tickets (id, kind, game, platform, version, severity, device, title, description, steps, log, email)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [id, kind, b.game, clean(b.platform, 20), clean(b.version, 30), clean(b.severity, 20),
+        clean(b.device, 200), clean(b.title, 140), clean(b.description, 6000), clean(b.steps, 4000), clean(b.log, 60000), email || u?.email || null]);
+      if (att) await q('insert into attachments (id, ticket_id, mime, name, bytes) values ($1,$2,$3,$4,$5)', [token(9), id, att.mime, att.name, att.buf]);
     });
+    if (email || u?.email) await mailer.queue({ to: email || u.email, kind: 'ticket', subject: `We got your ${kind} report (${id})`,
+      intro: [`Thanks for reporting this. Your ticket ID is ${id}.`, 'You can check its status any time on the support page.'],
+      button: { label: 'Track my report', url: `${SITE_URL}/#report` } });
+    return ok({ ticket: id });
   }
 
+  /* =================== PHASE 2 (comments, OTP, leaderboards, beta, roadmap, support…) =================== */
+  if (await extras.api(req, res, url, m, seg, p)) return;
 
-  // ---- player accounts (passwords are scrypt-hashed; sessions are HttpOnly cookies)
-  if (m === 'GET' && p === '/api/auth/me') {
-    const user = sessionUser(req);
-    return send(res, 200, { user: user ? publicUser(user) : null });
-  }
-  if (m === 'POST' && ['auth/register', 'auth/login', 'auth/logout'].includes(seg.join('/'))) {
-    if (limited(req, 8, 60_000)) return send(res, 429, { error: 'Too many account requests. Try again shortly.' });
-    const b = await readJson(req);
-    if (seg.join('/') === 'auth/logout') {
-      const token = cookieValue(req, 'cg_session');
-      const digest = token ? crypto.createHash('sha256').update(token).digest('hex') : '';
-      db.sessions = db.sessions.filter((s) => s.tokenHash !== digest);
-      await save(); setSessionCookie(res, '', 0); return send(res, 200, { ok: true });
-    }
-    if (seg.join('/') === 'auth/register') {
-      const name = clean(b.name, 80), email = clean(b.email, 254).toLowerCase(), password = String(b.password || '');
-      if (name.length < 2 || !emailOk(email) || password.length < 10 || password.length > 200)
-        return send(res, 400, { error: 'Enter your name, a valid email and a password of at least 10 characters.' });
-      if (db.users.some((u) => u.email === email)) return send(res, 409, { error: 'An account with that email already exists. Sign in instead.' });
-      const credentials = passwordHash(password);
-      const user = { id: id(), name, email, passwordSalt: credentials.salt, passwordHash: credentials.hash, createdAt: now(), lastLoginAt: now(), emailVerified: false, notifyLaunch: true, wishlistSlugs: [] };
-      db.users.push(user);
-      const token = createSession(user); await save(); setSessionCookie(res, token);
-      return send(res, 201, { ok: true, user: publicUser(user), emailSetupPending: true });
-    }
-    const email = clean(b.email, 254).toLowerCase(), password = String(b.password || '');
-    const user = db.users.find((u) => u.email === email);
-    const supplied = crypto.scryptSync(password.slice(0, 200), user?.passwordSalt || 'chaos-games-login-salt', 64);
-    const expected = user ? Buffer.from(user.passwordHash, 'hex') : Buffer.alloc(64);
-    if (!user || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied))
-      return send(res, 401, { error: 'Email or password is incorrect.' });
-    user.lastLoginAt = now();
-    const token = createSession(user); await save(); setSessionCookie(res, token);
-    return send(res, 200, { ok: true, user: publicUser(user) });
-  }
-  if (m === 'POST' && p === '/api/account/wishlist') {
-    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in to sync your wishlist.' });
-    const b = await readJson(req);
-    const slugs = Array.isArray(b.slugs) ? b.slugs : [b.slug];
-    for (const slug of slugs) {
-      const game = findGame(slug); if (!game) continue;
-      const current = new Set(user.wishlistSlugs || []);
-      if (b.remove) {
-        if (current.delete(slug)) game.wishlists = Math.max(0, (game.wishlists || 0) - 1);
-      } else if (!current.has(slug)) {
-        current.add(slug); if (!b.preserveCounts) game.wishlists = (game.wishlists || 0) + 1;
-      }
-      user.wishlistSlugs = [...current];
-    }
-    await save(); return send(res, 200, { ok: true, wishlistSlugs: user.wishlistSlugs || [] });
-  }
-  if (m === 'PATCH' && p === '/api/account/preferences') {
-    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
-    const b = await readJson(req); if (typeof b.notifyLaunch === 'boolean') user.notifyLaunch = b.notifyLaunch;
-    await save(); return send(res, 200, { ok: true, user: publicUser(user) });
-  }
-  if (m === 'POST' && p === '/api/account/password') {
-    if (limited(req, 5, 60_000)) return send(res, 429, { error: 'Too many security changes. Try again shortly.' });
-    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
-    const b = await readJson(req), current = String(b.currentPassword || ''), next = String(b.newPassword || '');
-    const supplied = crypto.scryptSync(current.slice(0, 200), user.passwordSalt, 64);
-    const expected = Buffer.from(user.passwordHash, 'hex');
-    if (!current || expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied))
-      return send(res, 401, { error: 'Your current password is incorrect.' });
-    if (next.length < 10 || next.length > 200) return send(res, 400, { error: 'Your new password must be between 10 and 200 characters.' });
-    if (next === current) return send(res, 400, { error: 'Choose a password different from your current one.' });
-    const credentials = passwordHash(next);
-    user.passwordSalt = credentials.salt; user.passwordHash = credentials.hash; user.passwordChangedAt = now();
-    const token = cookieValue(req, 'cg_session');
-    const digest = crypto.createHash('sha256').update(token).digest('hex');
-    db.sessions = db.sessions.filter((session) => session.userId !== user.id || session.tokenHash === digest);
-    await save();
-    return send(res, 200, { ok: true, user: publicUser(user), otherSessionsRevoked: true });
-  }
-  if (m === 'POST' && p === '/api/account/sessions/revoke-others') {
-    const user = sessionUser(req); if (!user) return send(res, 401, { error: 'Sign in first.' });
-    const token = cookieValue(req, 'cg_session');
-    const digest = crypto.createHash('sha256').update(token).digest('hex');
-    const before = db.sessions.length;
-    db.sessions = db.sessions.filter((session) => session.userId !== user.id || session.tokenHash === digest);
-    await save();
-    return send(res, 200, { ok: true, revoked: before - db.sessions.length });
-  }
-  if (m === 'POST' && p === '/api/notifications/subscribe') {
-    if (limited(req, 8, 60_000)) return send(res, 429, { error: 'Too many requests. Try again shortly.' });
-    const b = await readJson(req), email = clean(b.email, 254).toLowerCase();
-    if (!emailOk(email) || !Array.isArray(b.slugs) || !b.slugs.length) return send(res, 400, { error: 'Enter a valid email and choose at least one game.' });
-    for (const slug of b.slugs) {
-      const game = findGame(slug); if (!game) continue;
-      if (!db.wishlistEmails.some((w) => w.email.toLowerCase() === email && w.slug === slug))
-        db.wishlistEmails.push({ slug, email, at: now() });
-    }
-    await save(); return send(res, 200, { ok: true, queued: false, message: 'Saved. Launch emails will be enabled when studio email delivery is configured.' });
-  }
+  /* =================== ACCOUNTS =================== */
+  if (seg[0] === 'auth' || seg[0] === 'me') return account(req, res, m, seg, ok);
 
-  // ---- public writes
-  if (m === 'POST' && ['wishlist', 'newsletter', 'apply', 'bug', 'contact'].includes(seg[0])) {
-    if (limited(req)) return send(res, 429, { error: 'Too many requests — try again in a minute.' });
-    const b = await readJson(req);
-    if (b.website) return send(res, 200, { ok: true }); // honeypot field: bots fill it, humans never see it
-
-    if (seg[0] === 'wishlist') {
-      const g = findGame(b.slug); if (!g) return send(res, 404, { error: 'Unknown game' });
-      const user = sessionUser(req);
-      if (user) {
-        const current = new Set(user.wishlistSlugs || []);
-        if (b.remove) { if (current.delete(g.slug)) g.wishlists = Math.max(0, (g.wishlists || 0) - 1); }
-        else if (!current.has(g.slug)) { current.add(g.slug); g.wishlists = (g.wishlists || 0) + 1; }
-        user.wishlistSlugs = [...current];
-      } else {
-        const delta = b.remove ? -1 : 1;
-        g.wishlists = Math.max(0, (g.wishlists || 0) + delta);
-      }
-      if (b.email && emailOk(b.email) && !db.wishlistEmails.some((w) => w.email.toLowerCase() === b.email.toLowerCase() && w.slug === g.slug))
-        db.wishlistEmails.push({ slug: g.slug, email: clean(b.email, 254), at: now() });
-      await save(); return send(res, 200, { ok: true, wishlists: g.wishlists });
-    }
-    if (seg[0] === 'newsletter') {
-      if (!emailOk(b.email)) return send(res, 400, { error: 'Please enter a valid email.' });
-      if (!db.subscribers.some((s) => s.email === b.email)) db.subscribers.push({ email: clean(b.email, 254), at: now() });
-      await save(); return send(res, 200, { ok: true });
-    }
-    if (seg[0] === 'apply') {
-      const role = db.roles.find((r) => r.id === b.role);
-      if (!clean(b.name) || !emailOk(b.email) || !role) return send(res, 400, { error: 'Name, valid email and a role are required.' });
-      if (!urlOk(b.portfolio)) return send(res, 400, { error: 'Portfolio must be a full https:// link.' });
-      db.applications.unshift({
-        id: id(), at: now(), status: 'new', role: role.id, roleTitle: role.title,
-        name: clean(b.name, 120), email: clean(b.email, 254), portfolio: clean(b.portfolio, 300),
-        location: clean(b.location, 120), availability: clean(b.availability, 60),
-        tools: clean(b.tools, 400), message: clean(b.message, 3000),
-      });
-      await save(); return send(res, 200, { ok: true });
-    }
-    if (seg[0] === 'bug') {
-      if (!clean(b.description) || !findGame(b.game)) return send(res, 400, { error: 'Pick a game and describe the bug.' });
-      db.bugs.unshift({
-        id: id(), at: now(), status: 'open', game: b.game, platform: clean(b.platform, 30),
-        version: clean(b.version, 30), severity: clean(b.severity, 20), device: clean(b.device, 200),
-        description: clean(b.description, 4000), email: emailOk(b.email) ? b.email : '',
-      });
-      await save(); return send(res, 200, { ok: true, ticket: db.bugs[0].id });
-    }
-    if (seg[0] === 'contact') {
-      if (!clean(b.name) || !emailOk(b.email) || !clean(b.message)) return send(res, 400, { error: 'All fields are required.' });
-      db.messages.unshift({ id: id(), at: now(), topic: clean(b.topic, 40), name: clean(b.name, 120), email: b.email, message: clean(b.message, 4000) });
-      await save(); return send(res, 200, { ok: true });
-    }
-  }
-
-  // ---- admin
+  /* =================== ADMIN (full admins, or collaborators within their permissions) =================== */
   if (seg[0] === 'admin') {
-    if (!isAdmin(req)) return send(res, 401, { error: 'Wrong admin key' });
-    if (m === 'GET' && seg[1] === 'analytics') {
-      const days = Math.max(7, Math.min(365, Number(url.searchParams.get('days')) || 30));
-      const since = Date.now() - days * 864e5;
-      const events = db.downloadEvents.filter((e) => new Date(e.at).getTime() >= since);
-      const daily = {};
-      const byGame = {}, byPlatform = {}, byCountry = {};
-      for (const e of events) {
-        const day = e.at.slice(0, 10); daily[day] = (daily[day] || 0) + 1;
-        byGame[e.slug] = (byGame[e.slug] || 0) + 1; byPlatform[e.platform] = (byPlatform[e.platform] || 0) + 1; byCountry[e.country || 'unknown'] = (byCountry[e.country || 'unknown'] || 0) + 1;
-      }
-      return send(res, 200, { generatedAt: now(), days, total: events.length, daily, byGame, byPlatform, byCountry, games: db.games.map((g) => ({ slug:g.slug, title:g.title, downloads:g.downloads || 0, wishlists:g.wishlists || 0, platforms:Object.entries(g.builds || {}).map(([platform,b]) => ({ platform, downloads:b.downloads || 0, status:b.status || 'planned' })) })) });
-    }
-    if (m === 'GET' && seg[1] === 'notifications') {
-      return send(res, 200, { queue: db.notificationQueue.slice(0, 500), pending: db.notificationQueue.filter((n) => n.status === 'pending').length });
-    }
-    if (m === 'GET' && seg[1] === 'inbox') {
-      const { applications, bugs, messages, subscribers, wishlistEmails, notificationQueue } = db;
-      return send(res, 200, { applications, bugs, messages, subscribers, wishlistEmails, notificationQueue });
-    }
-    if (m === 'PUT' && seg[1] === 'upload') return uploadBuild(req, res, url.searchParams);
-    if (m === 'POST' && seg[1] === 'release') { // new version + changelog
-      const b = await readJson(req); const g = findGame(b.slug);
-      if (!g || !clean(b.version)) return send(res, 400, { error: 'slug and version required' });
-      g.versions = g.versions || [];
-      g.versions.unshift({ version: clean(b.version, 30), date: now().slice(0, 10), channel: clean(b.channel || 'stable', 20),
-        notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
-      g.currentVersion = clean(b.version, 30); g.updatedAt = now();
-      if (g.status === 'released' || g.status === 'early-access') queueLaunchNotifications(g, g.currentVersion);
-      await save(); return send(res, 200, { ok: true, game: g });
-    }
-    if (m === 'POST' && seg[1] === 'game') { // create or update a game (whole object)
-      const b = await readJson(req, 256 * 1024);
-      const slug = slugify(b.slug || b.title); if (!slug) return send(res, 400, { error: 'title required' });
-      const i = db.games.findIndex((g) => g.slug === slug);
-      const previous = i >= 0 ? db.games[i] : null;
-      const merged = { ...(previous || { wishlists: 0, downloads: 0, versions: [], builds: {} }), ...b, slug };
-      if (i >= 0) db.games[i] = merged; else db.games.push(merged);
-      if ((!previous || !['released','early-access'].includes(previous.status)) && ['released','early-access'].includes(merged.status)) queueLaunchNotifications(merged, merged.currentVersion || 'launch');
-      await save(); return send(res, 200, { ok: true, game: merged });
-    }
-    if (m === 'DELETE' && seg[1] === 'game' && seg[2]) {
-      db.games = db.games.filter((g) => g.slug !== seg[2]); await save(); return send(res, 200, { ok: true });
-    }
-    if (m === 'POST' && seg[1] === 'role') {
-      const b = await readJson(req); const rid = slugify(b.id || b.title);
-      const i = db.roles.findIndex((r) => r.id === rid);
-      const role = { ...(i >= 0 ? db.roles[i] : { open: true }), ...b, id: rid };
-      if (i >= 0) db.roles[i] = role; else db.roles.push(role);
-      await save(); return send(res, 200, { ok: true, role });
-    }
-    if (m === 'POST' && seg[1] === 'post') {
-      const b = await readJson(req, 128 * 1024);
-      db.posts.unshift({ id: id(), date: now().slice(0, 10), title: clean(b.title, 160), tag: clean(b.tag, 30), game: clean(b.game, 80), body: clean(b.body, 8000) });
-      await save(); return send(res, 200, { ok: true });
-    }
-    if (m === 'PATCH' && ['applications', 'bugs'].includes(seg[1]) && seg[2]) {
-      const b = await readJson(req); const item = db[seg[1]].find((x) => x.id === seg[2]);
-      if (!item) return send(res, 404, { error: 'Not found' });
-      item.status = clean(b.status, 30); item.note = clean(b.note ?? item.note, 1000); await save();
-      return send(res, 200, { ok: true, item });
-    }
-    if (m === 'GET' && seg[1] === 'export') { const backup = { ...db, users: db.users.map(publicUser), sessions: [] }; return send(res, 200, backup, { 'Content-Disposition': 'attachment; filename="chaos-db-backup.json"' }); }
+    const st = await extras.staff(req);
+    if (!st) throw new HttpError(401, 'Admin access required');
+    req.staff = st;
+    if (await extras.adminApi(req, res, url, m, seg, st)) return;
+    if (!st.admin) extras.collabGate(st, m, seg);
+    return admin(req, res, url, m, seg, ok);
   }
+
   return send(res, 404, { error: 'No such endpoint' });
 }
 
-function cmpVer(a = '0', b = '0') {
-  const pa = String(a).split(/[.\-+]/).map((x) => parseInt(x, 10) || 0);
-  const pb = String(b).split(/[.\-+]/).map((x) => parseInt(x, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return Math.sign(d); }
-  return 0;
+/* ---------------- account routes ---------------- */
+async function account(req, res, m, seg, ok) {
+  const b = m === 'GET' || m === 'DELETE' ? {} : await readJson(req);
+  const route = `${m} /${seg.join('/')}`;
+
+  if (route === 'POST /auth/signup') {
+    rate(req, 'signup', 5, 10 * 60_000);
+    const name = clean(b.name, 60); const email = normEmail(b.email);
+    const errors = {};
+    if (name.length < 2) errors.name = 'Enter your name (at least 2 characters).';
+    if (!emailOk(email)) errors.email = 'Enter a valid email address.';
+    const pp = passwordProblem(b.password, { email, name }); if (pp) errors.password = pp;
+    if (b.password !== b.confirm) errors.confirm = "Passwords don't match.";
+    if (!b.terms) errors.terms = 'Please accept the terms and privacy policy.';
+    if (Object.keys(errors).length) throw bad('Please fix the highlighted fields.', { errors });
+    const hash = await hashPassword(b.password);
+    let user;
+    try {
+      ({ rows: [user] } = await db.query(`insert into users (email, name, password_hash, newsletter) values ($1,$2,$3,$4) returning *`, [email, name, hash, Boolean(b.newsletter)]));
+    } catch (e) {
+      if (e.code === '23505') throw bad('An account with this email already exists.', { errors: { email: 'An account with this email already exists. Try signing in.' } });
+      throw e;
+    }
+    await auth.createSession(res, req, user.id);
+    await mergeLocalWishlist(user.id, b.wishlist);
+    await sendVerification(user);
+    return ok({ me: publicUser(user) });
+  }
+  if (route === 'POST /auth/signin') {
+    const email = normEmail(b.email);
+    rate(req, 'signin', 10);
+    if (limited('signin-email:' + email, 8, 15 * 60_000)) throw new HttpError(429, 'Too many attempts for this account. Wait 15 minutes or reset your password.');
+    const { rows: [u] } = await db.query('select * from users where email = $1', [email]);
+    const valid = await verifyPassword(String(b.password || ''), u?.password_hash);
+    if (!u || !valid) throw bad('Email or password is incorrect.');
+    await auth.createSession(res, req, u.id);
+    await mergeLocalWishlist(u.id, b.wishlist);
+    return ok({ me: publicUser(u) });
+  }
+  if (route === 'POST /auth/signout') {
+    const u = await auth.load(req);
+    if (u) await db.query('delete from sessions where id = $1', [req.sessionId]);
+    auth.clearCookie(res, req); return ok();
+  }
+  if (route === 'POST /auth/forgot') {
+    rate(req, 'forgot', 5, 10 * 60_000);
+    const email = normEmail(b.email); if (!emailOk(email)) throw bad('Enter a valid email address.');
+    const { rows: [u] } = await db.query('select * from users where email = $1', [email]);
+    if (u && !limited('forgot-email:' + email, 3, 60 * 60_000)) {
+      const raw = await auth.issueToken(u.id, 'reset', 1);
+      await mailer.queue({ to: u.email, kind: 'reset', subject: 'Reset your Chaos Games password',
+        intro: [`Hi ${u.name},`, 'We received a request to reset your password. Use the button below to choose a new one.'],
+        button: { label: 'Choose a new password', url: `${SITE_URL}/reset-password?token=${raw}` },
+        outro: ["This link expires in 1 hour and works once. If you didn't ask for this, you can ignore this email; your password won't change."] });
+    }
+    return ok({ message: 'If an account exists for that email, a reset link is on its way.' });
+  }
+  if (route === 'POST /auth/reset') {
+    rate(req, 'reset', 10, 10 * 60_000);
+    const errs = {};
+    const t = String(b.token || '');
+    const { rows: [peek] } = await db.query("select t.user_id, u.email, u.name from auth_tokens t join users u on u.id=t.user_id where t.id=$1 and t.purpose='reset' and t.used_at is null and t.expires_at > now()", [sha256(t)]);
+    if (!peek) throw bad('This reset link is invalid or has expired. Request a new one.');
+    const pp = passwordProblem(b.password, { email: peek.email, name: peek.name }); if (pp) errs.password = pp;
+    if (b.password !== b.confirm) errs.confirm = "Passwords don't match.";
+    if (Object.keys(errs).length) throw bad('Please fix the highlighted fields.', { errors: errs });
+    const used = await auth.useToken(t, 'reset'); if (!used) throw bad('This reset link has already been used.');
+    await db.query('update users set password_hash=$2, password_changed_at=now(), email_verified_at=coalesce(email_verified_at, now()) where id=$1', [used.user_id, await hashPassword(b.password)]);
+    await db.query('delete from sessions where user_id = $1', [used.user_id]); // sign out everywhere
+    await auth.createSession(res, req, used.user_id);
+    return ok();
+  }
+
+  // everything below needs a signed-in user
+  const u = await auth.requireUser(req);
+
+  if (route === 'GET /me') {
+    const wl = (await db.query('select slug from wishlists where user_id=$1 order by created_at', [u.id])).rows.map((r) => r.slug);
+    return send(res, 200, { me: publicUser(u), wishlist: wl, mailEnabled: mailer.configured() });
+  }
+  if (route === 'PATCH /me') {
+    const name = b.name !== undefined ? clean(b.name, 60) : u.name;
+    if (name.length < 2) throw bad('Name must be at least 2 characters.', { errors: { name: 'Name must be at least 2 characters.' } });
+    const pr = b.prefs || {};
+    const avatar = /^[a-z]\d{1,2}$/.test(b.avatar || '') ? b.avatar : null; const lang = ['en', 'fr'].includes(b.lang) ? b.lang : null;
+    const { rows: [nu] } = await db.query(`update users set name=$2, notify_launches=coalesce($3, notify_launches), notify_updates=coalesce($4, notify_updates),
+      newsletter=coalesce($5, newsletter), avatar=coalesce($6, avatar), lang=coalesce($7, lang) where id=$1 returning *`, [u.id, name, pr.launches ?? null, pr.updates ?? null, pr.newsletter ?? null, avatar, lang]);
+    return ok({ me: publicUser(nu) });
+  }
+  if (route === 'POST /me/password') {
+    rate(req, 'pw', 6, 10 * 60_000);
+    const errs = {};
+    if (u.password_hash && !(await verifyPassword(String(b.current || ''), u.password_hash))) errs.current = 'Your current password is incorrect.';
+    const pp = passwordProblem(b.password, { email: u.email, name: u.name }); if (pp) errs.password = pp;
+    if (!errs.password && u.password_hash && b.password === b.current) errs.password = 'Choose a password different from your current one.';
+    if (b.password !== b.confirm) errs.confirm = "Passwords don't match.";
+    if (Object.keys(errs).length) throw bad('Please fix the highlighted fields.', { errors: errs });
+    await db.query('update users set password_hash=$2, password_changed_at=now() where id=$1', [u.id, await hashPassword(b.password)]);
+    const { rowCount } = await db.query('delete from sessions where user_id=$1 and id<>$2', [u.id, req.sessionId]);
+    if (u.email_verified_at) await mailer.queue({ to: u.email, kind: 'security', subject: 'Your Chaos Games password was changed',
+      intro: [`Hi ${u.name},`, `Your password was just changed and ${rowCount} other device${rowCount === 1 ? '' : 's'} ${rowCount === 1 ? 'was' : 'were'} signed out.`],
+      outro: ["If this wasn't you, reset your password right away from the sign-in page."] });
+    return ok({ signedOut: rowCount });
+  }
+  if (route === 'GET /auth/sessions') {
+    const { rows } = await db.query('select id, created_at, last_seen_at, user_agent from sessions where user_id=$1 and expires_at > now() order by last_seen_at desc', [u.id]);
+    return send(res, 200, rows.map((r) => ({ id: r.id.slice(0, 10), current: r.id === req.sessionId, created: r.created_at, lastSeen: r.last_seen_at, device: r.user_agent })));
+  }
+  if (route === 'POST /auth/signout-others') {
+    const { rowCount } = await db.query('delete from sessions where user_id=$1 and id<>$2', [u.id, req.sessionId]);
+    return ok({ signedOut: rowCount });
+  }
+  if (route === 'POST /auth/resend-verification') {
+    if (u.email_verified_at) return ok({ already: true });
+    if (limited('verify:' + u.id, 3, 60 * 60_000)) throw new HttpError(429, 'We already sent a few emails. Please check your inbox and spam folder, or try again in an hour.');
+    await sendVerification(u); return ok({ mailEnabled: mailer.configured() });
+  }
+  if (route === 'POST /me/wishlist') {
+    const g = await findGame(b.slug); if (!g) throw bad('Unknown game');
+    if (b.on) await db.query('insert into wishlists (user_id, slug) values ($1,$2) on conflict do nothing', [u.id, g.slug]);
+    else await db.query('delete from wishlists where user_id=$1 and slug=$2', [u.id, g.slug]);
+    invalidate(); return ok();
+  }
+  if (route === 'POST /me/delete') {
+    if (u.password_hash ? !(await verifyPassword(String(b.password || ''), u.password_hash)) : String(b.password || '').trim().toUpperCase() !== 'DELETE')
+      throw bad(u.password_hash ? 'Password is incorrect.' : 'Type DELETE to confirm.', { errors: { password: u.password_hash ? 'Password is incorrect.' : 'Type DELETE to confirm.' } });
+    await db.query('delete from launch_alerts where email=$1', [u.email]);
+    await db.query('delete from users where id=$1', [u.id]); // cascades sessions, wishlists, tokens
+    auth.clearCookie(res, req); invalidate(); return ok();
+  }
+  return send(res, 404, { error: 'No such endpoint' });
+}
+async function mergeLocalWishlist(userId, slugs) {
+  if (!Array.isArray(slugs) || !slugs.length) return;
+  const s = await site(); const valid = slugs.filter((x) => s.games.some((g) => g.slug === x)).slice(0, 50);
+  for (const slug of valid) await db.query('insert into wishlists (user_id, slug) values ($1,$2) on conflict do nothing', [userId, slug]);
+  invalidate();
 }
 
-/* ---------------- boot ---------------- */
-if (!SERVERLESS) {
-  loadLocalDb();
-  fs.mkdirSync(BUILDS, { recursive: true });
-  exportPublic().catch((error) => console.error('Could not export public data:', error));
+/* ---------------- admin routes ---------------- */
+async function admin(req, res, url, m, seg, ok) {
+  const r = `${m} /${seg.slice(1).join('/')}`;
+  const qs = url.searchParams;
+  const body = () => readJson(req, 512 * 1024);
+
+  if (r === 'GET /overview') {
+    const one = async (sql, p = []) => (await db.query(sql, p)).rows[0];
+    const [users, tickets, apps, dl7, subs, mail] = await Promise.all([
+      one("select count(*)::int n, count(*) filter (where created_at > now() - interval '7 days')::int week, count(*) filter (where email_verified_at is not null)::int verified from users"),
+      one("select count(*) filter (where status='open')::int open, count(*) filter (where kind='crash' and status='open')::int crashes from tickets"),
+      one("select count(*) filter (where status='new')::int n from inbox where kind='application'"),
+      one("select count(*)::int n from downloads where day > current_date - 7"),
+      one("select count(*) filter (where confirmed_at is not null and unsubscribed_at is null)::int n from subscribers"),
+      one("select count(*) filter (where status='held')::int held, count(*) filter (where status='queued')::int queued, count(*) filter (where status='failed')::int failed, count(*) filter (where status='sent')::int sent from mail_outbox"),
+    ]);
+    return send(res, 200, { users, tickets, apps, downloads7: dl7.n, subscribers: subs.n, mail: { ...mail, configured: mailer.configured() } });
+  }
+  if (r === 'GET /analytics') {
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(qs.get('to')) ? qs.get('to') : new Date().toISOString().slice(0, 10);
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(qs.get('from')) ? qs.get('from') : new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
+    const slug = qs.get('game') || null;
+    const W = 'day between $1::date and $2::date and ($3::text is null or slug = $3)';
+    const P = [from, to, slug];
+    const q = async (sql) => (await db.query(sql, P)).rows;
+    const [byDay, byPlatform, byGame, byCountry, byVersion, views, uniques, pages] = await Promise.all([
+      q(`select to_char(d, 'YYYY-MM-DD') as day, coalesce(x.n,0)::int as n from generate_series($1::date, $2::date, '1 day') d
+         left join (select day, count(*) n from downloads where ${W} group by day) x on x.day = d`),
+      q(`select platform as k, count(*)::int n from downloads where ${W} group by 1 order by 2 desc`),
+      q(`select slug as k, count(*)::int n from downloads where ${W} group by 1 order by 2 desc`),
+      q(`select coalesce(country,'Unknown') as k, count(*)::int n from downloads where ${W} group by 1 order by 2 desc limit 15`),
+      q(`select slug || ' ' || coalesce(version,'?') as k, count(*)::int n from downloads where ${W} group by 1 order by 2 desc limit 10`),
+      db.query(`select to_char(d,'YYYY-MM-DD') as day, coalesce(sum(p.views),0)::int as n from generate_series($1::date,$2::date,'1 day') d left join pageviews p on p.day=d group by d order by d`, [from, to]).then((x) => x.rows),
+      db.query(`select to_char(d,'YYYY-MM-DD') as day, count(v.hash)::int as n from generate_series($1::date,$2::date,'1 day') d left join visitors v on v.day=d group by d order by d`, [from, to]).then((x) => x.rows),
+      db.query('select path as k, sum(views)::int n from pageviews where day between $1 and $2 group by 1 order by 2 desc limit 10', [from, to]).then((x) => x.rows),
+    ]);
+    if (qs.get('format') === 'csv') {
+      const { rows } = await db.query(`select day, slug, platform, coalesce(version,'') version, coalesce(country,'') country, count(*)::int downloads
+        from downloads where ${W} group by 1,2,3,4,5 order by 1,2,3`, P);
+      const csv = 'day,game,platform,version,country,downloads\n' + rows.map((x) => [x.day, x.slug, x.platform, x.version, x.country, x.downloads].join(',')).join('\n');
+      return send(res, 200, csv, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="chaos-downloads-${from}-to-${to}.csv"` });
+    }
+    const wishTop = (await db.query(`select slug as k, sum(n)::int n from (select slug, count(*) n from wishlists group by 1 union all select slug, "count" n from anon_wishlists) w group by 1 order by 2 desc limit 10`)).rows;
+    return send(res, 200, { wishTop, from, to, game: slug, byDay, byPlatform, byGame, byCountry, byVersion, views, uniques, pages,
+      total: byDay.reduce((a, x) => a + x.n, 0) });
+  }
+  if (r === 'GET /inbox') {
+    const { rows } = await db.query('select * from inbox where kind=$1 order by created_at desc limit 200', [qs.get('kind') || 'application']);
+    return send(res, 200, rows);
+  }
+  if (m === 'PATCH' && seg[1] === 'inbox' && seg[2]) {
+    const b = await body();
+    await db.query('update inbox set status=coalesce($2,status), note=coalesce($3,note) where id=$1', [Number(seg[2]), b.status ? clean(b.status, 30) : null, b.note !== undefined ? clean(b.note, 2000) : null]);
+    return ok();
+  }
+  if (r === 'GET /tickets') {
+    const games = req.staff?.admin ? null : (req.staff.collab.games.includes('*') ? null : req.staff.collab.games);
+    const { rows } = await db.query(`select t.*, (select json_agg(json_build_object('id',a.id,'mime',a.mime,'name',a.name)) from attachments a where a.ticket_id=t.id) as files
+      from tickets t where ($1::text is null or t.kind=$1) and ($2::text[] is null or t.game = any($2)) order by t.created_at desc limit 200`, [qs.get('kind') || null, games && pgArray(games)]);
+    return send(res, 200, rows);
+  }
+  if (m === 'PATCH' && seg[1] === 'tickets' && seg[2]) {
+    const b = await body();
+    if (!req.staff.admin) { const { rows: [tk] } = await db.query('select game from tickets where id=$1', [seg[2]]); extras.can(req.staff, 'tickets', tk?.game); }
+    const { rows: [t] } = await db.query(`update tickets set status=coalesce($2,status), public_note=coalesce($3,public_note), is_public=coalesce($4,is_public),
+      title=coalesce($5,title), updated_at=now() where id=$1 returning *`, [seg[2], b.status ? clean(b.status, 20) : null, b.public_note !== undefined ? clean(b.public_note, 2000) : null,
+      typeof b.is_public === 'boolean' ? b.is_public : null, b.title !== undefined ? clean(b.title, 140) : null]);
+    if (!t) throw bad('No such ticket');
+    if (b.notify && t.email) await mailer.queue({ to: t.email, kind: 'ticket', subject: `Update on your report ${t.id}: ${t.status}`,
+      intro: [`Your ${t.kind} report is now marked "${t.status}".`, t.public_note || ''].filter(Boolean), button: { label: 'View status', url: `${SITE_URL}/#report` } });
+    return ok({ ticket: t });
+  }
+  if (m === 'GET' && seg[1] === 'attachments' && seg[2]) {
+    const { rows: [a] } = await db.query('select mime, name, bytes from attachments where id=$1', [seg[2]]);
+    if (!a) return send(res, 404, 'Not found');
+    const buf = Buffer.from(String(a.bytes).replace(/^\\x/, ''), 'hex');
+    return send(res, 200, buf, { 'Content-Type': a.mime, 'Content-Disposition': `inline; filename="${(a.name || 'attachment').replace(/"/g, '')}"`, 'Content-Security-Policy': "default-src 'none'; img-src 'self'" });
+  }
+  if (r === 'GET /users') {
+    const { rows } = await db.query(`select u.id, u.name, u.email, u.role, u.email_verified_at, u.created_at, u.last_login_at,
+      (select count(*)::int from wishlists w where w.user_id=u.id) wishlist from users u order by u.created_at desc limit 500`);
+    return send(res, 200, rows);
+  }
+  if (m === 'PATCH' && seg[1] === 'users' && seg[2]) {
+    const b = await body(); if (!['player', 'admin', 'collaborator'].includes(b.role)) throw bad('Role must be player, collaborator or admin');
+    await db.query('update users set role=$2 where id=$1', [Number(seg[2]), b.role]); return ok();
+  }
+  if (r === 'GET /audience') {
+    const [subs, alerts, wl] = await Promise.all([
+      db.query('select email, confirmed_at, unsubscribed_at, created_at from subscribers order by created_at desc'),
+      db.query('select slug, count(*) filter (where confirmed_at is not null)::int confirmed, count(*)::int total, count(*) filter (where notified_at is not null)::int notified from launch_alerts group by slug'),
+      db.query("select w.slug, count(*)::int n, count(*) filter (where u.notify_launches and u.email_verified_at is not null)::int reachable from wishlists w join users u on u.id=w.user_id group by w.slug"),
+    ]);
+    return send(res, 200, { subscribers: subs.rows, alerts: alerts.rows, wishlists: wl.rows });
+  }
+  if (m === 'POST' && seg[1] === 'launch' && seg[2]) return ok(await notifyLaunch(seg[2]));
+  if (r === 'GET /mail') {
+    const { rows } = await db.query('select id, to_email, subject, kind, status, attempts, error, created_at, sent_at from mail_outbox order by id desc limit 100');
+    return send(res, 200, { configured: mailer.configured(), items: rows });
+  }
+  if (r === 'POST /mail/release-held') {
+    if (!mailer.configured()) throw bad('Configure SMTP first (SMTP_HOST, SMTP_USER, SMTP_PASS).');
+    const { rowCount } = await db.query("update mail_outbox set status='queued' where status='held' and kind in ('launch','ticket','campaign','beta','support') ");
+    await db.query("update mail_outbox set status='failed', error='expired before SMTP was configured' where status='held'");
+    mailer.flush(); return ok({ released: rowCount });
+  }
+  if (r === 'POST /mail/test') {
+    const b = await body(); const to = normEmail(b.to); if (!emailOk(to)) throw bad('Enter a valid email');
+    await mailer.queue({ to, kind: 'test', subject: 'Chaos Games test email', intro: ['If you can read this with the logo above, email is working.'], button: { label: 'Open the site', url: SITE_URL } });
+    return ok({ configured: mailer.configured() });
+  }
+
+  /* content management */
+  if (r === 'POST /release') {
+    const b = await body(); extras.can(req.staff, 'builds', b.slug); const g = await rawGame(b.slug); if (!g || !clean(b.version)) throw bad('Game and version are required');
+    g.versions = g.versions || [];
+    g.versions.unshift({ version: clean(b.version, 30), date: new Date().toISOString().slice(0, 10), channel: clean(b.channel || 'stable', 20),
+      notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
+    if ((b.channel || 'stable') === 'stable') g.currentVersion = clean(b.version, 30);
+    await putContent('game', g.slug, g); extras.onRelease(g, g.versions[0]); return ok({ game: g });
+  }
+  if (m === 'PUT' && seg[1] === 'upload') { extras.can(req.staff, 'builds', url.searchParams.get('slug')); return uploadBuild(req, res, url.searchParams); }
+  if (r === 'POST /game') {
+    const b = await body(); const slug = slugify(b.slug || b.title); if (!slug) throw bad('A title is required');
+    const prev = await rawGame(slug);
+    const next = { ...(prev || { versions: [], builds: {}, media: [] }), ...b, slug };
+    delete next.wishlists; delete next.downloads;
+    for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
+    await putContent('game', slug, next, prev ? null : 99);
+    let launch = null;
+    if (prev && prev.status !== 'released' && next.status === 'released' && b.autoNotify !== false) { launch = await notifyLaunch(slug); extras.onLaunch(next); }
+    return ok({ game: next, launch });
+  }
+  if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { await db.query("delete from content where kind='game' and id=$1", [seg[2]]); invalidate(); return ok(); }
+  if (r === 'POST /role') { const b = await body(); const id = slugify(b.id || b.title); await putContent('role', id, { open: true, skills: [], ...b, id }); return ok(); }
+  if (m === 'DELETE' && seg[1] === 'role' && seg[2]) { await db.query("delete from content where kind='role' and id=$1", [seg[2]]); invalidate(); return ok(); }
+  if (r === 'POST /post') {
+    const b = await body(); extras.can(req.staff, 'devlog', b.game); if (!clean(b.title) || !clean(b.body)) throw bad('Title and body are required');
+    const id = b.id ? slugify(b.id) : slugify(b.title).slice(0, 60) || token(6);
+    const isNew = !(await site()).posts.some((x) => x.id === id);
+    const post = { id, date: b.date || new Date().toISOString().slice(0, 10), title: clean(b.title, 160), tag: clean(b.tag, 30),
+      game: clean(b.game, 80), body: clean(b.body, 20000), author: clean(b.author || req.staff?.user?.name || 'Gad Ackah', 80), cover: clean(b.cover, 300) };
+    await putContent('post', id, post);
+    if (isNew) extras.onPost(post);
+    return ok({ id });
+  }
+  if (m === 'DELETE' && seg[1] === 'post' && seg[2]) { await db.query("delete from content where kind='post' and id=$1", [seg[2]]); invalidate(); return ok(); }
+  if (r === 'POST /studio') { const b = await body(); const s = await site(); await putContent('studio', 'main', { ...s.studio, ...b }); return ok(); }
+  if (r === 'GET /export') {
+    const { rows } = await db.query('select kind, id, data from content order by kind, sort');
+    return send(res, 200, rows, { 'Content-Disposition': 'attachment; filename="chaos-content-backup.json"' });
+  }
+  return send(res, 404, { error: 'No such admin endpoint' });
 }
 
-async function handler(req, res) {
+/* ---------------- email link landings (GET, render small pages) ---------------- */
+function notice(res, title, msg, link = { href: '/', label: 'Back to Chaos Games' }, status = 200) {
+  res.writeHead(status, { ...SEC_HEADERS, 'Content-Type': MIME['.html'] });
+  res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Chaos Games</title><link rel="stylesheet" href="/css/style.css"></head>
+<body class="notice-page"><main class="notice"><a href="/"><img src="/assets/logo-full.png" alt="Chaos Games" class="notice__logo"></a><h1>${esc(title)}</h1><p>${esc(msg)}</p><a class="btn btn--ink" href="${esc(link.href)}">${esc(link.label)}</a></main></body></html>`);
+  return true;
+}
+async function landings(req, res, url) {
+  const p = url.pathname; const t = url.searchParams.get('token');
+  if (await extras.page(req, res, url)) return true;
+  if (p === '/verify-email') {
+    const row = await auth.useToken(t, 'verify');
+    if (!row) return notice(res, 'Link expired', 'This verification link is invalid or was already used. Sign in and request a new one from your account page.', { href: '/account', label: 'Go to my account' }, 400);
+    await db.query('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [row.user_id]);
+    res.writeHead(302, { Location: '/account?verified=1' }); res.end(); return true;
+  }
+  if (p === '/confirm-alert') {
+    const { rows: [a] } = await db.query('update launch_alerts set confirmed_at = coalesce(confirmed_at, now()) where token = $1 returning slug', [String(t || '').slice(0, 64)]);
+    if (!a) return notice(res, 'Link not found', 'This confirmation link is invalid.', undefined, 400), true;
+    const g = await findGame(a.slug);
+    return notice(res, "You're on the list", `We'll email you once when ${g?.title || 'the game'} launches.`, { href: `/games/${a.slug}`, label: `Back to ${g?.title || 'the game'}` }), true;
+  }
+  if (p === '/confirm-news') {
+    const { rowCount } = await db.query('update subscribers set confirmed_at = coalesce(confirmed_at, now()), unsubscribed_at = null where token = $1', [String(t || '').slice(0, 64)]);
+    return notice(res, rowCount ? 'Subscription confirmed' : 'Link not found', rowCount ? "You'll get new games, updates and devlogs from Chaos Games." : 'This link is invalid.'), true;
+  }
+  if (p === '/unsubscribe') {
+    const k = url.searchParams.get('k'); const id = url.searchParams.get('id') || ''; const s = url.searchParams.get('s') || '';
+    await salt();
+    if (sha256(`${k}:${id}:${SALT}`).slice(0, 32) !== s) return notice(res, 'Link not valid', 'This unsubscribe link is incomplete. Manage email settings from your account page.', { href: '/account', label: 'Email settings' }, 400), true;
+    if (k === 'launches') await db.query('update users set notify_launches=false where id=$1', [Number(id)]);
+    else if (k === 'news') await db.query('update subscribers set unsubscribed_at=now() where token=$1', [id]);
+    else if (k === 'alert') await db.query('delete from launch_alerts where token=$1', [id]);
+    else if (k === 'usernews') await db.query('update users set newsletter=false where id=$1', [Number(id)]);
+    else if (k === 'updates') await db.query('update users set notify_updates=false where id=$1', [Number(id)]);
+    if (req.method === 'POST') return send(res, 200, 'Unsubscribed'), true; // RFC 8058 one-click
+    return notice(res, 'You are unsubscribed', "You won't get these emails any more. You can turn them back on from your account settings.", { href: '/account', label: 'Email settings' }), true;
+  }
+  return false;
+}
+
+/* =====================================================================
+   HTTP server
+   ===================================================================== */
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
-    if (url.pathname.startsWith('/api/')) {
-      if (SERVERLESS || DATABASE_URL) await loadDb();
-      return await api(req, res, url);
-    }
-    if (url.pathname === '/admin') return serveStatic(req, res, '/admin.html');
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (await landings(req, res, url)) return;
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     return await serveStatic(req, res, url.pathname);
   } catch (e) {
-    if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Server error' });
-    if (!e.status) console.error(e);
+    const status = e.status || 500;
+    if (status >= 500) console.error(e);
+    send(res, status, { error: status >= 500 ? 'Something went wrong on our side. Please try again.' : e.message, ...(e.extra || {}) });
   }
-}
+});
 
-module.exports = handler;
+extras = createExtras({ db, auth, mailer, site, rawGame, putContent, findGame, invalidate, isAdmin, rate, salt: async () => { await salt(); return SALT; },
+  unsubLink: (k, id) => unsubLink(k, id), serveBuild, SITE_URL, PUBLIC, PLATFORMS, ADMIN_EMAILS });
+init().then(() => extras.init()).then(salt).then(() => server.listen(PORT, () => {
+  console.log('\n  CHAOS GAMES  —  Dream / Create / Play');
+  console.log(`  Site:     ${SITE_URL}`);
+  console.log(`  Admin:    ${SITE_URL}/admin`);
+  console.log(`  Database: ${db.cfg.host}/${db.cfg.database}`);
+  console.log(`  Email:    ${mailer.configured() ? 'SMTP ' + process.env.SMTP_HOST : 'not configured (emails are held; links print here)'}`);
+  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  ⚠  Set ADMIN_KEY (or ADMIN_EMAILS) in .env to use the admin panel.');
+  console.log('');
+})).catch((e) => { console.error('\n  Could not start:', e.message, '\n'); process.exit(1); });
 
-// Local Node/Termux development server. Vercel imports the handler above.
-if (require.main === module) {
-  http.createServer(handler).listen(PORT, () => {
-    console.log(`\\n  CHAOS GAMES  —  Dream / Create / Play`);
-    console.log(`  Site:   http://localhost:${PORT}`);
-    console.log(`  Admin:  http://localhost:${PORT}/admin`);
-    if (ADMIN_KEY === 'change-me-now') console.log('  ⚠  Set ADMIN_KEY before going live:  ADMIN_KEY=yourSecret node server.js');
-    console.log('');
-  });
+/* tiny .env loader (no dotenv package needed) */
+function loadEnv(file) {
+  try {
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      const mm = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line); if (!mm || process.env[mm[1]] !== undefined) continue;
+      process.env[mm[1]] = mm[2].replace(/^(['"])(.*)\1$/, '$2');
+    }
+  } catch { /* no .env */ }
 }

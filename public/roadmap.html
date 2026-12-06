@@ -1,1 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Roadmap — Chaos Games</title><link rel="stylesheet" href="/css/style.css"><style>body{background:#0c0d13;color:#fff}.page{width:min(900px,calc(100% - 32px));margin:auto;padding:48px 0}.hero{padding:30px 0;border-bottom:1px solid #343746}.hero img{width:190px}.item{padding:18px 0;border-bottom:1px solid #303442;display:flex;justify-content:space-between;gap:16px}.item p{color:#aeb4c4}.vote,.formbox button{border:1px solid #555b70;border-radius:999px;padding:10px 16px;color:#fff}.formbox{padding:20px;border:1px solid #303442;border-radius:16px;background:#151720;margin-top:28px}.formbox input,.formbox textarea{display:block;width:100%;padding:12px;margin:8px 0 14px;background:#0e1018;color:white;border:1px solid #42485a;border-radius:8px}</style></head><body><main class="page"><header class="hero"><img src="/assets/logo-full-light.png" alt="Chaos Games"><p class="kicker">BUILT WITH PLAYERS</p><h1>Public roadmap</h1><p class="muted">Vote for ideas you want the studio to prioritize.</p><a href="/">← Back to studio</a></header><section id="items">Loading…</section><form class="formbox" id="suggest"><h2>Suggest an idea</h2><label>Title<input name="title" required minlength="4"></label><label>Description<textarea name="description" rows="3"></textarea></label><button>Submit idea</button><p id="msg"></p></form></main><script>const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");async function load(){const d=await fetch('/api/roadmap').then(r=>r.json());document.querySelector('#items').innerHTML=(d.items||[]).map(x=>'<article class="item"><div><small>'+esc(x.status)+'</small><h2>'+esc(x.title)+'</h2><p>'+esc(x.description)+'</p></div><button class="vote" data-vote="'+esc(x.id)+'">↑ '+Number(x.votes||0)+'</button></article>').join('')||'<p>No roadmap items yet.</p>';}document.addEventListener('click',async e=>{const b=e.target.closest('[data-vote]');if(!b)return;const r=await fetch('/api/roadmap/'+encodeURIComponent(b.dataset.vote)+'/vote',{method:'POST'}),d=await r.json();if(r.ok)b.textContent='↑ '+d.votes;else alert(d.error||'Vote failed');});document.querySelector('#suggest').onsubmit=async e=>{e.preventDefault();const r=await fetch('/api/roadmap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))}),d=await r.json();document.querySelector('#msg').textContent=d.error||'Thanks. Your idea was added.';if(r.ok){e.target.reset();load();}};load();</script></body></html>
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!--SEO-->
+  <meta name="theme-color" content="#f4f4f6">
+  <link rel="icon" href="/assets/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="roadmap">
+<a class="skip" href="#main">Skip to content</a>
+<div id="siteHeader" data-solid="1"></div>
+<main id="main" class="article pg">
+  <div class="wrap">
+    <header class="pg__head"><span class="eyebrow">What’s next</span><h1>Public roadmap</h1><p class="muted">See what we are working on and vote for what you want most. Signing in takes ten seconds, no password needed.</p></header>
+    <div id="roadBox" aria-live="polite"><p class="fine">Loading…</p></div>
+  </div>
+</main>
+<div id="siteFooter"></div>
+<script src="/js/art.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/pages.js"></script>
+</body>
+</html>
