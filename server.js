@@ -342,10 +342,14 @@ async function api(req, res, url) {
       body: uploadBody,
       request: req,
       onBeforeGenerateToken: async (_pathname, clientPayload) => {
-        const staff = await extras.staff(req);
-        if (!staff) throw new HttpError(401, 'Admin access required');
         let meta;
         try { meta = JSON.parse(clientPayload || '{}'); } catch { throw bad('Invalid upload details'); }
+        let staff = await extras.staff(req);
+        if (!staff && ADMIN_KEY && meta.adminKey) {
+          const supplied = Buffer.from(String(meta.adminKey)); const expected = Buffer.from(ADMIN_KEY);
+          if (supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected)) staff = { admin: true };
+        }
+        if (!staff) throw new HttpError(401, 'Admin access required');
         const slug = clean(meta.slug, 80);
         const platform = clean(meta.platform, 20);
         const version = clean(meta.version, 30);
