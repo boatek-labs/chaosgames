@@ -75,11 +75,11 @@
   livePw($('#pwForm'), { extra: () => ({ current: $('#cpCur').value }) });
 
   /* ---------- submit handlers ---------- */
-  const localWish = () => C.store.get('cg-wishlist', []);
+  const localWish = () => [];
   async function signedIn(me, message) {
     C.state.me = me;
     try { const r = await C.api('me'); C.state.wishlist = new Set(r.wishlist); mailEnabled = r.mailEnabled; } catch { /* keep local */ }
-    C.store.set('cg-wishlist', []); C.renderAccountChip(); C.emit();
+    C.renderAccountChip(); C.emit();
     if (next) { location.href = next; return; }
     showDash(message); scrollTo(0, 0);
   }
@@ -247,9 +247,9 @@
   });
   $('#signOut').addEventListener('click', async () => {
     await C.api('auth/signout', { method: 'POST', body: {} }).catch(() => {});
-    C.store.set('cg-wishlist', [...C.state.wishlist]); location.href = '/';
+    location.href = '/';
   });
-  C.wireForm($('#delForm'), 'me/delete', () => { C.store.set('cg-wishlist', []); setTimeout(() => (location.href = '/'), 1200); return 'Your account was deleted. Goodbye for now.'; });
+  C.wireForm($('#delForm'), 'me/delete', () => { setTimeout(() => (location.href = '/'), 1200); return 'Your account was deleted. Goodbye for now.'; });
 
   function spy() {
     const links = $$('#dashNav a'); const ids = links.map((a) => a.getAttribute('href').slice(1));

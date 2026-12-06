@@ -10,8 +10,11 @@
     "check": "node --check server.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js"
   },
   "engines": {
-    "node": ">=18.17"
+    "node": "22.x"
   },
   "author": "Gad Ackah / Chaos Games",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@vercel/blob": "^2.0.0"
+  }
 }

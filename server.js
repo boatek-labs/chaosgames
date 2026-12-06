@@ -9,6 +9,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
+const { handleUpload } = require('@vercel/blob/client');
 
 loadEnv(path.join(__dirname, '.env'));
 
@@ -20,7 +21,6 @@ const { clean, emailOk, normEmail, urlOk, slugify, token, sha256, esc, bad, send
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
-const BUILDS = path.join(ROOT, 'builds');
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
@@ -28,11 +28,12 @@ const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\
 const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'ios'];
 const MAX_UPLOAD = 2 * 1024 ** 3;
 
-if (!process.env.DATABASE_URL) {
-  console.error('\n  Missing DATABASE_URL.\n  Copy .env.example to .env and paste your Neon connection string.\n');
+const DB_URL = process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED;
+if (!DB_URL) {
+  console.error('\n  Missing DATABASE_URL or DATABASE_URL_UNPOOLED. Connect the Neon database in Vercel.\n');
   process.exit(1);
 }
-const db = createPool(process.env.DATABASE_URL, { max: Number(process.env.DB_POOL) || 5 });
+const db = createPool(DB_URL, { max: Number(process.env.DB_POOL) || 5 });
 const auth = createAuth(db);
 const mailer = createMailer(db);
 const { createExtras } = require('./lib/extras');
@@ -90,6 +91,8 @@ async function rawGame(slug) {
    Boot: schema + first-run seed
    ===================================================================== */
 async function init() {
+  const userIdMeta = await db.query(`select udt_name from information_schema.columns where table_schema = current_schema() and table_name = 'users' and column_name = 'id'`);
+  if (userIdMeta.rows[0] && userIdMeta.rows[0].udt_name !== 'uuid') throw new Error(`Expected users.id to be UUID, found ${userIdMeta.rows[0].udt_name}`);
   await db.simple(fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8'));
   const { rows } = await db.query('select count(*)::int as n from content');
   if (rows[0].n === 0) {
@@ -106,7 +109,6 @@ async function init() {
     });
     console.log('  Seeded database with starter content.');
   }
-  await fsp.mkdir(BUILDS, { recursive: true });
 }
 let SALT = null;
 async function salt() {
@@ -285,44 +287,9 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
   const mir = mirror && (b.mirrors || []).find((x) => x.name.toLowerCase() === String(mirror).toLowerCase());
   if (mir) { log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
   if (b.url) { log(); res.writeHead(302, { Location: b.url }); return res.end(); }
-  if (!b.file) return send(res, 404, { error: 'Build not uploaded yet' });
-  const file = path.normalize(path.join(BUILDS, b.file));
-  if (!file.startsWith(BUILDS + path.sep)) return send(res, 403, { error: 'Forbidden' });
-  let st; try { st = await fsp.stat(file); } catch { return send(res, 404, { error: 'Build file missing on server' }); }
-  const headers = { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${path.basename(file)}"`, 'Accept-Ranges': 'bytes' };
-  const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
-  log();
-  if (range) {
-    const start = range[1] ? +range[1] : 0; const end = range[2] ? Math.min(+range[2], st.size - 1) : st.size - 1;
-    if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
-    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
-    return fs.createReadStream(file, { start, end }).pipe(res);
-  }
-  res.writeHead(200, { ...headers, 'Content-Length': st.size });
-  fs.createReadStream(file).pipe(res);
+  if (b.file) return send(res, 410, { error: 'This legacy server-stored build must be re-uploaded to Vercel Blob.' });
+  return send(res, 404, { error: 'Build not uploaded yet' });
 }
-async function uploadBuild(req, res, q) {
-  const slug = q.get('slug'); const platform = q.get('platform');
-  const version = clean(q.get('version'), 30); const filename = clean(q.get('filename'), 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
-  const g = await rawGame(slug);
-  if (!g || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.\-+]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
-  const dir = path.join(BUILDS, slug, version); await fsp.mkdir(dir, { recursive: true });
-  const dest = path.join(dir, filename);
-  const hash = crypto.createHash('sha256'); let size = 0; let aborted = false;
-  await new Promise((resolve, reject) => {
-    const out = fs.createWriteStream(dest);
-    req.on('data', (c) => { size += c.length; hash.update(c); if (size > MAX_UPLOAD && !aborted) { aborted = true; req.destroy(); out.destroy(); fsp.unlink(dest).catch(() => {}); reject(new HttpError(413, 'File larger than 2 GB')); } });
-    req.pipe(out); out.on('finish', resolve); out.on('error', reject);
-  });
-  const key = q.get('channel') === 'beta' ? 'betaBuilds' : 'builds';
-  g[key] = g[key] || {};
-  g[key][platform] = { ...(g[key][platform] || {}), status: 'available', version, file: path.relative(BUILDS, dest).split(path.sep).join('/'),
-    filename, size, sha256: hash.digest('hex'), uploadedAt: new Date().toISOString() };
-  delete g[key][platform].url;
-  await putContent('game', slug, g);
-  send(res, 200, { ok: true, beta: key === 'betaBuilds', build: g[key][platform] });
-}
-
 /* =====================================================================
    API
    ===================================================================== */
@@ -333,8 +300,59 @@ async function api(req, res, url) {
   const body = () => readJson(req);
   const ok = (data = {}) => send(res, 200, { ok: true, ...data });
 
+  // Vercel Blob direct upload: browser uploads large files directly to object storage.
+  if (m === 'POST' && p === '/api/blob/upload') {
+    const uploadBody = await readJson(req, 64 * 1024);
+    const result = await handleUpload({
+      body: uploadBody,
+      request: req,
+      onBeforeGenerateToken: async (_pathname, clientPayload) => {
+        let meta;
+        try { meta = JSON.parse(clientPayload || '{}'); } catch { throw bad('Invalid upload details'); }
+        let staff = await extras.staff(req);
+        if (!staff && ADMIN_KEY && meta.adminKey) {
+          const supplied = Buffer.from(String(meta.adminKey)); const expected = Buffer.from(ADMIN_KEY);
+          if (supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected)) staff = { admin: true };
+        }
+        if (!staff) throw new HttpError(401, 'Admin access required');
+        const slug = clean(meta.slug, 80);
+        const platform = clean(meta.platform, 20);
+        const version = clean(meta.version, 30);
+        const filename = clean(meta.filename, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+        if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.+-]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
+        extras.can(staff, 'builds', slug);
+        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
+        return {
+          addRandomSuffix: true,
+          maximumSizeInBytes: MAX_UPLOAD,
+          tokenPayload: JSON.stringify({ slug, platform, version, filename, channel: meta.channel === 'beta' ? 'beta' : 'stable' }),
+        };
+      },
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        const meta = JSON.parse(tokenPayload || '{}');
+        const g = await rawGame(meta.slug);
+        if (!g || !PLATFORMS.includes(meta.platform)) throw new Error('Game or platform no longer exists');
+        const response = await fetch(blob.url);
+        if (!response.ok || !response.body) throw new Error('Could not verify uploaded build');
+        const hash = crypto.createHash('sha256');
+        let measuredSize = 0;
+        for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
+        const key = meta.channel === 'beta' ? 'betaBuilds' : 'builds';
+        g[key] = g[key] || {};
+        g[key][meta.platform] = {
+          ...(g[key][meta.platform] || {}), status: 'available', version: meta.version,
+          url: blob.url, filename: meta.filename, size: Number(blob.size) || measuredSize,
+          sha256: hash.digest('hex'), uploadedAt: new Date().toISOString(),
+        };
+        delete g[key][meta.platform].file;
+        await putContent('game', meta.slug, g);
+      },
+    });
+    return send(res, 200, result);
+  }
+
   // CSRF: state-changing requests must come from our own pages
-  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook') { // the webhook is authenticated by its HMAC signature instead
+  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook' && p !== '/api/blob/upload') { // the webhook is authenticated by its HMAC signature instead
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Cross-site request blocked');
     if (req.headers['x-cg'] !== '1' && !req.headers['x-admin-key']) throw new HttpError(403, 'Missing request header');
@@ -718,7 +736,7 @@ async function admin(req, res, url, m, seg, ok) {
   }
   if (m === 'PATCH' && seg[1] === 'users' && seg[2]) {
     const b = await body(); if (!['player', 'admin', 'collaborator'].includes(b.role)) throw bad('Role must be player, collaborator or admin');
-    await db.query('update users set role=$2 where id=$1', [Number(seg[2]), b.role]); return ok();
+    await db.query('update users set role=$2 where id=$1', [seg[2], b.role]); return ok();
   }
   if (r === 'GET /audience') {
     const [subs, alerts, wl] = await Promise.all([
@@ -754,7 +772,7 @@ async function admin(req, res, url, m, seg, ok) {
     if ((b.channel || 'stable') === 'stable') g.currentVersion = clean(b.version, 30);
     await putContent('game', g.slug, g); extras.onRelease(g, g.versions[0]); return ok({ game: g });
   }
-  if (m === 'PUT' && seg[1] === 'upload') { extras.can(req.staff, 'builds', url.searchParams.get('slug')); return uploadBuild(req, res, url.searchParams); }
+  if (m === 'PUT' && seg[1] === 'upload') throw new HttpError(410, 'Build uploads now use Vercel Blob. Refresh the admin page and try again.');
   if (r === 'POST /game') {
     const b = await body(); const slug = slugify(b.slug || b.title); if (!slug) throw bad('A title is required');
     const prev = await rawGame(slug);
@@ -818,7 +836,7 @@ async function landings(req, res, url) {
     const k = url.searchParams.get('k'); const id = url.searchParams.get('id') || ''; const s = url.searchParams.get('s') || '';
     await salt();
     if (sha256(`${k}:${id}:${SALT}`).slice(0, 32) !== s) return notice(res, 'Link not valid', 'This unsubscribe link is incomplete. Manage email settings from your account page.', { href: '/account', label: 'Email settings' }, 400), true;
-    if (k === 'launches') await db.query('update users set notify_launches=false where id=$1', [Number(id)]);
+    if (k === 'launches') await db.query('update users set notify_launches=false where id=$1', [id]);
     else if (k === 'news') await db.query('update subscribers set unsubscribed_at=now() where token=$1', [id]);
     else if (k === 'alert') await db.query('delete from launch_alerts where token=$1', [id]);
     else if (k === 'usernews') await db.query('update users set newsletter=false where id=$1', [Number(id)]);
@@ -848,15 +866,31 @@ const server = http.createServer(async (req, res) => {
 
 extras = createExtras({ db, auth, mailer, site, rawGame, putContent, findGame, invalidate, isAdmin, rate, salt: async () => { await salt(); return SALT; },
   unsubLink: (k, id) => unsubLink(k, id), serveBuild, SITE_URL, PUBLIC, PLATFORMS, ADMIN_EMAILS });
-init().then(() => extras.init()).then(salt).then(() => server.listen(PORT, () => {
+
+// Initialize once per warm function instance. Vercel invokes the exported handler;
+// local development keeps the ordinary HTTP listener.
+const ready = init().then(() => extras.init()).then(salt).catch((e) => {
+  console.error('[chaos-games startup]', e && e.stack || e);
+  throw e;
+});
+function logStartup() {
   console.log('\n  CHAOS GAMES  —  Dream / Create / Play');
   console.log(`  Site:     ${SITE_URL}`);
   console.log(`  Admin:    ${SITE_URL}/admin`);
   console.log(`  Database: ${db.cfg.host}/${db.cfg.database}`);
   console.log(`  Email:    ${mailer.configured() ? 'SMTP ' + process.env.SMTP_HOST : 'not configured (emails are held; links print here)'}`);
-  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  ⚠  Set ADMIN_KEY (or ADMIN_EMAILS) in .env to use the admin panel.');
-  console.log('');
-})).catch((e) => { console.error('\n  Could not start:', e.message, '\n'); process.exit(1); });
+  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  Admin access is not configured.');
+}
+async function handler(req, res) {
+  try { await ready; server.emit('request', req, res); }
+  catch (e) {
+    if (!res.headersSent) send(res, 503, { error: 'Chaos Games is temporarily unavailable. Please try again shortly.' });
+  }
+}
+module.exports = handler;
+if (!process.env.VERCEL) {
+  ready.then(() => { logStartup(); server.listen(PORT); }).catch(() => { process.exitCode = 1; });
+}
 
 /* tiny .env loader (no dotenv package needed) */
 function loadEnv(file) {

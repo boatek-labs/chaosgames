@@ -16,7 +16,7 @@ create table if not exists otp_codes (
 
 -- Collaborators: a user with role 'collaborator' plus scoped permissions
 create table if not exists collaborators (
-  user_id     bigint primary key references users(id) on delete cascade,
+  user_id uuid primary key references users(id) on delete cascade,
   title       text not null default 'Collaborator',      -- e.g. "3D Character Animator"
   games       text[] not null default '{}',             -- game slugs they may touch ('*' = all)
   perms       text[] not null default '{}',             -- builds | devlog | media | tickets
@@ -41,7 +41,7 @@ create table if not exists collab_invites (
 create table if not exists comments (
   id          bigserial primary key,
   target      text not null,                              -- 'game:skyline-rush' | 'post:p1'
-  user_id     bigint not null references users(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
   parent_id   bigint references comments(id) on delete cascade,
   body        text not null,
   status      text not null default 'visible',            -- visible | hidden
@@ -51,7 +51,7 @@ create table if not exists comments (
 create index if not exists comments_target on comments (target, created_at);
 create table if not exists comment_reports (
   comment_id  bigint not null references comments(id) on delete cascade,
-  user_id     bigint not null references users(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
   reason      text not null default '',
   created_at  timestamptz not null default now(),
   primary key (comment_id, user_id)
@@ -63,7 +63,7 @@ create table if not exists scores (
   slug        text not null,
   board       text not null default 'main',
   name        text not null,
-  user_id     bigint references users(id) on delete set null,
+  user_id uuid references users(id) on delete set null,
   score       bigint not null,
   meta        jsonb not null default '{}',
   platform    text,
@@ -78,7 +78,7 @@ create index if not exists scores_board on scores (slug, board, created_at);
 create table if not exists beta_apps (
   id          bigserial primary key,
   slug        text not null,
-  user_id     bigint not null references users(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
   platform    text not null,
   device      text not null default '',
   reason      text not null default '',
@@ -91,7 +91,7 @@ create table if not exists beta_apps (
 -- Public roadmap votes (items live in content kind='roadmap')
 create table if not exists roadmap_votes (
   item_id     text not null,
-  user_id     bigint not null references users(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
   created_at  timestamptz not null default now(),
   primary key (item_id, user_id)
 );
@@ -107,7 +107,7 @@ create table if not exists donations (
   status      text not null default 'pending',            -- pending | success | failed | abandoned
   channel     text,
   public      boolean not null default true,
-  user_id     bigint references users(id) on delete set null,
+  user_id uuid references users(id) on delete set null,
   created_at  timestamptz not null default now(),
   paid_at     timestamptz
 );
