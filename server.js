@@ -91,6 +91,8 @@ async function rawGame(slug) {
    Boot: schema + first-run seed
    ===================================================================== */
 async function init() {
+  const userIdMeta = await db.query(`select data_type, udt_name from information_schema.columns where table_schema = current_schema() and table_name = 'users' and column_name = 'id'`);
+  console.log('[db-preflight] users.id column:', userIdMeta.rows[0] || 'users table does not exist yet');
   await db.simple(fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8'));
   const { rows } = await db.query('select count(*)::int as n from content');
   if (rows[0].n === 0) {
