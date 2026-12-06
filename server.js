@@ -28,11 +28,12 @@ const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\
 const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'ios'];
 const MAX_UPLOAD = 2 * 1024 ** 3;
 
-if (!process.env.DATABASE_URL) {
-  console.error('\n  Missing DATABASE_URL.\n  Copy .env.example to .env and paste your Neon connection string.\n');
+const DB_URL = process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED;
+if (!DB_URL) {
+  console.error('\n  Missing DATABASE_URL or DATABASE_URL_UNPOOLED. Connect the Neon database in Vercel.\n');
   process.exit(1);
 }
-const db = createPool(process.env.DATABASE_URL, { max: Number(process.env.DB_POOL) || 5 });
+const db = createPool(DB_URL, { max: Number(process.env.DB_POOL) || 5 });
 const auth = createAuth(db);
 const mailer = createMailer(db);
 const { createExtras } = require('./lib/extras');
