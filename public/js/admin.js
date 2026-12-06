@@ -252,7 +252,7 @@
           const blob = await upload(pathname, file, {
             access: 'public',
             handleUploadUrl: '/api/blob/upload',
-            clientPayload: JSON.stringify({ slug, platform, version, channel, filename: file.name }),
+            clientPayload: JSON.stringify({ slug, platform, version, channel, filename: file.name, adminKey: KEY }),
             onUploadProgress: (progress) => { if (progress.total) bar.value = progress.percentage; },
           });
           bar.hidden = true;
