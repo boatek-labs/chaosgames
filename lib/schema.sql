@@ -15,7 +15,7 @@ create table if not exists users (
   id                  uuid primary key default gen_random_uuid(),
   email               text not null unique,
   name                text not null,
-  password_hash       text not null,
+  password_hash       text,
   role                text not null default 'player',
   email_verified_at   timestamptz,
   notify_launches     boolean not null default true,
@@ -39,6 +39,8 @@ alter table users add column if not exists last_login_at timestamptz;
 alter table users add column if not exists avatar text;
 alter table users add column if not exists lang text not null default 'en';
 alter table users add column if not exists banned_at timestamptz;
+-- Email-code accounts may start without a password; users can add one later.
+alter table users alter column password_hash drop not null;
 
 -- Keep existing Neon UUID identities and provide defaults for new accounts.
 alter table users alter column id set default gen_random_uuid();
