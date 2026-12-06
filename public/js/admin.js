@@ -237,7 +237,7 @@
           <button class="btn btn--grad" type="submit">Publish release</button><div class="msg" role="status"></div></form>
       </div>`;
       $('#upFile').onchange = (e) => { const f = e.target.files[0]; $('#upName').textContent = f ? `${f.name} · ${C.fmtSize(f.size)}` : 'Choose the build file'; };
-      $('#upForm').addEventListener('submit', (e) => {
+      $('#upForm').addEventListener('submit', async (e) => {
         e.preventDefault(); const f = e.currentTarget; const file = $('#upFile').files[0];
         if (!f.elements.version.value.trim()) return C.setErrors(f, { version: 'Enter the version number.' });
         if (!file) return C.setMsg(f, 'Choose a file first.', 'err');
