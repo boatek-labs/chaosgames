@@ -12,7 +12,7 @@ create table if not exists content (
 
 -- Player & staff accounts
 create table if not exists users (
-  id                  bigserial primary key,
+  id                  uuid primary key default gen_random_uuid(),
   email               text not null unique,
   name                text not null,
   password_hash       text not null,
@@ -26,9 +26,12 @@ create table if not exists users (
   last_login_at       timestamptz
 );
 
+-- Keep existing Neon UUID identities and provide defaults for new accounts.
+alter table users alter column id set default gen_random_uuid();
+
 create table if not exists sessions (
   id           text primary key,            -- sha256 of the cookie token (raw token never stored)
-  user_id      bigint not null references users(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
   created_at   timestamptz not null default now(),
   last_seen_at timestamptz not null default now(),
   expires_at   timestamptz not null,
@@ -40,7 +43,7 @@ create index if not exists sessions_user_idx on sessions(user_id);
 -- One-time tokens: email verification, password reset, launch-alert confirmation
 create table if not exists auth_tokens (
   id         text primary key,              -- sha256 of token
-  user_id    bigint references users(id) on delete cascade,
+  user_id uuid references users(id) on delete cascade,
   purpose    text not null,
   payload    jsonb,
   expires_at timestamptz not null,
@@ -49,7 +52,7 @@ create table if not exists auth_tokens (
 );
 
 create table if not exists wishlists (
-  user_id    bigint not null references users(id) on delete cascade,
+  user_id uuid not null references users(id) on delete cascade,
   slug       text not null,
   created_at timestamptz not null default now(),
   primary key (user_id, slug)
