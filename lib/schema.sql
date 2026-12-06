@@ -26,6 +26,30 @@ create table if not exists users (
   last_login_at       timestamptz
 );
 
+-- Additive compatibility migrations for databases created by earlier site versions.
+-- These are safe to run repeatedly and preserve all existing account rows.
+alter table users add column if not exists role text not null default 'player';
+alter table users add column if not exists email_verified_at timestamptz;
+alter table users add column if not exists notify_launches boolean not null default true;
+alter table users add column if not exists notify_updates boolean not null default false;
+alter table users add column if not exists newsletter boolean not null default false;
+alter table users add column if not exists created_at timestamptz not null default now();
+alter table users add column if not exists password_changed_at timestamptz not null default now();
+alter table users add column if not exists last_login_at timestamptz;
+alter table users add column if not exists avatar text;
+alter table users add column if not exists lang text not null default 'en';
+alter table users add column if not exists banned_at timestamptz;
+
+-- Session columns used by sign-in, sliding expiry and the active-device screen.
+alter table sessions add column if not exists created_at timestamptz not null default now();
+alter table sessions add column if not exists last_seen_at timestamptz not null default now();
+alter table sessions add column if not exists expires_at timestamptz;
+update sessions set expires_at = coalesce(expires_at, created_at + interval '30 days') where expires_at is null;
+alter table sessions alter column expires_at set default (now() + interval '30 days');
+alter table sessions alter column expires_at set not null;
+alter table sessions add column if not exists user_agent text;
+alter table sessions add column if not exists ip_hint text;
+
 -- Keep existing Neon UUID identities and provide defaults for new accounts.
 alter table users alter column id set default gen_random_uuid();
 
