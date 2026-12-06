@@ -106,7 +106,8 @@ async function init() {
     });
     console.log('  Seeded database with starter content.');
   }
-  await fsp.mkdir(BUILDS, { recursive: true });
+  // Vercel deployments are read-only. Game builds belong in object storage, not the function filesystem.
+  if (!process.env.VERCEL) await fsp.mkdir(BUILDS, { recursive: true });
 }
 let SALT = null;
 async function salt() {
