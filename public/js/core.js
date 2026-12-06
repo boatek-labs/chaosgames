@@ -109,7 +109,7 @@
   }
 
   /* ---------- state ---------- */
-  const state = { site: null, me: null, wishlist: new Set(store.get('cg-wishlist', [])) };
+  const state = { site: null, me: null, wishlist: new Set() };
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn(state));
 
@@ -268,7 +268,6 @@
     const g = state.site?.games.find((x) => x.slug === slug); if (!g) return;
     const on = !state.wishlist.has(slug);
     on ? state.wishlist.add(slug) : state.wishlist.delete(slug);
-    if (!state.me) store.set('cg-wishlist', [...state.wishlist]);
     g.wishlists = Math.max(0, (g.wishlists || 0) + (on ? 1 : -1));
     updateWishBadge(); refreshHearts(slug);
     toast(on ? `${g.title} added to your wishlist${state.me ? '' : '. Sign in to sync it across devices.'}` : `${g.title} removed from your wishlist`);
@@ -562,7 +561,7 @@
     try {
       const s = await api('site');
       state.site = s; state.me = s.me || null;
-      if (state.me) { state.wishlist = new Set(s.wishlist || []); store.set('cg-wishlist', []); }
+      if (state.me) { state.wishlist = new Set(s.wishlist || []); }
     } catch (e) { console.error(e); toast('Could not load the latest data. Check your connection.'); }
     fillChrome(); paintLangs(); track(); consentBar(); whatsNew();
     return state;
