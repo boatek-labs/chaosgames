@@ -91,8 +91,8 @@ async function rawGame(slug) {
    Boot: schema + first-run seed
    ===================================================================== */
 async function init() {
-  const userIdMeta = await db.query(`select column_name, data_type, udt_name from information_schema.columns where table_schema = current_schema() and table_name = 'users' order by ordinal_position`);
-  console.log('[db-preflight] existing users columns:', userIdMeta.rows);
+  const userIdMeta = await db.query(`select udt_name from information_schema.columns where table_schema = current_schema() and table_name = 'users' and column_name = 'id'`);
+  if (userIdMeta.rows[0] && userIdMeta.rows[0].udt_name !== 'uuid') throw new Error(`Expected users.id to be UUID, found ${userIdMeta.rows[0].udt_name}`);
   await db.simple(fs.readFileSync(path.join(ROOT, 'lib', 'schema.sql'), 'utf8'));
   const { rows } = await db.query('select count(*)::int as n from content');
   if (rows[0].n === 0) {
@@ -773,7 +773,7 @@ async function admin(req, res, url, m, seg, ok) {
   }
   if (m === 'PATCH' && seg[1] === 'users' && seg[2]) {
     const b = await body(); if (!['player', 'admin', 'collaborator'].includes(b.role)) throw bad('Role must be player, collaborator or admin');
-    await db.query('update users set role=$2 where id=$1', [Number(seg[2]), b.role]); return ok();
+    await db.query('update users set role=$2 where id=$1', [seg[2], b.role]); return ok();
   }
   if (r === 'GET /audience') {
     const [subs, alerts, wl] = await Promise.all([
@@ -873,7 +873,7 @@ async function landings(req, res, url) {
     const k = url.searchParams.get('k'); const id = url.searchParams.get('id') || ''; const s = url.searchParams.get('s') || '';
     await salt();
     if (sha256(`${k}:${id}:${SALT}`).slice(0, 32) !== s) return notice(res, 'Link not valid', 'This unsubscribe link is incomplete. Manage email settings from your account page.', { href: '/account', label: 'Email settings' }, 400), true;
-    if (k === 'launches') await db.query('update users set notify_launches=false where id=$1', [Number(id)]);
+    if (k === 'launches') await db.query('update users set notify_launches=false where id=$1', [id]);
     else if (k === 'news') await db.query('update subscribers set unsubscribed_at=now() where token=$1', [id]);
     else if (k === 'alert') await db.query('delete from launch_alerts where token=$1', [id]);
     else if (k === 'usernews') await db.query('update users set newsletter=false where id=$1', [Number(id)]);
@@ -903,15 +903,31 @@ const server = http.createServer(async (req, res) => {
 
 extras = createExtras({ db, auth, mailer, site, rawGame, putContent, findGame, invalidate, isAdmin, rate, salt: async () => { await salt(); return SALT; },
   unsubLink: (k, id) => unsubLink(k, id), serveBuild, SITE_URL, PUBLIC, PLATFORMS, ADMIN_EMAILS });
-init().then(() => extras.init()).then(salt).then(() => server.listen(PORT, () => {
+
+// Initialize once per warm function instance. Vercel invokes the exported handler;
+// local development keeps the ordinary HTTP listener.
+const ready = init().then(() => extras.init()).then(salt).catch((e) => {
+  console.error('[chaos-games startup]', e && e.stack || e);
+  throw e;
+});
+function logStartup() {
   console.log('\n  CHAOS GAMES  —  Dream / Create / Play');
   console.log(`  Site:     ${SITE_URL}`);
   console.log(`  Admin:    ${SITE_URL}/admin`);
   console.log(`  Database: ${db.cfg.host}/${db.cfg.database}`);
   console.log(`  Email:    ${mailer.configured() ? 'SMTP ' + process.env.SMTP_HOST : 'not configured (emails are held; links print here)'}`);
-  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  ⚠  Set ADMIN_KEY (or ADMIN_EMAILS) in .env to use the admin panel.');
-  console.log('');
-})).catch((e) => { console.error('\n  Could not start:', e.message, '\n'); process.exit(1); });
+  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  Admin access is not configured.');
+}
+async function handler(req, res) {
+  try { await ready; server.emit('request', req, res); }
+  catch (e) {
+    if (!res.headersSent) send(res, 503, { error: 'Chaos Games is temporarily unavailable. Please try again shortly.' });
+  }
+}
+module.exports = handler;
+if (!process.env.VERCEL) {
+  ready.then(() => { logStartup(); server.listen(PORT); }).catch(() => { process.exitCode = 1; });
+}
 
 /* tiny .env loader (no dotenv package needed) */
 function loadEnv(file) {
