@@ -349,10 +349,10 @@ async function api(req, res, url) {
         const slug = clean(meta.slug, 80);
         const platform = clean(meta.platform, 20);
         const version = clean(meta.version, 30);
-        const filename = clean(meta.filename, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\\.+/, '');
-        if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.\\-+]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
+        const filename = clean(meta.filename, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+        if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.+-]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
         extras.can(staff, 'builds', slug);
-        if (!/\\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
+        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
         return {
           addRandomSuffix: true,
           maximumSizeInBytes: MAX_UPLOAD,
