@@ -268,7 +268,18 @@
     const links = $$('#subnav a'); const map = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return; links.forEach((a) => a.classList.remove('is-active'));
-      const a = map.get(e.target.id); a?.classList.add('is-active'); a?.scrollIntoView({ block: 'nearest', inline: 'center' });
+      const a = map.get(e.target.id);
+      if (!a) return;
+      a.classList.add('is-active');
+      // Keep the sub-navigation aligned horizontally without scrollIntoView(),
+      // which can also move the document vertically on mobile browsers.
+      const nav = $('#subnav');
+      const left = a.offsetLeft - Math.max(0, (nav.clientWidth - a.offsetWidth) / 2);
+      const max = Math.max(0, nav.scrollWidth - nav.clientWidth);
+      const target = Math.min(max, Math.max(0, left));
+      if (Math.abs(nav.scrollLeft - target) > 8) {
+        nav.scrollTo({ left: target, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
     }), { rootMargin: '-45% 0px -50% 0px' });
     map.forEach((_, id) => document.getElementById(id) && io.observe(document.getElementById(id)));
   }
