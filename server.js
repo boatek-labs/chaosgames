@@ -632,8 +632,8 @@ async function account(req, res, m, seg, ok) {
     await auth.createSession(res, req, user.id);
     await extras.onSignup(user.id, req, res);
     await mergeLocalWishlist(user.id, b.wishlist);
-    const email = await sendVerification(user);
-    return ok({ me: publicUser(user), emailStatus: email.status });
+    const delivery = await sendVerification(user);
+    return ok({ me: publicUser(user), emailStatus: delivery.status });
   }
   if (route === 'POST /auth/signin') {
     const email = normEmail(b.email);
