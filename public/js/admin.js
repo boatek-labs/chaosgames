@@ -202,7 +202,7 @@
             <div class="field"><label for="userSearch">Search accounts</label><input id="userSearch" type="search" placeholder="Search by name or email"></div>
             <span class="fine">Sorted by newest account creation date</span>
           </div>
-          <div class="hwrap"><div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Email status</th><th>Wishlist</th><th>Created</th><th>Last sign-in</th><th>Role</th><th>Action</th></tr></thead><tbody id="userRows">${renderRows(rows)}</tbody></table></div></div>
+          <div class="hwrap"><div class="admin-scroll users-table-scroll" style="overflow-x:auto"><table class="tbl users-table"><thead><tr><th>Name</th><th>Email</th><th>Email status</th><th>Wishlist</th><th>Created</th><th>Last sign-in</th><th>Role</th><th>Action</th></tr></thead><tbody id="userRows">${renderRows(rows)}</tbody></table></div></div>
           <p class="fine" id="userEmpty" hidden>No accounts match that search.</p>
         </div>
         <p class="admin-note">Deleting an account permanently removes its profile and associated account data, and signs it out of active sessions. Administrators must be managed separately in the Administrators section.</p>
