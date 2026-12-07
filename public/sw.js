@@ -1,5 +1,5 @@
 /* Chaos Games service worker: offline shell only. Never caches API calls, account or admin pages. */
-const CACHE = 'cg-shell-v7';
+const CACHE = 'cg-shell-v8';
 const SHELL = ['/', '/css/style.css', '/js/core.js', '/js/art.js', '/js/home.js', '/js/game.js', '/js/post.js', '/js/community.js', '/js/pages.js', '/js/i18n.js', '/js/phase3-events.js', '/js/phase3-creator.js', '/js/phase3-notifications.js', '/js/phase3-admin.js',
   '/game.html', '/post.html', '/team.html', '/press.html', '/support.html', '/roadmap.html', '/events.html', '/creator.html', '/notifications.html', '/admin-phase3.html',
   '/assets/logo-full.png', '/assets/logo-full-light.png', '/assets/icon-192.png', '/assets/chaos-hero.jpg'];
