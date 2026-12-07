@@ -183,14 +183,14 @@
       const rows = await A('users');
       const meId = ME?.user?.id;
       const renderRows = (list) => list.map((u) => `<tr>
-        <td><b>${esc(u.name || 'Unnamed')}</b></td>
-        <td>${esc(u.email)}</td>
-        <td>${u.email_verified_at ? 'Verified' : 'Not verified'}</td>
-        <td>${u.wishlist}</td>
-        <td>${C.fmtDate(u.created_at)}</td>
-        <td>${u.last_login_at ? C.fmtDate(u.last_login_at) : '—'}</td>
-        <td><select data-uid="${esc(u.id)}" data-current-role="${esc(u.role)}" aria-label="Role for ${esc(u.name)}" style="min-height:36px;border-radius:8px;border:1px solid var(--line);padding:0 6px">${['player', 'admin'].map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
-        <td>${u.role === 'admin' ? '<span class="fine">Manage in Administrators</span>' : u.id === meId ? '<span class="fine">Current account</span>' : '<button class="btn btn--danger btn--sm" type="button" data-delete-user="' + esc(u.id) + '">Delete</button>'}</td>
+        <td class="user-name"><b>${esc(u.name || 'Unnamed')}</b></td>
+        <td class="user-email">${esc(u.email)}</td>
+        <td><span class="user-email-status ${u.email_verified_at ? 'is-verified' : 'is-unverified'}">${u.email_verified_at ? 'Verified' : 'Not verified'}</span></td>
+        <td class="user-number">${u.wishlist}</td>
+        <td class="user-date">${C.fmtDate(u.created_at)}</td>
+        <td class="user-date">${u.last_login_at ? C.fmtDate(u.last_login_at) : '—'}</td>
+        <td><select class="user-role-select" data-uid="${esc(u.id)}" data-current-role="${esc(u.role)}" aria-label="Role for ${esc(u.name)}">${['player', 'admin'].map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r === 'admin' ? 'Administrator' : 'Player'}</option>`).join('')}</select></td>
+        <td class="user-action">${u.role === 'admin' ? '<span class="user-admin-note">Manage in Administrators</span>' : u.id === meId ? '<span class="user-admin-note">Current account</span>' : '<button class="btn btn--danger btn--sm user-delete-btn" type="button" data-delete-user="' + esc(u.id) + '">Delete account</button>'}</td>
       </tr>`).join('');
       $('#view').innerHTML = `<div class="ad-sec">
         <section class="admin-intro">
