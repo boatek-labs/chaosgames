@@ -205,7 +205,7 @@
       <div><button class="btn btn--sm btn--ink" id="resend">${icon('mail')}Resend confirmation email</button></div></div>`;
     $('#resend')?.addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true;
-      try { const r = await C.api('auth/resend-verification', { method: 'POST', body: {} }); C.toast(r.already ? 'Your email is already confirmed.' : r.mailEnabled ? 'Sent! Check your inbox (and spam folder).' : 'Queued. It will be sent once email is configured.'); }
+      try { const r = await C.api('auth/resend-verification', { method: 'POST', body: {} }); C.toast(r.already ? 'Your email is already confirmed.' : r.mailStatus === 'sent' ? 'Sent! Check your inbox (and spam folder).' : r.mailEnabled ? 'Email is queued. Check again shortly.' : 'Queued. It will be sent once email is configured.'); }
       catch (err) { C.toast(err.message); } finally { setTimeout(() => (b.disabled = false), 15000); }
     });
   }
