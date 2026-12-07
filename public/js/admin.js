@@ -181,14 +181,63 @@
 
     async users() {
       const rows = await A('users');
-      $('#view').innerHTML = `<div class="ad-sec"><div class="item"><b>${rows.length} player account${rows.length === 1 ? '' : 's'}</b>
-        <div class="hwrap"><div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Verified</th><th>Wishlist</th><th>Joined</th><th>Last sign-in</th><th>Role</th></tr></thead><tbody>
-        ${rows.map((u) => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${u.email_verified_at ? '✓' : '—'}</td><td>${u.wishlist}</td><td>${C.fmtDate(u.created_at)}</td><td>${u.last_login_at ? C.fmtDate(u.last_login_at) : '—'}</td>
-          <td><select data-uid="${u.id}" aria-label="Role for ${esc(u.name)}" style="min-height:36px;border-radius:8px;border:1px solid var(--line);padding:0 6px">${['player', 'admin'].map((r) => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td></tr>`).join('')}
-        </tbody></table></div></div></div></div>`;
-      $('#view').onchange = async (e) => { const s = e.target.closest('[data-uid]'); if (!s) return;
-        if (s.value === 'admin' && !confirm('Give this person full access to the studio dashboard?')) { s.value = 'player'; return; }
-        try { await A('users/' + s.dataset.uid, { method: 'PATCH', body: { role: s.value } }); C.toast('Role updated'); } catch (err) { toastErr(err); } };
+      const meId = ME?.user?.id;
+      const renderRows = (list) => list.map((u) => `<tr>
+        <td><b>${esc(u.name || 'Unnamed')}</b></td>
+        <td>${esc(u.email)}</td>
+        <td>${u.email_verified_at ? 'Verified' : 'Not verified'}</td>
+        <td>${u.wishlist}</td>
+        <td>${C.fmtDate(u.created_at)}</td>
+        <td>${u.last_login_at ? C.fmtDate(u.last_login_at) : '—'}</td>
+        <td><select data-uid="${esc(u.id)}" data-current-role="${esc(u.role)}" aria-label="Role for ${esc(u.name)}" style="min-height:36px;border-radius:8px;border:1px solid var(--line);padding:0 6px">${['player', 'admin'].map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
+        <td>${u.role === 'admin' ? '<span class="fine">Manage in Administrators</span>' : u.id === meId ? '<span class="fine">Current account</span>' : '<button class="btn btn--danger btn--sm" type="button" data-delete-user="' + esc(u.id) + '">Delete</button>'}</td>
+      </tr>`).join('');
+      $('#view').innerHTML = `<div class="ad-sec">
+        <section class="admin-intro">
+          <div><p class="eyebrow">Account management</p><h2>Created accounts</h2><p class="muted">View registered Chaos Games accounts, check their activity and manage account access.</p></div>
+          <span class="admin-count" id="userCount">${rows.length} accounts</span>
+        </section>
+        <div class="item">
+          <div class="admin-add__fields" style="grid-template-columns:minmax(0,1fr) auto">
+            <div class="field"><label for="userSearch">Search accounts</label><input id="userSearch" type="search" placeholder="Search by name or email"></div>
+            <span class="fine">${rows.length} most recently created accounts shown</span>
+          </div>
+          <div class="hwrap"><div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Email status</th><th>Wishlist</th><th>Created</th><th>Last sign-in</th><th>Role</th><th>Action</th></tr></thead><tbody id="userRows">${renderRows(rows)}</tbody></table></div></div>
+          <p class="fine" id="userEmpty" hidden>No accounts match that search.</p>
+        </div>
+        <p class="admin-note">Deleting an account permanently removes its profile and associated account data, and signs it out of active sessions. Administrators must be managed separately in the Administrators section.</p>
+      </div>`;
+      const search = $('#userSearch');
+      search.oninput = () => {
+        const q = search.value.trim().toLowerCase();
+        const filtered = rows.filter((u) => `${u.name || ''} ${u.email || ''}`.toLowerCase().includes(q));
+        $('#userRows').innerHTML = renderRows(filtered);
+        $('#userCount').textContent = `${filtered.length} of ${rows.length} accounts`;
+        $('#userEmpty').hidden = filtered.length > 0;
+      };
+      $('#view').onchange = async (e) => {
+        const select = e.target.closest('[data-uid]'); if (!select) return;
+        const previous = select.dataset.currentRole;
+        if (select.value === 'admin' && !confirm('Give this person full access to the studio dashboard?')) { select.value = previous; return; }
+        if (select.value !== 'admin' && previous === 'admin' && !confirm('Remove administrator access from this account?')) { select.value = previous; return; }
+        select.disabled = true;
+        try {
+          await A('users/' + encodeURIComponent(select.dataset.uid), { method: 'PATCH', body: { role: select.value } });
+          select.dataset.currentRole = select.value; C.toast('Role updated');
+          await VIEWS.users();
+        } catch (err) { toastErr(err); select.value = previous; select.disabled = false; }
+      };
+      $('#view').onclick = async (e) => {
+        const button = e.target.closest('[data-delete-user]'); if (!button) return;
+        const user = rows.find((u) => u.id === button.dataset.deleteUser); if (!user) return;
+        if (!confirm(`Delete the account for ${user.name || user.email}? A notice will be emailed to ${user.email}. This action cannot be undone.`)) return;
+        button.disabled = true;
+        try {
+          const result = await A('users/' + encodeURIComponent(user.id), { method: 'DELETE' });
+          C.toast(result.noticeStatus === 'queued' ? 'Account deleted. Email notice queued.' : 'Account deleted. Email notice is held until SMTP is configured.');
+          await VIEWS.users();
+        } catch (err) { toastErr(err); button.disabled = false; }
+      };
       C.enhanceScrollers();
     },
 
