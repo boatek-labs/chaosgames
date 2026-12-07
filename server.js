@@ -207,6 +207,7 @@ function seoBlock({ title, description, url, image, jsonld }) {
   const img = image ? (image.startsWith('http') ? image : SITE_URL + image) : `${SITE_URL}/assets/og-image.jpg`;
   return `<title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
+  <meta name="author" content="Chaos Games, Gad Ackah, Boatek Labs">
   <link rel="canonical" href="${esc(url)}">
   <meta property="og:type" content="website"><meta property="og:site_name" content="Chaos Games">
   <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
