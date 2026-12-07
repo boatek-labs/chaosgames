@@ -181,7 +181,7 @@
         resolve(result);
       };
       const onKey = (event) => {
-        if (event.key === 'Escape' && wantsChoice) { event.preventDefault(); event.stopPropagation(); finish(mode === 'prompt' ? null : false); }
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(mode === 'prompt' ? null : mode === 'confirm' ? false : undefined); }
       };
       el.addEventListener('keydown', onKey);
       $('[data-dialog-cancel]', el)?.addEventListener('click', () => finish(mode === 'prompt' ? null : false));
