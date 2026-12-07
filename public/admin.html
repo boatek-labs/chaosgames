@@ -46,6 +46,62 @@
     .tbl th { color: var(--text-2); font-weight: 600; }
     .json { font: 400 .8rem/1.5 ui-monospace, Menlo, Consolas, monospace !important; min-height: 380px !important; }
     .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Admin dashboard layout refinement */
+    .ad > .wrap { max-width: 1440px; }
+    .ad-top { align-items: flex-end; gap: 18px; margin-bottom: 22px; }
+    .ad-top h1 { letter-spacing: -.045em; line-height: 1.12; }
+    .ad-tabs { padding: 10px 0 14px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+    .ad-tabs .hwrap { overflow: visible; max-width: 100%; }
+    .ad-tabs .tabs { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 5px; scrollbar-width: none; -ms-overflow-style: none; }
+    .ad-tabs .tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .ad-tabs [role=tab] { flex: 0 0 auto; min-height: 40px; padding-inline: 13px; }
+    #view { display: block; min-width: 0; }
+    #view > .ad-sec { gap: 20px; }
+    #view .item { min-width: 0; gap: 12px; padding: clamp(16px, 2vw, 22px); border-radius: 16px; }
+    #view .ad-grid { gap: 12px; }
+    #view .two { gap: 18px; }
+    #view .hwrap { max-width: 100%; }
+    #view .admin-scroll { max-width: 100%; border-radius: 10px; }
+    #view .tbl th, #view .tbl td { padding: 12px 11px; }
+    #view .field { min-width: 0; }
+    #view .ad-row { align-items: center; }
+    .admin-intro { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 4px 0 2px; }
+    .admin-intro h2 { margin: 3px 0 8px; font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -.035em; }
+    .admin-intro .muted { max-width: 680px; margin: 0; line-height: 1.65; }
+    .admin-count { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; color: var(--text-2); font-size: .82rem; }
+    .admin-add { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+    .admin-add > div:first-child p { margin: 5px 0 0; }
+    .admin-add__fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+    .admin-add__fields .field { margin: 0; }
+    .admin-add__fields .btn { min-height: 46px; white-space: nowrap; }
+    .admin-list { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--card); }
+    .admin-list__head { padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
+    .admin-list__head p { margin: 5px 0 0; }
+    .admin-person { display: grid; grid-template-columns: minmax(220px, 1.2fr) minmax(180px, 1fr) auto; align-items: center; gap: 18px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+    .admin-person:last-child { border-bottom: 0; }
+    .admin-person__identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .admin-avatar { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; background: var(--paper-2); border: 1px solid var(--line); font-weight: 700; }
+    .admin-person__identity div { display: grid; gap: 3px; min-width: 0; }
+    .admin-person__identity b, .admin-person__identity span { overflow-wrap: anywhere; }
+    .admin-person__identity div span, .admin-person__meta small { color: var(--text-2); font-size: .82rem; }
+    .admin-person__meta { display: grid; gap: 5px; }
+    .admin-status { color: var(--text-2); font-size: .78rem; font-weight: 600; }
+    .admin-person__action { display: flex; justify-content: flex-end; align-items: center; }
+    .admin-note { margin: 0; color: var(--text-2); font-size: .84rem; line-height: 1.6; }
+    .btn--danger { border-color: rgba(220, 70, 70, .35) !important; color: #c94b4b !important; }
+    .btn--danger:hover { background: rgba(220, 70, 70, .08) !important; }
+    @media (max-width: 760px) {
+      .ad { padding-top: calc(var(--nav-h) + 14px); }
+      .ad-top { align-items: flex-start; }
+      .ad-tabs { top: var(--nav-h); }
+      .admin-intro { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .admin-add__fields { grid-template-columns: 1fr; }
+      .admin-add__fields .btn { width: 100%; }
+      .admin-person { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 15px; }
+      .admin-person__meta { grid-column: 1 / -1; grid-row: 2; padding-left: 52px; }
+      .admin-person__action { grid-column: 2; grid-row: 1; }
+    }
   </style>
 </head>
 <body>
