@@ -513,6 +513,14 @@ async function api(req, res, url) {
   /* =================== ACCOUNTS =================== */
   if (seg[0] === 'auth' || seg[0] === 'me') return account(req, res, m, seg, ok);
 
+  // Private verification: only a signed-in account with the admin role can inspect this status.
+  if (m === 'GET' && p === '/api/admin/bootstrap-status') {
+    const u = await auth.load(req);
+    if (!u || u.role !== 'admin') throw new HttpError(401, 'Admin access required');
+    const { rows } = await db.query("select count(*)::int as total from users where role = 'admin'");
+    return ok({ isAdmin: true, adminCount: rows[0]?.total || 0, checkedAt: new Date().toISOString() });
+  }
+
   /* =================== ADMIN (full admins, or collaborators within their permissions) =================== */
   if (seg[0] === 'admin') {
     const st = await extras.staff(req);
