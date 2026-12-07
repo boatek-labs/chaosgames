@@ -314,6 +314,7 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
   const g = await rawGame(slug);
   const b = beta ? g?.betaBuilds?.[platform] : g?.builds?.[platform];
   if (!b || (!beta && !['available', 'beta'].includes(b.status))) return send(res, 404, { error: 'No build for this platform yet' });
+  if (!/^[a-f0-9]{64}$/i.test(String(b.sha256 || ''))) return send(res, 503, { error: 'This build is still being verified. Please try again shortly.' });
   const isFirstByte = !req.headers.range || /bytes=0-/.test(req.headers.range);
   const log = () => isFirstByte && db.query('insert into downloads (slug, platform, version, country) values ($1,$2,$3,$4)',
     [slug, platform, b.version || g.currentVersion, countryOf(req)]).then(invalidate).catch((e) => console.error('dl log', e.message));
