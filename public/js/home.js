@@ -235,17 +235,21 @@
   function renderCareers(s) {
     $('#hiringSteps').innerHTML = (s.hiringSteps || []).map((x) => `<li><b>${esc(x.t)}</b><span>${esc(x.d)}</span></li>`).join('');
     const list = (title, arr) => arr?.length ? `<div><h4>${title}</h4><ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
-    $('#roleList').innerHTML = s.roles.map((r) => `
+    $('#roleList').innerHTML = `
+      <aside class="msg msg--info" role="note" style="margin-bottom:18px">
+        <b>Important: all roles are voluntary and unpaid.</b>
+        <p>Chaos Games is an early-stage startup. There is currently no salary, wage, per-session or per-asset payment, project fee, or revenue share for these roles. Applying is completely free. Please apply only if you understand and freely accept the voluntary arrangement. We will discuss the responsibilities and time commitment before you decide to join.</p>
+      </aside>` + s.roles.map((r) => `
       <article class="role reveal ${r.open ? '' : 'role--closed'}">
         <div class="role__main">
-          <div class="role__top"><span class="role__type">${esc(r.type)} · ${esc(r.level)}</span><span class="status status--${r.open ? 'ok' : 'muted'}">${r.open ? 'Open' : 'Closed'}</span></div>
+          <div class="role__top"><span class="role__type">Remote · Volunteer · ${esc(r.level)}</span><span class="status status--${r.open ? 'ok' : 'muted'}">${r.open ? 'Open' : 'Closed'}</span></div>
           <h3>${esc(r.title)}</h3><p class="muted">${esc(r.summary)}</p>
           <ul class="skills">${(r.skills || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         </div>
         ${r.responsibilities ? `<details><summary>Role details ${icon('chev')}</summary><div class="role__more">
           ${list("What you'll do", r.responsibilities)}${list('What we need', r.requirements)}${list('Nice to have', r.niceToHave)}
-          ${r.compensation ? `<div><h4>Pay</h4><p>${esc(r.compensation)}</p></div>` : ''}</div></details>` : ''}
-        <div class="role__foot"><small class="muted">Remote · Credits on shipped games</small>
+        </div></details>` : ''}
+        <div class="role__foot"><small class="muted">Voluntary · Credits where work is used</small>
           ${r.open ? `<button class="btn btn--ink btn--sm" data-apply="${esc(r.id)}">Apply ${icon('arrow')}</button>` : '<small class="muted">Not hiring right now</small>'}</div>
       </article>`).join('');
     $('#apRole').innerHTML = s.roles.filter((r) => r.open).map((r) => `<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('');
