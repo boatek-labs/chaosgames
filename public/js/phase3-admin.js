@@ -59,7 +59,13 @@
   function setLoadError(id, error) {
     const box = document.getElementById(id);
     if (!box) return;
-    box.innerHTML = '<p class="phase-load-error" role="alert">' + esc(error.message || 'This section could not load.') +
+    const message = esc(error.message || 'This section could not load.');
+    if (id === 'creatorContentForm') {
+      const output = box.querySelector('.msg');
+      if (output) output.innerHTML = message + ' <button class="btn btn--outline btn--sm" type="button" data-reload="' + esc(id) + '">Retry</button>';
+      return;
+    }
+    box.innerHTML = '<p class="phase-load-error" role="alert">' + message +
       ' <button class="btn btn--outline btn--sm" type="button" data-reload="' + esc(id) + '">Retry</button></p>';
   }
   function iso(value) {
@@ -213,7 +219,8 @@
         const select = document.getElementById('rewardGame');
         select.innerHTML = '<option value="">Game list unavailable — retry the page</option>';
         select.disabled = true;
-        setLoadError('adminEvents', error);
+        const status = document.getElementById('rewardGameStatus');
+        if (status) status.textContent = error.message || 'The game list could not load.';
       }
 
       await Promise.all([
