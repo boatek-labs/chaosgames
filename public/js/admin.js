@@ -292,7 +292,7 @@
             <button class="btn btn--outline btn--sm" data-launch="${esc(g.slug)}">${icon('mail')}Send launch email</button></div>`; }).join('')}</div>
         <div class="item"><div class="item__top"><b>Email outbox</b><span class="status status--${mail.configured ? 'ok' : 'warn'}">SMTP ${mail.configured ? 'connected' : 'not configured'}</span></div>
           <div class="ad-row"><div class="field"><label for="testTo">Send a test email</label><input id="testTo" type="email" placeholder="you@example.com" value="${esc(C.state.me?.email || '')}"></div><button class="btn btn--ink btn--sm" id="testBtn">Send test</button>
-            ${held ? `<button class="btn btn--grad btn--sm" id="releaseBtn">Send ${held} held email${held === 1 ? '' : 's'}</button>` : ''}</div>
+            ${held ? `<button class="btn btn--grad btn--sm" id="releaseBtn">Send ${held} held email${held === 1 ? '' : 's'}</button>` : ''}${mail.items.some((m) => m.status === 'failed') ? `<button class="btn btn--outline btn--sm" id="clearFailedBtn">Clear failed logs (${mail.items.filter((m) => m.status === 'failed').length})</button>` : ''}</div>
           ${held && !mail.configured ? `<p class="fine">Held launch and ticket emails will send once SMTP is configured. Account emails (verification, password reset) that waited too long are dropped. People can request new ones.</p>` : ''}
           <div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>To</th><th>Subject</th><th>Type</th><th>Status</th><th>Created</th></tr></thead><tbody>
             ${mail.items.map((m) => `<tr><td>${esc(m.to_email)}</td><td>${esc(m.subject)}</td><td>${esc(m.kind)}</td><td><span class="status status--${{ sent: 'ok', failed: 'err', held: 'warn' }[m.status] || 'muted'}">${esc(m.status)}</span>${m.error ? `<small class="mail-error" style="display:block;max-width:280px;margin-top:5px;color:var(--muted);white-space:normal;overflow-wrap:anywhere">${esc(m.error)}</small>` : ''} </td><td>${when(m.created_at)}</td></tr>`).join('') || '<tr><td colspan="5">No emails yet.</td></tr>'}
@@ -306,6 +306,7 @@
         if (l) { if (!confirm(`Email everyone waiting for ${gameName(l.dataset.launch)} now?`)) return; try { const r = await A('launch/' + l.dataset.launch, { method: 'POST', body: {} }); C.toast(`${r.queued ?? 0} launch email${r.queued === 1 ? '' : 's'} queued`); VIEWS.audience(); } catch (err) { toastErr(err); } }
         if (e.target.closest('#testBtn')) { try { const r = await A('mail/test', { method: 'POST', body: { to: $('#testTo').value } }); C.toast(r.configured ? 'Test email sent' : 'Queued. SMTP isn’t configured, so it is held.'); VIEWS.audience(); } catch (err) { toastErr(err); } }
         if (e.target.closest('#releaseBtn')) { try { const r = await A('mail/release-held', { method: 'POST', body: {} }); C.toast(`${r.released} emails sending`); VIEWS.audience(); } catch (err) { toastErr(err); } }
+        if (e.target.closest('#clearFailedBtn')) { if (!confirm('Delete all failed email log entries? Sent and queued emails will be kept.')) return; try { const r = await A('mail/clear-failed', { method: 'POST', body: {} }); C.toast(`Deleted ${r.deleted} failed email log${r.deleted === 1 ? '' : 's'}`); VIEWS.audience(); } catch (err) { toastErr(err); } }
       };
     },
 
