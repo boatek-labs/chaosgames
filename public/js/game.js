@@ -118,8 +118,7 @@
             <small>${live ? esc(bits) : st === 'soon' ? 'Coming soon. This build is being prepared.' : 'Planned. On the roadmap, no date yet.'}</small></div>
           ${live ? `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`
             : `<span class="status status--muted">${st === 'soon' ? 'Soon' : 'Planned'}</span>`}</div>
-        ${live && b.mirrors?.length ? `<p class="fine mirrors">${C.t('Also on')}: ${b.mirrors.map((m) => `<a href="/api/download/${esc(g.slug)}/${p}?mirror=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">${esc(m.name)}</a>`).join(' · ')} <span>${C.t('(same file, same SHA-256)')}</span></p>` : ''}
-        ${live && b.sha256 ? `<button class="sha" data-copy="${esc(b.sha256)}" data-copy-msg="SHA-256 copied" aria-label="Copy ${esc(label)} SHA-256">${icon('shield')}<span>SHA-256 ${esc(b.sha256)}</span>${icon('copy')}</button>` : ''}
+        ${live && b.mirrors?.length ? `<p class="fine mirrors">${C.t('Also on')}: ${b.mirrors.map((m) => `<a href="/api/download/${esc(g.slug)}/${p}?mirror=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">${esc(m.name)}</a>`).join(' · ')}</p>` : ''}
         ${p === 'android' && live ? '<p class="fine" style="margin-top:8px">Android may ask you to allow installs from your browser the first time. That’s normal for games not installed through a store.</p>' : ''}
       </div>`;
     }).join('') + betaNote;
