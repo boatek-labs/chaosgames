@@ -895,7 +895,7 @@ function logStartup() {
   console.log(`  Admin:    ${SITE_URL}/admin`);
   console.log(`  Database: ${db.cfg.host}/${db.cfg.database}`);
   console.log(`  Email:    ${mailer.configured() ? 'SMTP ' + process.env.SMTP_HOST : 'not configured (emails are held; links print here)'}`);
-  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  Admin access is not configured.');
+  if (!ADMIN_KEY) console.log('  Admin account: the first successful signup is promoted automatically.');
 }
 async function handler(req, res) {
   try { await ready; server.emit('request', req, res); }
