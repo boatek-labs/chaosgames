@@ -185,6 +185,9 @@ create table if not exists mail_outbox (
   sent_at    timestamptz
 );
 create index if not exists mail_outbox_status_idx on mail_outbox(status);
+alter table mail_outbox add column if not exists campaign_id bigint;
+alter table mail_outbox add column if not exists sending_at timestamptz;
+create index if not exists mail_outbox_campaign_idx on mail_outbox(campaign_id) where campaign_id is not null;
 
 -- Who has already received a launch email for a game (prevents duplicates across sources)
 create table if not exists launch_sent (
