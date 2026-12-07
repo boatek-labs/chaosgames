@@ -149,6 +149,54 @@
 
   function toast(msg) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = msg; t.classList.add('is-on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('is-on'), 3000); }
 
+  /* ---------- branded dialogs (never use native browser pop-ups) ---------- */
+  function dialog({ title = 'Chaos Games', message = '', mode = 'alert', placeholder = '', value = '', confirmLabel, cancelLabel = 'Cancel', danger = false } = {}) {
+    return new Promise((resolve) => {
+      const el = document.createElement('div');
+      el.className = 'modal cg-dialog';
+      el.setAttribute('role', 'alertdialog');
+      el.setAttribute('aria-modal', 'true');
+      const wantsInput = mode === 'prompt';
+      const wantsChoice = mode === 'confirm' || wantsInput;
+      el.innerHTML = `<div class="modal__scrim"></div>
+        <form class="modal__panel form cg-dialog__panel" novalidate>
+          <div class="cg-dialog__mark" aria-hidden="true">${icon(mode === 'confirm' ? 'info' : mode === 'prompt' ? 'edit' : 'check')}</div>
+          <p class="eyebrow">Chaos Games</p>
+          <h3>${esc(title)}</h3>
+          <p class="cg-dialog__message">${esc(message)}</p>
+          ${wantsInput ? `<label class="field cg-dialog__field"><span>Your answer</span><input name="answer" type="text" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off"></label>` : ''}
+          <div class="cg-dialog__actions">
+            ${wantsChoice ? `<button type="button" class="btn btn--line" data-dialog-cancel>${esc(cancelLabel)}</button>` : ''}
+            <button type="submit" class="btn ${danger ? 'btn--danger' : 'btn--ink'}" data-dialog-accept>${esc(confirmLabel || (mode === 'confirm' ? 'Continue' : mode === 'prompt' ? 'Submit' : 'Got it'))}</button>
+          </div>
+        </form>`;
+      document.body.append(el);
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        el.removeEventListener('keydown', onKey);
+        closeModal(el);
+        setTimeout(() => el.remove(), 320);
+        resolve(result);
+      };
+      const onKey = (event) => {
+        if (event.key === 'Escape' && wantsChoice) { event.preventDefault(); event.stopPropagation(); finish(mode === 'prompt' ? null : false); }
+      };
+      el.addEventListener('keydown', onKey);
+      $('[data-dialog-cancel]', el)?.addEventListener('click', () => finish(mode === 'prompt' ? null : false));
+      el.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        finish(wantsInput ? el.querySelector('[name="answer"]').value : mode === 'confirm' ? true : undefined);
+      });
+      openModal(el);
+      if (wantsInput) setTimeout(() => el.querySelector('[name="answer"]')?.focus(), 100);
+    });
+  }
+  const alertDialog = (message, title = 'Notice') => dialog({ title, message, mode: 'alert' });
+  const confirmDialog = (message, title = 'Please confirm', options = {}) => dialog({ title, message, mode: 'confirm', ...options });
+  const promptDialog = (message, value = '', title = 'Your input', placeholder = '') => dialog({ title, message, mode: 'prompt', value, placeholder });
+
   /* ---------- covers ---------- */
   function cover(g, cls = '', variant = '') {
     const img = g.cover || g.media?.find((m) => m.type === 'image')?.src;
@@ -666,6 +714,6 @@
   if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
   window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
-    PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, wireForm, setErrors, setMsg,
+    PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, alert: alertDialog, confirm: confirmDialog, prompt: promptDialog, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();
