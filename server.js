@@ -253,7 +253,7 @@ async function servePage(req, res, pathname) {
       { path: '/privacy', priority: '0.3', changefreq: 'yearly', lastmod: today },
       { path: '/terms', priority: '0.3', changefreq: 'yearly', lastmod: today },
       { path: '/cookies', priority: '0.2', changefreq: 'yearly', lastmod: today },
-      ...s.games.map((g) => ({ path: `/games/${g.slug}`, priority: g.status === 'released' ? '0.9' : '0.7', changefreq: 'weekly', lastmod: g.updatedAt || g.releaseDate || today })),
+      ...s.games.map((g) => ({ path: `/games/${g.slug}`, priority: g.status === 'released' ? '0.9' : '0.7', changefreq: 'weekly', lastmod: g.updatedAt || today })),
       ...s.posts.map((p) => ({ path: `/devlog/${p.id}`, priority: '0.6', changefreq: 'monthly', lastmod: p.updatedAt || p.date || today })),
     ];
     const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc><lastmod>${String(u.lastmod).slice(0,10)}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('');
