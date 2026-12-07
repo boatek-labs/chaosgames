@@ -585,7 +585,7 @@
     const saved = store.get('cg-lite', null);
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const slow = Boolean(connection && (connection.saveData || /^(slow-2g|2g|3g)$/.test(connection.effectiveType || '')));
-    lite.on = saved === true || (saved === null && slow);
+    lite.on = saved === true || saved === '1' || (saved === null && slow);
     document.documentElement.classList.toggle('lite', lite.on);
     document.addEventListener('click', (event) => {
       const button = event.target.closest('[data-lite-toggle]');
