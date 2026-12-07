@@ -174,12 +174,12 @@
           <div><h4>Support</h4><ul><li><a href="/#report">Report a bug or crash</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/#downloads">Downloads</a></li><li><a href="/account#beta">Beta program</a></li><li><a href="/support">Support the studio</a></li><li><a href="/account">Your account</a></li></ul></div>
           <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms of use</a></li><li><a href="/cookies">Cookies</a></li></ul></div>
         </div>
-        <div class="wrap footer__base"><span>© ${new Date().getFullYear()} Chaos Games. All rights reserved.</span><nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/cookies">Cookies</a><a href="#" data-open-consent>Cookie settings</a></nav><div class="langs" data-langs></div></div>
+        <div class="wrap footer__base"><span>© ${new Date().getFullYear()} Chaos Games. All rights reserved. <button type="button" class="linkbtn" data-lite-toggle aria-pressed="false">Lite mode: off</button></span><nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/cookies">Cookies</a><a href="#" data-open-consent>Cookie settings</a></nav><div class="langs" data-langs></div></div>
       </footer>`;
   }
   function fillChrome() {
     const s = state.site; if (!s) return;
-    const soc = { x: 'xsocial', youtube: 'yt', instagram: 'ig', tiktok: 'tiktok', discord: 'discord' };
+    const soc = { x: 'xsocial', youtube: 'yt', instagram: 'ig', tiktok: 'tiktok', discord: 'discord', whatsapp: 'whatsapp' };
     const socials = Object.entries(s.studio.socials || {}).filter(([k, u]) => soc[k] && u).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="Chaos Games on ${k}">${icon(soc[k])}</a>`).join('');
     $$('[data-socials]').forEach((el) => (el.innerHTML = socials));
     $$('[data-footgames]').forEach((el) => (el.innerHTML = s.games.map((g) => `<li><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')));
@@ -568,7 +568,35 @@
   })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-  window.Chaos = { $, $$, esc, icon, store, api, state, ready, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
+  /* ---------- Lite mode ---------- */
+  const lite = {
+    on: false,
+    set(enabled) {
+      this.on = Boolean(enabled);
+      document.documentElement.classList.toggle('lite', this.on);
+      store.set('cg-lite', this.on);
+      $('[data-lite-toggle]').forEach((button) => {
+        button.textContent = this.on ? 'Lite mode: on' : 'Lite mode: off';
+        button.setAttribute('aria-pressed', String(this.on));
+      });
+    },
+  };
+  (() => {
+    const saved = store.get('cg-lite', null);
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const slow = Boolean(connection && (connection.saveData || /^(slow-2g|2g|3g)$/.test(connection.effectiveType || '')));
+    lite.on = saved === true || (saved === null && slow);
+    document.documentElement.classList.toggle('lite', lite.on);
+    document.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-lite-toggle]');
+      if (!button) return;
+      lite.set(!lite.on);
+      toast(lite.on ? 'Lite mode on: reduced effects and media.' : 'Lite mode off.');
+    });
+    ready.then(() => lite.set(lite.on));
+  })();
+
+  window.Chaos = { lite, $, $, esc, icon, store, api, state, ready, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
     PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();
