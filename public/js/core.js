@@ -665,7 +665,7 @@
   const referralCode = new URLSearchParams(location.search).get('ref');
   if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
-  window.Chaos = { lite, $, $, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
+  window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
     PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();
