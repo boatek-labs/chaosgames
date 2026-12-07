@@ -182,37 +182,37 @@
     async users() {
       const rows = await A('users');
       const meId = ME?.user?.id;
-      const renderRows = (list) => list.map((u) => `<tr>
-        <td class="user-name"><b>${esc(u.name || 'Unnamed')}</b></td>
-        <td class="user-email">${esc(u.email)}</td>
-        <td><span class="user-email-status ${u.email_verified_at ? 'is-verified' : 'is-unverified'}">${u.email_verified_at ? 'Verified' : 'Not verified'}</span></td>
-        <td class="user-number">${u.wishlist}</td>
-        <td class="user-date">${C.fmtDate(u.created_at)}</td>
-        <td class="user-date">${u.last_login_at ? C.fmtDate(u.last_login_at) : '—'}</td>
-        <td><select class="user-role-select" data-uid="${esc(u.id)}" data-current-role="${esc(u.role)}" aria-label="Role for ${esc(u.name)}">${['player', 'admin'].map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r === 'admin' ? 'Administrator' : 'Player'}</option>`).join('')}</select></td>
-        <td class="user-action">${u.role === 'admin' ? '<span class="user-admin-note">Manage in Administrators</span>' : u.id === meId ? '<span class="user-admin-note">Current account</span>' : '<button class="btn btn--danger btn--sm user-delete-btn" type="button" data-delete-user="' + esc(u.id) + '">Delete account</button>'}</td>
+      const renderRows = (list) => list.map((u) => `<tr class="player-row">
+        <td class="player-identity"><span class="player-avatar">${esc((u.name || u.email || '?').slice(0,1).toUpperCase())}</span><span class="player-person"><b>${esc(u.name || 'Unnamed')}</b><small>${esc(u.email)}</small></span></td>
+        <td><span class="player-verification ${u.email_verified_at ? 'is-verified' : 'is-pending'}"><i></i>${u.email_verified_at ? 'Verified' : 'Pending'}</span></td>
+        <td class="player-number">${C.fmtNum(Number(u.wishlist || 0))}</td>
+        <td><span class="player-date">${C.fmtDate(u.created_at)}</span></td>
+        <td><span class="player-date">${u.last_login_at ? C.fmtDate(u.last_login_at) : 'No sign-in yet'}</span></td>
+        <td><label class="player-role-wrap"><span class="sr-only">Account role</span><select class="player-role-select" data-uid="${esc(u.id)}" data-current-role="${esc(u.role)}" aria-label="Role for ${esc(u.name || u.email)}">${['player', 'admin'].map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r === 'admin' ? 'Administrator' : 'Player'}</option>`).join('')}</select></label></td>
+        <td class="player-actions">${u.role === 'admin' ? '<span class="player-protected">Managed in Admins</span>' : u.id === meId ? '<span class="player-protected">Your account</span>' : '<button class="player-delete" type="button" data-delete-user="' + esc(u.id) + '">Delete account</button>'}</td>
       </tr>`).join('');
-      $('#view').innerHTML = `<div class="ad-sec">
-        <section class="admin-intro">
-          <div><p class="eyebrow">Account management</p><h2>Created accounts</h2><p class="muted">View registered Chaos Games accounts, check their activity and manage account access.</p></div>
-          <span class="admin-count" id="userCount">${rows.length} accounts</span>
+      $('#view').innerHTML = `<div class="ad-sec players-view">
+        <section class="players-heading">
+          <div><p class="eyebrow">Account management</p><h2>Players</h2><p class="muted">Search registered accounts, review activity and manage access.</p></div>
+          <div class="players-total"><strong id="userCount">${rows.length}</strong><span>registered accounts</span></div>
         </section>
-        <div class="item">
-          <div class="admin-add__fields" style="grid-template-columns:minmax(0,1fr) auto">
-            <div class="field"><label for="userSearch">Search accounts</label><input id="userSearch" type="search" placeholder="Search by name or email"></div>
-            <span class="fine">Sorted by newest account creation date</span>
+        <section class="players-panel">
+          <div class="players-toolbar">
+            <label class="players-search"><span>Search players</span><input id="userSearch" type="search" placeholder="Name or email address" autocomplete="off"></label>
+            <p>Newest accounts first</p>
           </div>
-          <div class="hwrap"><div class="admin-scroll users-table-scroll" style="overflow-x:auto"><table class="tbl users-table"><thead><tr><th>Name</th><th>Email</th><th>Email status</th><th>Wishlist</th><th>Created</th><th>Last sign-in</th><th>Role</th><th>Action</th></tr></thead><tbody id="userRows">${renderRows(rows)}</tbody></table></div></div>
-          <p class="fine" id="userEmpty" hidden>No accounts match that search.</p>
-        </div>
-        <p class="admin-note">Deleting an account permanently removes its profile and associated account data, and signs it out of active sessions. Administrators must be managed separately in the Administrators section.</p>
+          <div class="players-table-wrap"><table class="players-table"><thead><tr><th>Player</th><th>Email status</th><th>Wishlists</th><th>Joined</th><th>Last active</th><th>Access role</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="userRows">${renderRows(rows)}</tbody></table></div>
+          <p class="players-empty" id="userEmpty" hidden>No players match your search.</p>
+          <div class="players-mobile-hint">Swipe horizontally to view all account details.</div>
+        </section>
+        <p class="players-footnote">Deleting an account permanently removes its profile and associated account data, and signs it out of active sessions. Administrator accounts are managed separately.</p>
       </div>`;
       const search = $('#userSearch');
       search.oninput = () => {
         const q = search.value.trim().toLowerCase();
         const filtered = rows.filter((u) => `${u.name || ''} ${u.email || ''}`.toLowerCase().includes(q));
         $('#userRows').innerHTML = renderRows(filtered);
-        $('#userCount').textContent = `${filtered.length} of ${rows.length} accounts`;
+        $('#userCount').textContent = filtered.length;
         $('#userEmpty').hidden = filtered.length > 0;
       };
       $('#view').onchange = async (e) => {
