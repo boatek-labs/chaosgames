@@ -71,9 +71,9 @@
       if (b.hasAttribute('data-cancel')) { replyTo = null; editing = null; return paint(); }
       if (b.dataset.reply) { replyTo = Number(b.dataset.reply); editing = null; paint(); $(`#cm-r${replyTo}`)?.focus(); return; }
       if (b.dataset.edit) { editing = Number(b.dataset.edit); replyTo = null; paint(); $(`#cm-${editing}`)?.focus(); return; }
-      if (b.dataset.del) { if (!confirm(C.t('Delete this comment?'))) return; try { await api('comments/' + b.dataset.del, { method: 'DELETE' }); await load(); } catch (x) { C.toast(x.message); } return; }
+      if (b.dataset.del) { if (!(await C.confirm(C.t('Delete this comment?'), 'Delete comment', { confirmLabel: 'Delete comment', danger: true }))) return; try { await api('comments/' + b.dataset.del, { method: 'DELETE' }); await load(); } catch (x) { C.toast(x.message); } return; }
       if (b.dataset.report) {
-        const reason = prompt(C.t('Why are you reporting this comment? (optional)'), ''); if (reason === null) return;
+        const reason = await C.prompt(C.t('Why are you reporting this comment? (optional)'), '', 'Report comment', 'Reason (optional)'); if (reason === null) return;
         try { await api(`comments/${b.dataset.report}/report`, { method: 'POST', body: { reason } }); C.toast(C.t('Thanks. A moderator will take a look.')); await load(); } catch (x) { C.toast(x.message); }
       }
     });
