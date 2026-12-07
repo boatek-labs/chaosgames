@@ -882,6 +882,10 @@ async function admin(req, res, url, m, seg, ok) {
     const { rows } = await db.query('select id, to_email, subject, kind, status, attempts, error, created_at, sent_at from mail_outbox order by id desc limit 100');
     return send(res, 200, { configured: mailer.configured(), items: rows });
   }
+  if (r === 'POST /mail/clear-failed') {
+    const { rowCount } = await db.query("delete from mail_outbox where status = 'failed'");
+    return ok({ deleted: rowCount });
+  }
   if (r === 'POST /mail/release-held') {
     if (!mailer.configured()) throw bad('Configure SMTP first (SMTP_HOST, SMTP_USER, SMTP_PASS).');
     const { rowCount } = await db.query("update mail_outbox set status='queued' where status='held' and kind in ('launch','ticket','campaign','beta','support') ");
