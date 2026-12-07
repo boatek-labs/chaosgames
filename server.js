@@ -150,7 +150,7 @@ const unsubLink = (kind, id) => `${SITE_URL}/unsubscribe?k=${kind}&id=${encodeUR
 
 async function sendVerification(user) {
   const raw = await auth.issueToken(user.id, 'verify', 48);
-  await mailer.queue({
+  return mailer.queue({
     to: user.email, kind: 'verify', subject: 'Confirm your Chaos Games email',
     preheader: 'One click to confirm your email address.',
     intro: [`Hi ${user.name},`, 'Thanks for creating a Chaos Games account. Confirm your email so we can send launch alerts and help you recover your account.'],
@@ -508,11 +508,11 @@ async function api(req, res, url) {
     const b = await body(); const email = normEmail(b.email); if (!emailOk(email)) throw bad('Please enter a valid email address.');
     const { rows } = await db.query(`insert into subscribers (email, token) values ($1,$2)
       on conflict (email) do update set unsubscribed_at = null returning token, confirmed_at`, [email, token(24)]);
-    if (!rows[0].confirmed_at) await mailer.queue({ to: email, kind: 'confirm-news', subject: 'Confirm your Chaos Games newsletter subscription',
+    const emailResult = !rows[0].confirmed_at ? await mailer.queue({ to: email, kind: 'confirm-news', subject: 'Confirm your Chaos Games newsletter subscription',
       intro: ['Confirm your subscription to get new games, updates and devlogs from Chaos Games.'],
       button: { label: 'Confirm subscription', url: `${SITE_URL}/confirm-news?token=${rows[0].token}` },
-      outro: ["Didn't sign up? Ignore this email."] });
-    return ok({ needsConfirm: !rows[0].confirmed_at });
+      outro: ["Didn't sign up? Ignore this email."] }) : null;
+    return ok({ needsConfirm: !rows[0].confirmed_at, mailStatus: emailResult?.status || (rows[0].confirmed_at ? 'sent' : 'queued') });
   }
 
   /* ---------- forms: careers, contact ---------- */
@@ -632,8 +632,8 @@ async function account(req, res, m, seg, ok) {
     await auth.createSession(res, req, user.id);
     await extras.onSignup(user.id, req, res);
     await mergeLocalWishlist(user.id, b.wishlist);
-    await sendVerification(user);
-    return ok({ me: publicUser(user) });
+    const email = await sendVerification(user);
+    return ok({ me: publicUser(user), emailStatus: email.status });
   }
   if (route === 'POST /auth/signin') {
     const email = normEmail(b.email);
