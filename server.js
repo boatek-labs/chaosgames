@@ -128,7 +128,7 @@ async function isAdmin(req) {
     if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
   }
   const u = await auth.load(req);
-  return Boolean(u && u.role === 'admin');
+  return Boolean(u && u.role === 'admin' && !u.banned_at);
 }
 async function requireAdmin(req) { if (!(await isAdmin(req))) throw new HttpError(401, 'Admin access required'); }
 function rate(req, key, max, windowMs = 60_000) {
