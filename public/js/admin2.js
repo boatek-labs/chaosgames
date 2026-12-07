@@ -82,7 +82,7 @@
       catch (err) { msg(fb, err.message, 'err'); } finally { btn.disabled = false; btn.textContent = '✨ Draft with AI'; } };
     $('#mlTestBtn').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await A('campaigns/send', { method: 'POST', body: { payload: read(), test: $('#mlTest').value } }); C.setMsg($('#mlMsg').parentElement, '', 'ok'); $('#mlMsg').className = 'msg msg--ok'; $('#mlMsg').textContent = r.mailEnabled ? 'Test sent. Check your inbox and spam folder.' : 'Test queued. Email sending isn’t set up yet, so it will go out once SMTP is configured.'; } catch (err) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = err.message; } b.disabled = false; };
     $('#mlSend').onclick = async (e) => { const n = count(); const p = read(); if (!p.subject.trim() || !p.intro.length) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = 'Write the subject and opening first.'; return; }
-      if (!confirm(`Send “${p.subject}” to ${n} ${n === 1 ? 'person' : 'people'}? This can’t be undone.`)) return; const b = e.currentTarget; b.disabled = true;
+      if (!(await C.confirm(`Send “${p.subject}” to ${n} ${n === 1 ? 'person' : 'people'}? This can’t be undone.`, 'Send campaign', { confirmLabel: 'Send campaign' }))) return; const b = e.currentTarget; b.disabled = true;
       try { const r = await A('campaigns/send', { method: 'POST', body: { payload: p, audience: $('#mlAud').value, confirm: n } }); $('#mlMsg').className = 'msg msg--ok'; $('#mlMsg').textContent = `Sent to ${r.recipients} people.`; setTimeout(() => K.show('mail'), 1800); } catch (err) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = err.message; b.disabled = false; } };
     preview();
   };
@@ -103,8 +103,8 @@
       const b = e.target.closest('[data-act]'); if (!b) return; const art = b.closest('[data-id]'); const id = art.dataset.id; const act = b.dataset.act;
       try {
         if (act === 'hide' || act === 'show') await A('comments/' + id, { method: 'PATCH', body: { status: act === 'hide' ? 'hidden' : 'visible' } });
-        else if (act === 'del') { if (!confirm('Delete this comment forever?')) return; await A('comments/' + id, { method: 'DELETE' }); }
-        else { if (act === 'ban' && !confirm('Ban this player from commenting and hide all their comments?')) return; await A(`users/${art.dataset.u}/ban`, { method: 'POST', body: { banned: act === 'ban', hideComments: act === 'ban' } }); }
+        else if (act === 'del') { if (!(await C.confirm('Delete this comment forever?', 'Delete comment', { confirmLabel: 'Delete comment', danger: true }))) return; await A('comments/' + id, { method: 'DELETE' }); }
+        else { if (act === 'ban' && !(await C.confirm('Ban this player from commenting and hide all their comments?', 'Ban player', { confirmLabel: 'Ban player', danger: true }))) return; await A(`users/${art.dataset.u}/ban`, { method: 'POST', body: { banned: act === 'ban', hideComments: act === 'ban' } }); }
         load();
       } catch (err) { toastErr(err); }
     };
@@ -123,7 +123,7 @@
         <div class="item"><b>Recent scores</b>${rows.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Name</th><th>Score</th><th>Board</th><th>Platform</th><th>When</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr class="${r.hidden ? 'muted' : ''}"><td>${esc(r.name)}</td><td>${Number(r.score).toLocaleString()}</td><td>${esc(r.board)}</td><td>${esc(r.platform || '')}</td><td>${when(r.created_at)}</td><td><button class="btn btn--outline btn--sm" data-hide="${r.id}" data-to="${!r.hidden}">${r.hidden ? 'Show' : 'Hide'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet.</p>'}</div></div>`;
       $('#bdGame').onchange = (e) => { slug = e.target.value; load(); };
       $('#secTxt')?.addEventListener('click', (e) => (e.currentTarget.style.filter = ''));
-      $('#bdMake').onclick = async () => { if (sec.secret && !confirm('Rotating the key stops scores from builds that still use the old one. Continue?')) return; try { await A('game-secret/' + encodeURIComponent(slug), { method: 'POST', body: {} }); load(); } catch (e) { toastErr(e); } };
+      $('#bdMake').onclick = async () => { if (sec.secret && !(await C.confirm('Rotating the key stops scores from builds that still use the old one. Continue?', 'Rotate game key', { confirmLabel: 'Rotate key' }))) return; try { await A('game-secret/' + encodeURIComponent(slug), { method: 'POST', body: {} }); load(); } catch (e) { toastErr(e); } };
       $$('[data-hide]').forEach((b) => (b.onclick = async () => { try { await A('scores/' + b.dataset.hide, { method: 'PATCH', body: { hidden: b.dataset.to === 'true' } }); load(); } catch (e) { toastErr(e); } }));
       C.enhanceScrollers();
     };
@@ -158,7 +158,7 @@
         try { await A('roadmap', { method: 'POST', body: { ...d, id: d.id || undefined, sort: items.find((x) => x.id === d.id)?.sort } }); K.show('roadmap'); } catch (err) { msg(f, err.message, 'err'); } };
       $('#rmCancel')?.addEventListener('click', () => { edit = null; paint(); });
       $$('[data-e]').forEach((b) => (b.onclick = () => { edit = items.find((x) => x.id === b.dataset.e); paint(); scrollTo({ top: 0, behavior: 'smooth' }); }));
-      $$('[data-d]').forEach((b) => (b.onclick = async () => { if (!confirm('Delete this roadmap item and its votes?')) return; try { await A('roadmap/' + b.dataset.d, { method: 'DELETE' }); K.show('roadmap'); } catch (e) { toastErr(e); } }));
+      $$('[data-d]').forEach((b) => (b.onclick = async () => { if (!(await C.confirm('Delete this roadmap item and its votes?', 'Delete roadmap item', { confirmLabel: 'Delete item', danger: true }))) return; try { await A('roadmap/' + b.dataset.d, { method: 'DELETE' }); K.show('roadmap'); } catch (e) { toastErr(e); } }));
     };
     paint();
   };
@@ -184,7 +184,7 @@
       try { const r = await A('collaborators/invite', { method: 'POST', body }); msg(f, 'Invite sent. You can also share this link yourself:'); $('#tmLink').innerHTML = `<div class="cmd"><pre>${esc(r.link)}</pre><button class="iconbtn on-dark" data-copy="${esc(r.link)}" data-copy-msg="Link copied" aria-label="Copy link">${icon('copy')}</button></div>`; } catch (err) { msg(f, err.message, 'err'); } };
     $$('[data-save]').forEach((b) => (b.onclick = async () => { const el = b.closest('[data-u]'); const g = (k) => $(`[data-k=${k}]`, el);
       try { await A('collaborators/' + el.dataset.u, { method: 'PATCH', body: { title: g('title').value, games: g('games').value.split(',').map((x) => x.trim()).filter(Boolean), perms: $$('[data-p]', el).filter((x) => x.checked).map((x) => x.dataset.p), bio: g('bio').value, links: g('site').value ? { website: g('site').value } : {}, public: g('public').checked } }); C.toast('Saved'); } catch (err) { toastErr(err); } }));
-    $$('[data-rm]').forEach((b) => (b.onclick = async () => { const el = b.closest('[data-u]'); if (!confirm('Remove this person’s collaborator access?')) return; try { await A('collaborators/' + el.dataset.u, { method: 'DELETE' }); K.show('team'); } catch (err) { toastErr(err); } }));
+    $$('[data-rm]').forEach((b) => (b.onclick = async () => { const el = b.closest('[data-u]'); if (!(await C.confirm('Remove this person’s collaborator access?', 'Remove collaborator', { confirmLabel: 'Remove access', danger: true }))) return; try { await A('collaborators/' + el.dataset.u, { method: 'DELETE' }); K.show('team'); } catch (err) { toastErr(err); } }));
   };
 
   /* ---------------- donations ---------------- */
