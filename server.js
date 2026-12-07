@@ -65,7 +65,10 @@ async function site(force = false) {
   const by = (k) => rows.filter((r) => r.kind === k).map((r) => r.data);
   const wish = {}; anon.rows.forEach((r) => (wish[r.slug] = (wish[r.slug] || 0) + r.count)); wl.rows.forEach((r) => (wish[r.slug] = (wish[r.slug] || 0) + r.n));
   const dls = {}; dl.rows.forEach((r) => { dls[r.slug] = (dls[r.slug] || 0) + r.n; });
-  const games = by('game').map((g) => ({ ...g, wishlists: wish[g.slug] || 0, downloads: dls[g.slug] || 0 }));
+  const games = by('game').map((g) => {
+    const latestStable = (g.versions || []).find((v) => (v.channel || 'stable') === 'stable');
+    return { ...g, currentVersion: latestStable?.version || g.currentVersion, wishlists: wish[g.slug] || 0, downloads: dls[g.slug] || 0 };
+  });
   const volunteerRoles = by('role').map((role) => {
     const { compensation, ...details } = role;
     return { ...details, type: 'Remote · Volunteer' };
@@ -403,17 +406,12 @@ async function api(req, res, url) {
     const g = await findGame(seg[1]); return g ? send(res, 200, gamePublic(g)) : send(res, 404, { error: 'Unknown game' });
   }
   if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
-  if (m === 'GET' && seg[0] === 'checksums' && seg[1]) {
-    const g = await findGame(seg[1]); if (!g) return send(res, 404, 'Unknown game');
-    const lines = Object.values(g.builds || {}).filter((b) => b.sha256).map((b) => `${b.sha256}  ${b.filename}`);
-    return send(res, 200, lines.join('\n') + '\n', { 'Content-Type': MIME['.txt'], 'Content-Disposition': `inline; filename="${g.slug}-SHA256SUMS.txt"` });
-  }
   if (m === 'GET' && seg[0] === 'latest' && seg[1]) {
     const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
     const plat = url.searchParams.get('platform'); const cur = url.searchParams.get('current');
     const b = plat ? g.builds?.[plat] : null; const latest = b?.version || g.currentVersion;
     return send(res, 200, { game: g.slug, latest, current: cur, updateAvailable: cur ? cmpVer(latest, cur) > 0 : null,
-      download: b && b.status === 'available' ? `${SITE_URL}/api/download/${g.slug}/${plat}` : null, sha256: b?.sha256 || null, notes: g.versions?.[0]?.notes || [] });
+      download: b && b.status === 'available' ? `${SITE_URL}/api/download/${g.slug}/${plat}` : null, notes: g.versions?.[0]?.notes || [] });
   }
   if (m === 'GET' && seg[0] === 'tickets' && seg[1]) {
     const { rows } = await db.query('select id, kind, status, game, platform, version, title, public_note, created_at, updated_at from tickets where id = $1', [clean(seg[1], 12).toUpperCase()]);
