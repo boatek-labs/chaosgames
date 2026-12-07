@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#f4f4f6"><title>Events &amp; creators · Chaos Games</title><link rel="icon" href="/assets/icon-192.png">
 <link rel="stylesheet" href="/css/style.css"></head><body data-page="admin-phase3"><a class="skip" href="#main">Skip to content</a><div id="siteHeader" data-solid="1"></div>
 <main id="main" class="phase3-page"><div class="phase3-shell"><header class="phase3-head"><span class="phase3-kicker">Studio tools · Administration</span><h1>Events, creators &amp; challenges</h1>
-<p class="muted">Manage free events, grant non-cash account rewards, assign creator profiles and schedule daily challenge alerts.</p>
+<p class="muted">Create free events, manage creators and schedule daily challenges.</p>
 <p><a href="/admin">← Back to studio dashboard</a></p></header>
 <div id="phaseGate" class="phase-box"><p>Checking administrator access…</p><a href="/admin">Open the studio dashboard</a></div>
 <div id="phaseAdmin" hidden>
@@ -21,20 +21,20 @@
 <label>Reward description<textarea name="rewardDescription" rows="2" maxlength="1000" required></textarea></label>
 <label>Claim instructions<textarea name="rewardInstructions" rows="2" maxlength="1500"></textarea></label>
 <button class="btn btn--ink" type="submit">Create event</button><div class="msg" role="status"></div></form></section>
-<section class="phase-box"><h2>Events &amp; registrations</h2><p class="phase-help">Mark winners after checking results. This creates a pending reward; an administrator must grant it separately.</p><div id="adminEvents" class="phase-list">Loading…</div></section>
+<section class="phase-box"><h2>Events &amp; registrations</h2><p class="phase-help">Review registrations, select winners and grant their account rewards.</p><div id="adminEvents" class="phase-list">Loading…</div></section>
 <section class="phase-box"><h2>Creator profiles</h2><form id="creatorForm">
 <label>Existing account email<input name="email" type="email" required></label><label>Public handle<input name="handle" maxlength="40"></label>
 <label>Display name<input name="displayName" maxlength="80"></label><label>Title<input name="title" maxlength="80"></label>
 <label>Bio<textarea name="bio" rows="2" maxlength="700"></textarea></label><label>Assigned game slugs (comma separated)<input name="games" placeholder="skyline-rush, other-game"></label>
 <button class="btn btn--ink" type="submit">Save creator profile</button><div class="msg" role="status"></div></form>
 <div id="adminCreators" class="phase-list">Loading…</div>
-<form id="creatorContentForm" style="margin-top:18px"><h3>Assign devlogs to creators</h3>
+<form id="creatorContentForm" style="margin-top:18px"><h3>Assign devlogs</h3><p class="phase-help">Choose a devlog and set its creator.</p>
 <label>Devlog<select id="creatorPostId" required><option value="">Loading devlogs…</option></select></label>
 <label>Creator owner<select id="creatorPostUser"><option value="">Not assigned</option></select></label>
 <button class="btn btn--outline" type="submit">Save devlog ownership</button><div class="msg" role="status"></div></form></section>
-<section class="phase-box"><h2>Daily challenges</h2><p class="phase-help">Schedule a challenge for its calendar date. At 12:00 UTC, verified devices with challenge alerts enabled will receive it.</p>
+<section class="phase-box"><h2>Daily challenges</h2><p class="phase-help">Alerts are sent at 12:00 UTC on the selected date to verified devices with challenge alerts enabled.</p>
 <form id="challengeForm"><label>Date<input name="date" type="date" required></label><label>Notification title<input name="title" maxlength="120" required></label>
-<label>Message<textarea name="body" rows="2" maxlength="500" required></textarea></label><label>Open this site path<input name="url" value="/events" maxlength="500"></label>
+<label>Message<textarea name="body" rows="2" maxlength="500" required></textarea></label><label>Notification link path<input name="url" value="/events" maxlength="500"></label>
 <label><span><input type="checkbox" name="active" checked> Active for delivery</span></label><button class="btn btn--ink" type="submit">Schedule challenge</button><div class="msg" role="status"></div></form>
 <div id="pushStats" class="phase-list">Loading notification stats…</div><div id="adminChallenges" class="phase-list"></div></section>
 </div></div></div></main><div id="siteFooter"></div>
