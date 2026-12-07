@@ -1,4 +1,4 @@
-# Phase 3 operations: events, rewards, referrals, creators and push
+# Engagement operations: events, rewards, referrals, creators and push
 
 This release adds the workflows to the existing Node.js + Neon application. The schema is applied idempotently during the normal server startup through \`lib/schema3.sql\`.
 
@@ -8,7 +8,7 @@ This release adds the workflows to the existing Node.js + Neon application. The 
 - Free registration: \`POST /api/events/:slug/register\`
 - Account rewards: \`GET /api/me/rewards\`
 - Cookie-authenticated game entitlement lookup: \`GET /api/me/entitlements/:gameSlug\`
-- Admin dashboard: \`/admin/phase3\`
+- Admin dashboard: \`/admin/engagement\`
 
 Registrations require a signed-in account with a verified email. A unique event/account constraint prevents duplicate entries. The event row is locked while registrations are checked so the participant limit is not exceeded by concurrent registrations.
 
@@ -31,7 +31,7 @@ The account's referral link is returned by \`GET /api/referrals/me\`; it looks l
 
 ## Creator-owned analytics
 
-An administrator opens \`/admin/phase3\` and assigns a creator profile to an existing account. The creator sees their own profile at \`/creator\`. Statistics are scoped to the authenticated creator account: devlogs explicitly attributed to that account, views for those devlogs, comments, event entries/wins, downloads for the games assigned to the profile and that account's referral performance. Existing devlogs created before attribution was added are not automatically claimed by a creator.
+An administrator opens \`/admin/engagement\` and assigns a creator profile to an existing account. The creator sees their own profile at \`/creator\`. Statistics are scoped to the authenticated creator account: devlogs explicitly attributed to that account, views for those devlogs, comments, event entries/wins, downloads for the games assigned to the profile and that account's referral performance. Existing devlogs created before attribution was added are not automatically claimed by a creator.
 
 Creators need the existing content permissions to publish devlogs. Creator analytics do not grant administrator permissions.
 
@@ -54,7 +54,7 @@ Put the public and private key values into the corresponding Vercel environment 
 
 The user visits \`/notifications\`, grants browser permission and subscribes. The server checks the endpoint and keys, then sends a test notification. A subscription is recorded as verified only after the push provider accepts that test send. This confirms provider acceptance, not that the device displayed the notification or that the user opened it. Users can disable push for their account on the same page.
 
-Vercel Cron calls \`GET /api/cron/daily-challenge\` daily at 12:00 UTC. Vercel sends the \`Authorization: Bearer $CRON_SECRET\` header when that environment variable is present. The job only sends when an active challenge is scheduled for the database's current date. Vercel Cron delivery is best effort; monitor its run logs and do not treat a scheduled time as a guaranteed delivery time. Admins schedule or update a challenge in \`/admin/phase3\`. Per-device/date delivery records prevent a successful notification from being sent twice. Expired push endpoints are removed; failed attempts are recorded for retry on the next run.
+Vercel Cron calls \`GET /api/cron/daily-challenge\` daily at 12:00 UTC. Vercel sends the \`Authorization: Bearer $CRON_SECRET\` header when that environment variable is present. The job only sends when an active challenge is scheduled for the database's current date. Vercel Cron delivery is best effort; monitor its run logs and do not treat a scheduled time as a guaranteed delivery time. Admins schedule or update a challenge in \`/admin/engagement\`. Per-device/date delivery records prevent a successful notification from being sent twice. Expired push endpoints are removed; failed attempts are recorded for retry on the next run.
 
 After adding or changing Vercel environment variables, redeploy Production. Check the Push notification stats section and Vercel Cron execution logs. If VAPID values are absent or invalid, the system fails closed and does not pretend notifications are enabled.
 

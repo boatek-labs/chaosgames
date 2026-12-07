@@ -97,7 +97,7 @@
       event && event.status !== 'draft'
     );
     if (!visible.length) {
-      root.innerHTML = '<div class="phase-empty"><p>No public events are available right now.</p><p class="fine">Check again soon for new community events.</p></div>';
+      root.innerHTML = '<div class="eng-empty"><p>No public events are available right now.</p><p class="fine">Check again soon for new community events.</p></div>';
       return;
     }
 
@@ -112,22 +112,22 @@
       const registration = event.registered
         ? '<span class="status status--success">Registered</span>' + (state.canRegister ? ' <button class="btn btn--outline btn--sm" type="button" data-cancel-reg="' + esc(event.slug) + '">Cancel my registration</button>' : '')
         : state.canRegister
-          ? '<form class="phase3-form" data-register="' + esc(event.slug) + '">' +
+          ? '<form class="eng-form" data-register="' + esc(event.slug) + '">' +
             '<label>In-game name<input name="inGameName" maxlength="40" value="' + esc(me && me.name || '') + '" required></label>' +
             '<label>Team name (optional)<input name="teamName" maxlength="60"></label>' +
             '<button class="btn btn--ink" type="submit">Register for free</button></form>'
           : '<span class="fine">' + esc(state.reason) + '</span>';
 
       const description = event.description && event.description !== event.summary
-        ? '<div class="phase-event-description">' + esc(event.description).replace(/\n/g, '<br>') + '</div>' : '';
-      return '<article class="phase3-item">' +
-        '<div class="phase3-meta"><span class="status ' + statusClass + '">' + esc(state.label) + '</span><span>' + participantText + '</span></div>' +
+        ? '<div class="eng-event-description">' + esc(event.description).replace(/\n/g, '<br>') + '</div>' : '';
+      return '<article class="eng-item">' +
+        '<div class="eng-meta"><span class="status ' + statusClass + '">' + esc(state.label) + '</span><span>' + participantText + '</span></div>' +
         '<h2>' + esc(event.title || 'Community event') + '</h2>' +
         (event.summary ? '<p>' + esc(event.summary) + '</p>' : '') + description +
-        '<div class="phase3-meta"><span>Starts: ' + esc(date(event.startsAt)) + '</span><span>Registration closes: ' + esc(date(event.registrationClosesAt)) + '</span></div>' +
+        '<div class="eng-meta"><span>Starts: ' + esc(date(event.startsAt)) + '</span><span>Registration closes: ' + esc(date(event.registrationClosesAt)) + '</span></div>' +
         '<p><strong>Reward:</strong> ' + esc(event.rewardTitle || 'Non-cash community reward') + '</p>' +
         (event.rewardDescription ? '<p>' + esc(event.rewardDescription) + '</p>' : '') +
-        (Array.isArray(event.winners) && event.winners.length ? '<p class="phase3-winners"><strong>Winners:</strong> ' + event.winners.map(esc).join(', ') + '</p>' : '') +
+        (Array.isArray(event.winners) && event.winners.length ? '<p class="eng-winners"><strong>Winners:</strong> ' + event.winners.map(esc).join(', ') + '</p>' : '') +
         registration + '</article>';
     }).join('');
   }
@@ -153,7 +153,7 @@
       });
     } catch (error) {
       if (!root.dataset.loaded) {
-        root.innerHTML = '<div class="phase-load-error" role="alert"><p>Events could not be loaded.</p><p class="fine">' +
+        root.innerHTML = '<div class="eng-load-error" role="alert"><p>Events could not be loaded.</p><p class="fine">' +
           esc(error.message) + '</p><button class="btn btn--outline btn--sm" type="button" data-events-retry>Try again</button></div>';
       } else {
         note('Could not refresh events. The last loaded information is still shown.', true);

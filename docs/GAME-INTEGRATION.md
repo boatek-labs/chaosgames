@@ -137,7 +137,7 @@ IEnumerator SubmitScore(string player, long score) {
 Read the board with `GET /api/leaderboard/skyline-rush?period=daily|weekly|all&board=main&limit=25`.
 
 
-## Event scores and in-game names (Phase 3)
+## Event scores and in-game names (events)
 
 When the Events module is enabled, event registration asks each player for the in-game name they use in the selected game. Event standings match the score submission's `name` to that registered name without regard to letter case, and only scores submitted inside the relevant round's time window count. Players should register the same spelling they use in-game.
 

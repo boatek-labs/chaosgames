@@ -1,4 +1,4 @@
--- Phase 2: collaborators, comments, leaderboards, beta, roadmap, donations, AI mail campaigns, settings.
+-- Community and studio tools: collaborators, comments, leaderboards, beta, roadmap, donations, AI mail campaigns, settings.
 -- Safe to run on every start (idempotent).
 
 alter table users alter column password_hash drop not null;            -- email-code (OTP) accounts may have no password

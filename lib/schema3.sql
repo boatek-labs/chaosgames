@@ -1,4 +1,4 @@
--- Phase 3: free events, non-cash account rewards, creator statistics, referrals and web push.
+-- Engagement: free events, non-cash account rewards, creator statistics, referrals and web push.
 -- Additive and safe to run repeatedly against the existing Neon database.
 
 alter table users add column if not exists notify_challenges boolean not null default true;

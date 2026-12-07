@@ -297,7 +297,8 @@ async function serveStatic(req, res, pathname) {
   const handled = await servePage(req, res, pathname);
   if (handled !== null) return;
   let rel = decodeURIComponent(pathname);
-  const pretty = { '/account': 'account.html', '/reset-password': 'account.html', '/admin': 'admin.html', '/admin/phase3': 'admin-phase3.html', '/events': 'events.html', '/creator': 'creator.html', '/notifications': 'notifications.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/cookies': 'cookies.html',
+  if (rel.replace(/\/$/, '') === '/admin/phase3') { res.writeHead(301, { Location: '/admin/engagement' }); return res.end(); } // old bookmark
+  const pretty = { '/account': 'account.html', '/reset-password': 'account.html', '/admin': 'admin.html', '/admin/engagement': 'admin-engagement.html', '/events': 'events.html', '/creator': 'creator.html', '/notifications': 'notifications.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/cookies': 'cookies.html',
     '/team': 'team.html', '/press': 'press.html', '/support': 'support.html', '/support/thanks': 'support.html', '/roadmap': 'roadmap.html' };
   if (pretty[rel.replace(/\/$/, '')]) rel = '/' + pretty[rel.replace(/\/$/, '')];
   const file = path.normalize(path.join(PUBLIC, rel));
@@ -525,7 +526,7 @@ async function api(req, res, url) {
     return ok({ ticket: id });
   }
 
-  /* =================== PHASE 2 (comments, OTP, leaderboards, beta, roadmap, support…) =================== */
+  /* =================== COMMUNITY (comments, OTP, leaderboards, beta, roadmap, support…) =================== */
   if (await extras.api(req, res, url, m, seg, p)) return;
 
   /* =================== ACCOUNTS =================== */

@@ -1,6 +1,6 @@
 (() => {
-  const gate = document.getElementById('phaseGate');
-  const app = document.getElementById('phaseAdmin');
+  const gate = document.getElementById('engGate');
+  const app = document.getElementById('engAdmin');
   if (!gate || !app) return;
 
   const KEY = sessionStorage.getItem('cg-admin') || '';
@@ -65,7 +65,7 @@
       if (output) output.innerHTML = message + ' <button class="btn btn--outline btn--sm" type="button" data-reload="' + esc(id) + '">Retry</button>';
       return;
     }
-    box.innerHTML = '<p class="phase-load-error" role="alert">' + message +
+    box.innerHTML = '<p class="eng-load-error" role="alert">' + message +
       ' <button class="btn btn--outline btn--sm" type="button" data-reload="' + esc(id) + '">Retry</button></p>';
   }
   function iso(value) {
@@ -94,50 +94,50 @@
     box.innerHTML = (data.events || []).map((event) => {
       const slug = esc(event.slug);
       const status = String(event.status || 'draft');
-      return '<article class="phase-row"><div class="phase-row__head"><div><strong>' + esc(event.title) +
-        '</strong><div class="phase-help">' + esc(status) + ' · ' + esc(event.participants) +
-        ' participants · ' + esc(event.winners) + ' winners</div></div><div class="phase-row__actions">' +
+      return '<article class="eng-row"><div class="eng-row__head"><div><strong>' + esc(event.title) +
+        '</strong><div class="eng-help">' + esc(status) + ' · ' + esc(event.participants) +
+        ' participants · ' + esc(event.winners) + ' winners</div></div><div class="eng-row__actions">' +
         '<button class="btn btn--outline btn--sm" type="button" data-event="' + slug + '">Registrations</button>' +
         (status === 'completed' ? '' : '<button class="btn btn--outline btn--sm" type="button" data-event-status="' + slug +
           '" data-next-status="' + (status === 'open' ? 'closed' : 'open') + '">' +
           (status === 'open' ? 'Close registration' : 'Open registration') + '</button>') +
-        '</div></div><div id="event-' + slug + '" class="phase-detail"></div></article>';
+        '</div></div><div id="event-' + slug + '" class="eng-detail"></div></article>';
     }).join('') || '<p class="muted">No events have been created yet.</p>';
   }
 
   async function showRegistrations(slug) {
     const box = document.getElementById('event-' + slug);
     if (!box) return;
-    box.innerHTML = '<p class="phase-help" role="status">Loading registrations…</p>';
+    box.innerHTML = '<p class="eng-help" role="status">Loading registrations…</p>';
     try {
       const data = await A('events/' + encodeURIComponent(slug) + '/registrations');
       const registrations = data.registrations || [];
       const awards = data.awards || [];
-      box.innerHTML = '<h3>Participants <span class="phase-count">' + registrations.length + '</span></h3>' +
-        (registrations.map((registration) => '<div class="phase-row"><strong>' + esc(registration.name) +
-          '</strong><div class="phase-help">' + esc(registration.email) + ' · In-game: ' +
+      box.innerHTML = '<h3>Participants <span class="eng-count">' + registrations.length + '</span></h3>' +
+        (registrations.map((registration) => '<div class="eng-row"><strong>' + esc(registration.name) +
+          '</strong><div class="eng-help">' + esc(registration.email) + ' · In-game: ' +
           esc(registration.in_game_name) + (registration.team_name ? ' · Team: ' + esc(registration.team_name) : '') +
           ' · ' + esc(registration.status) + (registration.email_verified_at ? ' · Email verified' : ' · Email not verified') +
-          '</div>' + (registration.status === 'winner' ? '<span class="phase-help">Winner selected</span>' :
+          '</div>' + (registration.status === 'winner' ? '<span class="eng-help">Winner selected</span>' :
             '<button class="btn btn--outline btn--sm" type="button" data-winner="' + esc(slug) +
             '" data-user="' + esc(registration.user_id) + '">Select as winner</button>') + '</div>').join('') ||
-          '<p class="phase-help">No registrations yet.</p>') +
-        '<h3 class="phase-detail__heading">Draw winners</h3>' +
-        '<div class="phase-row"><div class="phase-help">Fill the remaining winner places automatically. Only email-verified, non-banned players are eligible. Every draw is saved in an audit log.</div>' +
+          '<p class="eng-help">No registrations yet.</p>') +
+        '<h3 class="eng-detail__heading">Draw winners</h3>' +
+        '<div class="eng-row"><div class="eng-help">Fill the remaining winner places automatically. Only email-verified, non-banned players are eligible. Every draw is saved in an audit log.</div>' +
         '<button class="btn btn--ink btn--sm" type="button" data-draw="' + esc(slug) + '" data-mode="random">Random draw</button> ' +
         '<button class="btn btn--outline btn--sm" type="button" data-draw="' + esc(slug) + '" data-mode="leaderboard">Top scores</button></div>' +
-        ((data.draws || []).map((d) => '<p class="phase-help">' + esc(new Date(d.created_at).toLocaleString()) + ' · ' + esc(d.mode) + ': ' + (d.picked || []).map((p) => esc(p.inGameName) + (p.score ? ' (' + esc(p.score) + ')' : '')).join(', ') + '</p>').join('')) +
-        '<h3 class="phase-detail__heading">Non-cash rewards</h3>' +
-        (awards.map((award) => '<div class="phase-row"><strong>' + esc(award.reward_title) +
-          '</strong><div class="phase-help">' + esc(award.name) + ' · ' + esc(award.status) +
+        ((data.draws || []).map((d) => '<p class="eng-help">' + esc(new Date(d.created_at).toLocaleString()) + ' · ' + esc(d.mode) + ': ' + (d.picked || []).map((p) => esc(p.inGameName) + (p.score ? ' (' + esc(p.score) + ')' : '')).join(', ') + '</p>').join('')) +
+        '<h3 class="eng-detail__heading">Non-cash rewards</h3>' +
+        (awards.map((award) => '<div class="eng-row"><strong>' + esc(award.reward_title) +
+          '</strong><div class="eng-help">' + esc(award.name) + ' · ' + esc(award.status) +
           ' · ' + esc(award.reward_type) + '</div>' +
           (award.status === 'pending' ? '<button class="btn btn--ink btn--sm" type="button" data-grant="' + esc(slug) +
             '" data-award="' + esc(award.id) + '">Grant reward</button>' : '') +
           (award.status === 'granted' ? '<button class="btn btn--outline btn--sm" type="button" data-revoke="' + esc(slug) +
             '" data-award="' + esc(award.id) + '">Revoke</button>' : '') + '</div>').join('') ||
-          '<p class="phase-help">No rewards have been generated yet.</p>');
+          '<p class="eng-help">No rewards have been generated yet.</p>');
     } catch (error) {
-      box.innerHTML = '<p class="phase-load-error" role="alert">' + esc(error.message) +
+      box.innerHTML = '<p class="eng-load-error" role="alert">' + esc(error.message) +
         ' <button class="btn btn--outline btn--sm" type="button" data-event="' + esc(slug) + '">Retry</button></p>';
     }
   }
@@ -145,13 +145,13 @@
   async function loadCreators() {
     const data = await A('creators');
     const box = document.getElementById('adminCreators');
-    box.innerHTML = (data.creators || []).map((creator) => '<article class="phase-row"><strong>' +
+    box.innerHTML = (data.creators || []).map((creator) => '<article class="eng-row"><strong>' +
       esc(creator.display_name) + '</strong> · @' + esc(creator.handle) +
-      '<div class="phase-help">' + esc(creator.email) + ' · ' + (creator.active ? 'Active' : 'Disabled') +
-      '</div><div class="phase-row__actions"><button class="btn btn--outline btn--sm" type="button" data-creator="' +
+      '<div class="eng-help">' + esc(creator.email) + ' · ' + (creator.active ? 'Active' : 'Disabled') +
+      '</div><div class="eng-row__actions"><button class="btn btn--outline btn--sm" type="button" data-creator="' +
       esc(creator.user_id) + '" data-active="' + (!creator.active) + '">' +
       (creator.active ? 'Disable profile' : 'Enable profile') + '</button> <a href="/creator">Creator dashboard</a></div></article>').join('') ||
-      '<p class="phase-empty">No creator profiles yet. Add one using the form above.</p>';
+      '<p class="eng-empty">No creator profiles yet. Add one using the form above.</p>';
   }
 
   async function loadCreatorContent() {
@@ -177,22 +177,22 @@
   async function loadChallenges() {
     const data = await A('challenges');
     const box = document.getElementById('adminChallenges');
-    box.innerHTML = (data.challenges || []).map((challenge) => '<article class="phase-row"><strong>' +
+    box.innerHTML = (data.challenges || []).map((challenge) => '<article class="eng-row"><strong>' +
       esc(challenge.challenge_date) + '</strong> · ' + esc(challenge.title) +
-      '<div class="phase-help">' + (challenge.active ? 'Active' : 'Paused') + ' · ' + esc(challenge.body) +
+      '<div class="eng-help">' + (challenge.active ? 'Active' : 'Paused') + ' · ' + esc(challenge.body) +
       ' · Delivery at 12:00 UTC</div><button class="btn btn--outline btn--sm" type="button" data-del-challenge="' +
       esc(challenge.challenge_date) + '">Delete</button></article>').join('') ||
-      '<p class="phase-empty">No challenges scheduled yet.</p>';
+      '<p class="eng-empty">No challenges scheduled yet.</p>';
   }
 
   async function loadPush() {
     const data = await A('push/stats');
     const stats = data.stats || {};
     document.getElementById('pushStats').innerHTML =
-      '<div class="phase-metrics"><div><strong>' + esc(stats.verified_devices || 0) +
+      '<div class="eng-metrics"><div><strong>' + esc(stats.verified_devices || 0) +
       '</strong><span>Verified devices</span></div><div><strong>' + esc(stats.verified_users || 0) +
       '</strong><span>Verified accounts</span></div><div><strong>' + esc(stats.delivered_today || 0) +
-      '</strong><span>Accepted today</span></div></div><p class="phase-help phase-note">Accepted by the push service; this does not confirm that an alert was opened.</p>';
+      '</strong><span>Accepted today</span></div></div><p class="eng-help eng-footnote">Accepted by the push service; this does not confirm that an alert was opened.</p>';
   }
 
   const reloaders = {

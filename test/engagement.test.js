@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { __test } = require('../lib/phase3');
+const { __test } = require('../lib/engagement');
 const fs = require('node:fs');
 const path = require('node:path');
 const coreSource = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'core.js'), 'utf8');

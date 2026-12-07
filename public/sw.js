@@ -1,7 +1,7 @@
 /* Chaos Games service worker: offline shell only. Never caches API calls, account or admin pages. */
-const CACHE = 'cg-shell-v14';
-const SHELL = ['/', '/css/style.css', '/js/core.js', '/js/art.js', '/js/home.js', '/js/game.js', '/js/post.js', '/js/community.js', '/js/pages.js', '/js/i18n.js', '/js/phase3-events.js', '/js/phase3-creator.js', '/js/phase3-notifications.js', '/js/phase3-admin.js',
-  '/game.html', '/post.html', '/team.html', '/press.html', '/support.html', '/roadmap.html', '/events.html', '/creator.html', '/notifications.html', '/admin-phase3.html',
+const CACHE = 'cg-shell-v15';
+const SHELL = ['/', '/css/style.css', '/js/core.js', '/js/art.js', '/js/home.js', '/js/game.js', '/js/post.js', '/js/community.js', '/js/pages.js', '/js/i18n.js', '/js/events.js', '/js/creator.js', '/js/notifications.js', '/js/admin-engagement.js',
+  '/game.html', '/post.html', '/team.html', '/press.html', '/support.html', '/roadmap.html', '/events.html', '/creator.html', '/notifications.html', '/admin-engagement.html',
   '/assets/logo-full.png', '/assets/logo-full-light.png', '/assets/icon-192.png', '/assets/chaos-hero.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
