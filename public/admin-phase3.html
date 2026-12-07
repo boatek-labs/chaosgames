@@ -34,7 +34,11 @@
 <label>Display name<input name="displayName" maxlength="80"></label><label>Title<input name="title" maxlength="80"></label>
 <label>Bio<textarea name="bio" rows="2" maxlength="700"></textarea></label><label>Assigned game slugs (comma separated)<input name="games" placeholder="skyline-rush, other-game"></label>
 <button class="btn btn--ink" type="submit">Save creator profile</button><div class="msg" role="status"></div></form>
-<div id="adminCreators" class="phase-list">Loading…</div></section>
+<div id="adminCreators" class="phase-list">Loading…</div>
+<form id="creatorContentForm" style="margin-top:18px"><h3>Assign devlogs to creators</h3>
+<label>Devlog<select id="creatorPostId" required><option value="">Loading devlogs…</option></select></label>
+<label>Creator owner<select id="creatorPostUser"><option value="">Not assigned</option></select></label>
+<button class="btn btn--outline" type="submit">Save devlog ownership</button><div class="msg" role="status"></div></form></section>
 <section class="phase-box"><h2>Daily challenge notifications</h2><p class="phase-help">Schedule a challenge for its calendar date. At 12:00 UTC, verified devices with challenge alerts enabled will receive it.</p>
 <form id="challengeForm"><label>Date<input name="date" type="date" required></label><label>Notification title<input name="title" maxlength="120" required></label>
 <label>Message<textarea name="body" rows="2" maxlength="500" required></textarea></label><label>Open this site path<input name="url" value="/events" maxlength="500"></label>
