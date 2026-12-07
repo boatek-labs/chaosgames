@@ -91,6 +91,60 @@
     .admin-note { margin: 0; color: var(--text-2); font-size: .84rem; line-height: 1.6; }
     .btn--danger { border-color: rgba(220, 70, 70, .35) !important; color: #c94b4b !important; }
     .btn--danger:hover { background: rgba(220, 70, 70, .08) !important; }
+
+    /* Players — quiet, precise studio layout */
+    .players-view { gap: 22px !important; }
+    .players-heading { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; padding:4px 2px 2px; }
+    .players-heading h2 { margin:4px 0 7px; font-size:clamp(1.55rem,3vw,2rem); letter-spacing:-.045em; line-height:1.1; }
+    .players-heading .muted { margin:0; max-width:620px; line-height:1.55; }
+    .players-total { display:flex; align-items:baseline; gap:9px; flex:0 0 auto; color:var(--text-2); font-size:.82rem; }
+    .players-total strong { color:var(--ink); font-size:1.8rem; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+    .players-panel { min-width:0; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+    .players-toolbar { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; padding:19px 20px; border-bottom:1px solid var(--line); }
+    .players-toolbar p { margin:0 0 3px; color:var(--text-2); font-size:.78rem; }
+    .players-search { display:grid; gap:7px; width:min(100%,390px); color:var(--text-2); font-size:.76rem; font-weight:600; }
+    .players-search input { width:100%; min-height:43px; padding:0 13px; border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink); font:500 .88rem var(--f-body); outline:none; }
+    .players-search input:focus { border-color:var(--violet); box-shadow:0 0 0 3px rgba(123,92,255,.11); }
+    .players-table-wrap { width:100%; overflow-x:auto; }
+    .players-table { width:100%; min-width:990px; border-collapse:separate; border-spacing:0; table-layout:auto; font-size:.83rem; }
+    .players-table th { padding:12px 15px; background:var(--paper-2); color:var(--text-2); text-align:left; font-size:.68rem; font-weight:700; letter-spacing:.075em; text-transform:uppercase; white-space:nowrap; }
+    .players-table td { padding:14px 15px; border-top:1px solid var(--line); vertical-align:middle; }
+    .players-table tbody tr { transition:background .16s ease; }
+    .players-table tbody tr:hover { background:color-mix(in srgb,var(--paper-2) 65%,transparent); }
+    .player-identity { display:flex; align-items:center; gap:11px; min-width:210px; }
+    .player-avatar { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border:1px solid var(--line); border-radius:50%; background:var(--paper-2); color:var(--ink); font-size:.82rem; font-weight:700; }
+    .player-person { display:grid; gap:3px; min-width:0; }
+    .player-person b { color:var(--ink); font-size:.84rem; font-weight:650; }
+    .player-person small { max-width:230px; overflow-wrap:anywhere; color:var(--text-2); font-size:.76rem; }
+    .player-verification { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; color:var(--text-2); font-size:.75rem; font-weight:600; }
+    .player-verification i { width:7px; height:7px; border-radius:50%; background:#c18a32; }
+    .player-verification.is-verified i { background:#269b70; }
+    .player-number { color:var(--ink); font-variant-numeric:tabular-nums; font-weight:650; }
+    .player-date { color:var(--text-2); font-size:.77rem; white-space:nowrap; }
+    .player-role-wrap { display:block; min-width:132px; }
+    .player-role-select { display:block; width:100%; min-height:38px; padding:0 32px 0 11px; border:1px solid var(--line); border-radius:8px; appearance:none; -webkit-appearance:none; background-color:var(--paper); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23777788' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; color:var(--ink); font:600 .78rem var(--f-body); cursor:pointer; }
+    .player-role-select:focus { outline:2px solid color-mix(in srgb,var(--violet) 45%,transparent); outline-offset:1px; }
+    .player-role-select:disabled { opacity:.6; cursor:wait; }
+    .player-actions { text-align:right; white-space:nowrap; }
+    .player-delete { display:inline-flex !important; align-items:center !important; justify-content:center !important; min-height:36px !important; padding:0 12px !important; border:1px solid rgba(205,74,74,.35) !important; border-radius:8px !important; background:transparent !important; color:#c94b4b !important; font:650 .75rem var(--f-body) !important; line-height:1.2 !important; white-space:nowrap !important; opacity:1 !important; visibility:visible !important; }
+    .player-delete:hover { background:rgba(205,74,74,.08) !important; border-color:rgba(205,74,74,.6) !important; }
+    .player-delete:disabled { opacity:.55 !important; cursor:wait; }
+    .player-protected { color:var(--text-2); font-size:.72rem; white-space:nowrap; }
+    .players-empty { margin:0; padding:28px 18px; color:var(--text-2); text-align:center; }
+    .players-mobile-hint { display:none; padding:9px 15px; border-top:1px solid var(--line); color:var(--text-2); font-size:.7rem; }
+    .players-footnote { max-width:900px; margin:0; color:var(--text-2); font-size:.77rem; line-height:1.6; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    @media(max-width:760px) {
+      .players-heading { align-items:flex-start; }
+      .players-total { flex-direction:column; align-items:flex-end; gap:4px; }
+      .players-total strong { font-size:1.55rem; }
+      .players-toolbar { align-items:stretch; flex-direction:column; gap:10px; padding:15px; }
+      .players-search { width:100%; }
+      .players-table { min-width:930px; }
+      .players-table th,.players-table td { padding:12px 11px; }
+      .players-mobile-hint { display:block; }
+    }
+
     /* Players table: clear hierarchy, balanced columns and deliberate controls */
     #view .users-table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 13px; background: var(--card); }
     #view .users-table { min-width: 1040px; table-layout: fixed; font-size: .84rem; }
