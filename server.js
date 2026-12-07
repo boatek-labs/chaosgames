@@ -381,7 +381,7 @@ async function api(req, res, url) {
     const actual = Buffer.from(String(req.headers.authorization || ''));
     if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return send(res, 401, { error: 'Unauthorized' });
     await db.query("update mail_outbox set status='queued', sending_at=null where status='sending' and sending_at < now() - interval '5 minutes'");
-    const result = await mailer.flush({ limit: 10 });
+    const result = await mailer.flush({ limit: 25 });
     return ok(result);
   }
 
