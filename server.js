@@ -373,17 +373,6 @@ async function api(req, res, url) {
   const body = () => readJson(req);
   const ok = (data = {}) => send(res, 200, { ok: true, ...data });
 
-  // Vercel Cron mail worker: queued email delivery must not depend on a warm serverless process.
-  if (m === 'GET' && p === '/api/cron/mail') {
-    const secret = process.env.CRON_SECRET;
-    if (!secret) return send(res, 503, { error: 'Mail cron is not configured.' });
-    const expected = Buffer.from('Bearer ' + secret);
-    const actual = Buffer.from(String(req.headers.authorization || ''));
-    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return send(res, 401, { error: 'Unauthorized' });
-    await db.query("update mail_outbox set status='queued', sending_at=null where status='sending' and sending_at < now() - interval '5 minutes'");
-    const result = await mailer.flush({ limit: 25 });
-    return ok(result);
-  }
 
   // Vercel Blob direct upload: browser uploads large files directly to object storage.
   if (m === 'POST' && p === '/api/blob/upload') {
