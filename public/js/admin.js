@@ -218,8 +218,8 @@
       $('#view').onchange = async (e) => {
         const select = e.target.closest('[data-uid]'); if (!select) return;
         const previous = select.dataset.currentRole;
-        if (select.value === 'admin' && !confirm('Give this person full access to the studio dashboard?')) { select.value = previous; return; }
-        if (select.value !== 'admin' && previous === 'admin' && !confirm('Remove administrator access from this account?')) { select.value = previous; return; }
+        if (select.value === 'admin' && !(await C.confirm('Give this person full access to the studio dashboard?', 'Grant administrator access'))) { select.value = previous; return; }
+        if (select.value !== 'admin' && previous === 'admin' && !(await C.confirm('Remove administrator access from this account?', 'Remove administrator access'))) { select.value = previous; return; }
         select.disabled = true;
         try {
           await A('users/' + encodeURIComponent(select.dataset.uid), { method: 'PATCH', body: { role: select.value } });
@@ -230,7 +230,7 @@
       $('#view').onclick = async (e) => {
         const button = e.target.closest('[data-delete-user]'); if (!button) return;
         const user = rows.find((u) => u.id === button.dataset.deleteUser); if (!user) return;
-        if (!confirm(`Delete the account for ${user.name || user.email}? A notice will be emailed to ${user.email}. This action cannot be undone.`)) return;
+        if (!(await C.confirm(`Delete the account for ${user.name || user.email}? A notice will be emailed to ${user.email}. This action cannot be undone.`, 'Delete player account', { confirmLabel: 'Delete account', danger: true }))) return;
         button.disabled = true;
         try {
           const result = await A('users/' + encodeURIComponent(user.id), { method: 'DELETE' });
@@ -274,7 +274,7 @@
       };
       $('#view').querySelectorAll('[data-remove-admin]').forEach((button) => {
         button.onclick = async () => {
-          if (!confirm('Permanently delete this administrator account? Their sign-in sessions and account data will also be removed.')) return;
+          if (!(await C.confirm('Permanently delete this administrator account? Their sign-in sessions and account data will also be removed.', 'Delete administrator', { confirmLabel: 'Delete account', danger: true }))) return;
           button.disabled = true;
           try { await A('admins/' + encodeURIComponent(button.dataset.removeAdmin), { method: 'DELETE' }); C.toast('Administrator account deleted'); await VIEWS.admins(); }
           catch (err) { toastErr(err); button.disabled = false; }
@@ -303,10 +303,10 @@
       </div>`;
       $('#view').onclick = async (e) => {
         const l = e.target.closest('[data-launch]');
-        if (l) { if (!confirm(`Email everyone waiting for ${gameName(l.dataset.launch)} now?`)) return; try { const r = await A('launch/' + l.dataset.launch, { method: 'POST', body: {} }); C.toast(`${r.queued ?? 0} launch email${r.queued === 1 ? '' : 's'} queued`); VIEWS.audience(); } catch (err) { toastErr(err); } }
+        if (l) { if (!(await C.confirm(`Email everyone waiting for ${gameName(l.dataset.launch)} now?`, 'Send launch emails'))) return; try { const r = await A('launch/' + l.dataset.launch, { method: 'POST', body: {} }); C.toast(`${r.queued ?? 0} launch email${r.queued === 1 ? '' : 's'} queued`); VIEWS.audience(); } catch (err) { toastErr(err); } }
         if (e.target.closest('#testBtn')) { try { const r = await A('mail/test', { method: 'POST', body: { to: $('#testTo').value } }); C.toast(r.configured ? 'Test email sent' : 'Queued. SMTP isn’t configured, so it is held.'); VIEWS.audience(); } catch (err) { toastErr(err); } }
         if (e.target.closest('#releaseBtn')) { try { const r = await A('mail/release-held', { method: 'POST', body: {} }); C.toast(`${r.released} emails sending`); VIEWS.audience(); } catch (err) { toastErr(err); } }
-        if (e.target.closest('#clearFailedBtn')) { if (!confirm('Delete all failed email log entries? Sent and queued emails will be kept.')) return; try { const r = await A('mail/clear-failed', { method: 'POST', body: {} }); C.toast(`Deleted ${r.deleted} failed email log${r.deleted === 1 ? '' : 's'}`); VIEWS.audience(); } catch (err) { toastErr(err); } }
+        if (e.target.closest('#clearFailedBtn')) { if (!(await C.confirm('Delete all failed email log entries? Sent and queued emails will be kept.', 'Clear failed email logs', { confirmLabel: 'Clear logs', danger: true }))) return; try { const r = await A('mail/clear-failed', { method: 'POST', body: {} }); C.toast(`Deleted ${r.deleted} failed email log${r.deleted === 1 ? '' : 's'}`); VIEWS.audience(); } catch (err) { toastErr(err); } }
       };
     },
 
