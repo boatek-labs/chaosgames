@@ -1654,3 +1654,18 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
   body[data-page="admin-engagement"] .eng-check { grid-column: 1; }
   body[data-page="admin-engagement"] .eng-box .btn { width: 100%; justify-self: stretch; }
 }
+
+
+/* Branded confirmation / alert dialogs */
+.cg-dialog { z-index: 260; }
+.cg-dialog__panel { width: min(440px, 100%); padding: 30px; }
+.cg-dialog__mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; margin-bottom: 18px; color: var(--violet); background: rgba(123,92,255,.1); }
+.cg-dialog__mark svg { width: 21px; height: 21px; }
+.cg-dialog__panel .eyebrow { margin-bottom: 8px; }
+.cg-dialog__panel h3 { margin-bottom: 10px; }
+.cg-dialog__message { color: var(--text-2); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cg-dialog__field { margin-top: 18px; }
+.cg-dialog__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.cg-dialog__actions .btn { min-width: 104px; }
+.cg-dialog__actions .btn--danger { background: var(--err); color: #fff; }
+@media (max-width: 640px) { .cg-dialog__panel { padding: 26px 20px calc(22px + env(safe-area-inset-bottom)); } .cg-dialog__actions { flex-direction: column-reverse; } .cg-dialog__actions .btn { width: 100%; } }
