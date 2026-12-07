@@ -344,6 +344,6 @@
     }).catch(() => ($('#knownIssues').innerHTML = ''));
 
     $('#faqList').innerHTML = s.faq.map((f) => `<details><summary>${esc(f.q)}<span aria-hidden="true"></span></summary><p>${esc(f.a)}</p></details>`).join('');
-    C.wireForm($('#newsForm'), 'newsletter', (r) => (r.needsConfirm ? 'Almost done: check your inbox to confirm.' : "You're subscribed."));
+    C.wireForm($('#newsForm'), 'newsletter', (r) => (r.needsConfirm ? (r.mailStatus === 'sent' ? 'Almost done: check your inbox (including spam) and confirm your subscription.' : 'Your confirmation email is queued. Check again shortly, including your spam folder.') : "You're subscribed."));
   }
 })();
