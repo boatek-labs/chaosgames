@@ -9,6 +9,10 @@
     {
       "path": "/api/cron/daily-challenge",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/mail",
+      "schedule": "* * * * *"
     }
   ]
 }
