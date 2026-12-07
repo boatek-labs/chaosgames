@@ -146,7 +146,7 @@
       '</div><div class="phase-row__actions"><button class="btn btn--outline btn--sm" type="button" data-creator="' +
       esc(creator.user_id) + '" data-active="' + (!creator.active) + '">' +
       (creator.active ? 'Disable profile' : 'Enable profile') + '</button> <a href="/creator">Creator dashboard</a></div></article>').join('') ||
-      '<p class="muted">No creator profiles have been assigned yet.</p>';
+      '<p class="phase-empty">No creator profiles yet. Add one using the form above.</p>';
   }
 
   async function loadCreatorContent() {
@@ -177,17 +177,17 @@
       '<div class="phase-help">' + (challenge.active ? 'Active' : 'Paused') + ' · ' + esc(challenge.body) +
       ' · Delivery at 12:00 UTC</div><button class="btn btn--outline btn--sm" type="button" data-del-challenge="' +
       esc(challenge.challenge_date) + '">Delete</button></article>').join('') ||
-      '<p class="muted">No daily challenges have been scheduled.</p>';
+      '<p class="phase-empty">No challenges scheduled yet.</p>';
   }
 
   async function loadPush() {
     const data = await A('push/stats');
     const stats = data.stats || {};
     document.getElementById('pushStats').innerHTML =
-      '<div class="phase-row"><strong>Verified push devices:</strong> ' + esc(stats.verified_devices || 0) +
-      '<br><strong>Verified accounts:</strong> ' + esc(stats.verified_users || 0) +
-      '<br><strong>Deliveries accepted today:</strong> ' + esc(stats.delivered_today || 0) +
-      '<p class="phase-help">A successful push response confirms acceptance by the push service, not that a person opened the alert.</p></div>';
+      '<div class="phase-metrics"><div><strong>' + esc(stats.verified_devices || 0) +
+      '</strong><span>Verified devices</span></div><div><strong>' + esc(stats.verified_users || 0) +
+      '</strong><span>Verified accounts</span></div><div><strong>' + esc(stats.delivered_today || 0) +
+      '</strong><span>Accepted today</span></div></div><p class="phase-help phase-note">Accepted by the push service; this does not confirm that an alert was opened.</p>';
   }
 
   const reloaders = {
