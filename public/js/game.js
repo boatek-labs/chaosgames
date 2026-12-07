@@ -8,7 +8,7 @@
     g = site?.games.find((x) => x.slug === slug);
     if (!g) { try { g = await C.api('games/' + encodeURIComponent(slug)); } catch { return notFound(); } }
     document.title = `${g.title} · Chaos Games`;
-    hero(); about(); gallery(); downloads(); verify(); requirements(); history(); alerts(); share(); characters(); community();
+    hero(); about(); gallery(); downloads(); verify(); requirements(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 60);
@@ -123,29 +123,6 @@
         ${p === 'android' && live ? '<p class="fine" style="margin-top:8px">Android may ask you to allow installs from your browser the first time. That’s normal for games not installed through a store.</p>' : ''}
       </div>`;
     }).join('') + betaNote;
-  }
-
-  /* ---------- 3D characters (three.js loads only when this section is near) ---------- */
-  function characters() {
-    const list = g.characters || []; if (!list.length) { $$('[data-only=characters]').forEach((a) => a.remove()); return; }
-    $('#characters').hidden = false; let viewer = null; let cur = 0;
-    const info = (i) => { const c = list[i]; $('#c3dInfo').innerHTML = `<span class="eyebrow" style="margin:0;color:var(--text-d2)">${C.t('Runner')} ${i + 1} / ${list.length}</span><h3>${esc(c.name)}</h3><p>${esc(c.trait)}</p>${c.bio ? `<p class="muted" style="color:var(--text-d2)">${esc(c.bio)}</p>` : ''}`; };
-    $('#c3dTabs').innerHTML = list.map((c, i) => `<button role="tab" aria-selected="${i === 0}" data-ci="${i}">${C.avatar('r' + ((i * 4) % 12 + 1), c.name, 'avatar--sm')}${esc(c.name)}</button>`).join('');
-    info(0);
-    $('#c3dTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-ci]'); if (!b) return; cur = +b.dataset.ci; $$('#c3dTabs [role=tab]').forEach((x) => x.setAttribute('aria-selected', x === b)); info(cur); viewer?.show(cur); });
-    const pp = $('#c3dPlay'); const paintPP = (on) => { pp.innerHTML = on ? '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>' : icon('play'); pp.setAttribute('aria-label', on ? 'Pause animation' : 'Play animation'); };
-    pp.hidden = true;
-    const fail = () => { $('#c3d').classList.add('is-fallback'); $('#c3dNote').textContent = C.t('3D preview needs WebGL. Here are the runners instead.'); $('.c3d__stage').innerHTML = `<div class="chars chars--dark">${list.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>`; };
-    const io = new IntersectionObserver(async (es) => {
-      if (!es.some((x) => x.isIntersecting)) return; io.disconnect();
-      $('#c3d').classList.add('is-loading');
-      try {
-        const mod = await import('/js/chars3d.js'); viewer = mod.mount($('#c3d'), list);
-        pp.hidden = false; paintPP(viewer.playing); pp.onclick = () => paintPP(viewer.toggle());
-      } catch (e) { console.warn('3D viewer unavailable', e); fail(); }
-      $('#c3d').classList.remove('is-loading');
-    }, { rootMargin: '300px' });
-    io.observe($('#characters'));
   }
 
   /* ---------- leaderboard + comments ---------- */
