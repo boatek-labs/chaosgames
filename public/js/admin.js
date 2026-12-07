@@ -38,7 +38,7 @@
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
   /* ---------- tabs ---------- */
-  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['team', 'Collaborators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
+  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['team', 'Collaborators'], ['admins', 'Administrators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
   function tabs() {
     const badge = { tickets: overview.tickets.open, inbox: overview.apps.n, audience: overview.mail.held + overview.mail.failed, community: overview.reported || 0, beta: overview.betaPending || 0 };
     $('#tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${badge[k] ? ` <span class="n">${badge[k]}</span>` : ''}</button>`).join('');
@@ -190,6 +190,47 @@
         if (s.value === 'admin' && !confirm('Give this person full access to the studio dashboard?')) { s.value = 'player'; return; }
         try { await A('users/' + s.dataset.uid, { method: 'PATCH', body: { role: s.value } }); C.toast('Role updated'); } catch (err) { toastErr(err); } };
       C.enhanceScrollers();
+    },
+
+    async admins() {
+      const rows = await A('admins');
+      const meId = ME?.user?.id;
+      $('#view').innerHTML = `<div class="ad-sec">
+        <section class="admin-intro">
+          <div><p class="eyebrow">Access control</p><h2>Administrator accounts</h2><p class="muted">Manage who has full control of the Chaos Games studio. Keep at least two trusted administrators so the site is not locked to one person.</p></div>
+          <span class="admin-count">${rows.length} active ${rows.length === 1 ? 'administrator' : 'administrators'}</span>
+        </section>
+        <form class="admin-add form" id="adminAdd" novalidate>
+          <div><b>Add an administrator</b><p class="fine">They must already have a Chaos Games account. Enter the same email address they use to sign in.</p></div>
+          <div class="admin-add__fields"><div class="field"><label for="adminEmail">Account email</label><input id="adminEmail" name="email" type="email" autocomplete="email" placeholder="name@example.com" required><span class="err"></span></div><button class="btn btn--ink" type="submit">Grant admin access</button></div>
+          <div class="msg" role="status"></div>
+        </form>
+        <section class="admin-list">
+          <div class="admin-list__head"><div><b>Current administrators</b><p class="fine">Admin access gives full control over content, accounts and studio settings.</p></div></div>
+          ${rows.length ? rows.map((u) => `<article class="admin-person">
+            <div class="admin-person__identity"><span class="admin-avatar">${esc((u.name || '?').slice(0,1).toUpperCase())}</span><div><b>${esc(u.name)}</b><span>${esc(u.email)}</span></div></div>
+            <div class="admin-person__meta"><span class="admin-status">Administrator</span><small>Added ${C.fmtDate(u.created_at)} · Last sign-in: ${u.last_login_at ? C.fmtDate(u.last_login_at) : 'Not yet'}</small></div>
+            <div class="admin-person__action">${u.id === meId ? '<span class="fine">You</span>' : '<button class="btn btn--danger btn--sm" type="button" data-remove-admin="' + esc(u.id) + '">Delete account</button>'}</div>
+          </article>`).join('') : '<p class="muted">No administrator accounts were found.</p>'}
+        </section>
+        <p class="admin-note">Safety rule: the last administrator cannot be deleted, and you cannot delete the account currently signed in. Add another administrator before removing an old one.</p>
+      </div>`;
+      $('#adminAdd').onsubmit = async (e) => {
+        e.preventDefault(); const form = e.currentTarget; const email = form.elements.email.value.trim();
+        if (!email) return C.setErrors(form, { email: 'Enter the account email address.' });
+        const submit = form.querySelector('button[type=submit]'); submit.disabled = true;
+        try { await A('admins', { method: 'POST', body: { email } }); C.toast('Administrator access granted'); await VIEWS.admins(); }
+        catch (err) { C.setMsg(form, err.message, 'err'); }
+        finally { submit.disabled = false; }
+      };
+      $('#view').querySelectorAll('[data-remove-admin]').forEach((button) => {
+        button.onclick = async () => {
+          if (!confirm('Permanently delete this administrator account? Their sign-in sessions and account data will also be removed.')) return;
+          button.disabled = true;
+          try { await A('admins/' + encodeURIComponent(button.dataset.removeAdmin), { method: 'DELETE' }); C.toast('Administrator account deleted'); await VIEWS.admins(); }
+          catch (err) { toastErr(err); button.disabled = false; }
+        };
+      });
     },
 
     async audience() {
