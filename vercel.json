@@ -12,7 +12,7 @@
     },
     {
       "path": "/api/cron/mail",
-      "schedule": "* * * * *"
+      "schedule": "0 13 * * *"
     }
   ]
 }
