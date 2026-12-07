@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f4f6"><title>Events · Chaos Games</title>
+  <link rel="icon" href="/assets/icon-192.png"><link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .phase3-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+    .phase3-item{padding:22px;border:1px solid var(--line);border-radius:18px;background:var(--surface,rgba(20,20,25,.035))}
+    .phase3-item h2{font-size:1.25rem;margin:0 0 8px}.phase3-meta{font-size:.86rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+    .phase3-item p{line-height:1.6}.phase3-form{display:grid;gap:10px;margin-top:18px}.phase3-form input{width:100%}
+    .phase3-note{padding:14px 16px;border-left:3px solid var(--ink);background:rgba(120,120,130,.08);border-radius:8px}
+  </style>
+</head>
+<body data-page="events">
+<a class="skip" href="#main">Skip to content</a><div id="siteHeader" data-solid="1"></div>
+<main id="main" class="article pg"><div class="wrap">
+  <header class="pg__head"><span class="eyebrow">Play together</span><h1>Community events</h1>
+    <p class="muted">Join free community events, compete with other players and earn non-cash rewards. Event registration never requires a payment.</p></header>
+  <div class="phase3-note" style="margin:0 0 22px">Every listed event is free to enter. Any prize shown here is a game entitlement or another non-cash reward.</div>
+  <div id="eventsList" class="phase3-grid" aria-live="polite"><p class="fine">Loading events…</p></div>
+  <div id="eventsMessage" class="msg" role="status" aria-live="polite"></div>
+  <p class="fine" style="margin-top:28px">Need your event rewards? <a href="/account#rewards">Open your account</a>. Want to receive daily challenge alerts? <a href="/notifications">Manage notifications</a>.</p>
+</div></main>
+<div id="siteFooter"></div>
+<script src="/js/art.js"></script><script src="/js/core.js"></script><script src="/js/phase3-events.js"></script>
+</body></html>

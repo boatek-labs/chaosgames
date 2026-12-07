@@ -169,9 +169,26 @@
     if (qs.get('reset') === '1') banners.push(['ok', 'Your new password is saved and other devices were signed out.']);
     $('#banner').innerHTML = banners.map(([k, t]) => `<div class="msg msg--${k}" role="status">${esc(t)}</div>`).join('');
     if (qs.has('verified') || qs.has('reset')) history.replaceState(null, '', '/account' + location.hash);
-    paintProfile(); paintWishlist(); paintPrefs(); loadSessions(); paintBeta(); inviteFlow();
+    paintProfile(); paintWishlist(); paintPrefs(); paintRewards(); loadSessions(); paintBeta(); inviteFlow();
     C.enhanceScrollers(); spy();
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }
+  async function paintRewards() {
+    const box = $('#rewardList');
+    if (!box) return;
+    try {
+      const data = await C.api('me/rewards');
+      const rewards = data.rewards || [];
+      box.innerHTML = rewards.length ? rewards.map((r) => {
+        const status = r.status === 'granted' ? 'Granted' : r.status === 'revoked' ? 'Revoked' : 'Pending review';
+        return '<div class="wi"><div style="min-width:0;flex:1"><b>' + esc(r.reward_title) + '</b>' +
+          '<div class="fine">' + esc(r.event_slug) + ' · ' + esc(status) + '</div>' +
+          '<p class="muted" style="margin:6px 0">' + esc(r.reward_description || '') + '</p>' +
+          (r.claim_instructions ? '<p class="fine">' + esc(r.claim_instructions) + '</p>' : '') +
+          (r.game_slug ? '<a href="/games/' + esc(r.game_slug) + '">Open game</a>' : '') +
+          '</div></div>';
+      }).join('') : '<p class="muted">You do not have any event rewards yet. <a href="/events">Explore free events</a>.</p>';
+    } catch (e) { box.innerHTML = '<p class="muted">Rewards could not be loaded right now.</p>'; }
   }
   function paintProfile() {
     const me = C.state.me;

@@ -54,6 +54,10 @@ Every marketing email has a one-click unsubscribe (RFC 8058 `List-Unsubscribe` h
 | `/press` | Press kit page with logos, per-game facts and screenshots, plus `/press/kit.zip` (one-click download) |
 | `/support` | Support the studio with Paystack (Mobile Money and cards), supporters wall, optional goal bar |
 | `/roadmap` | Public roadmap where signed-in players vote on ideas |
+| `/events` | Free community event registration and non-cash rewards |
+| `/creator` | Private creator-owned analytics and referral statistics (enabled by an admin) |
+| `/notifications` | Verify this browser's push subscription and manage daily challenge alerts |
+| `/admin/phase3` | Admin tools for events, reward grants, creator profiles and daily challenges |
 | Game page extras | 3D character viewer (three.js from a CDN, loads only when scrolled to), daily/weekly/all-time leaderboards, comments, beta sign-up, download mirrors |
 | `/account` (also) | Email-code sign-in (no password needed), avatars, beta applications and private downloads, collaborator invite acceptance |
 | Consent and language | Cookie banner on first visit with per-category choices, “What’s new” popup for returning visitors, English / French switch |
@@ -104,3 +108,8 @@ docs/GAME-INTEGRATION.md   Update checks and crash reports from inside the games
 - "Shardfall" and "Project NEXUS" are placeholder working titles and descriptions.
 - Social links, contact emails, "Based in Ghana" and the founder bio/quote.
 - Edit them in **Dashboard → Content**; changes are live immediately.
+
+
+## Phase 3: events, referrals, creators and push notifications
+
+Read [`docs/PHASE3-OPERATIONS.md`](docs/PHASE3-OPERATIONS.md) before enabling these features. Event entry is always free; event rewards are non-cash and are granted to accounts. Referral attribution starts from `/?ref=CODE` links. Creator statistics are private to the associated account. Push notifications remain disabled until VAPID keys and `CRON_SECRET` are configured in the deployment environment.

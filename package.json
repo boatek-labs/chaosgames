@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js && node --check lib/extras.js && node --check public/js/admin.js && node --check public/js/core.js && node --check public/js/i18n.js"
+    "check": "node --check server.js && node --check lib/phase3.js && node --check public/js/phase3-events.js && node --check public/js/phase3-creator.js && node --check public/js/phase3-notifications.js && node --check public/js/phase3-admin.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js && node --check lib/extras.js && node --check public/js/admin.js && node --check public/js/core.js && node --check public/js/i18n.js",
+    "test": "node --test"
   },
   "engines": {
     "node": "22.x"
@@ -15,6 +16,7 @@
   "author": "Gad Ackah / Chaos Games",
   "license": "UNLICENSED",
   "dependencies": {
-    "@vercel/blob": "^2.0.0"
+    "@vercel/blob": "^2.0.0",
+    "web-push": "^3.6.7"
   }
 }
