@@ -258,7 +258,7 @@
     } catch { $('#sessList').innerHTML = ''; }
   }
   $('#outOthers').addEventListener('click', async () => {
-    if (!confirm('Sign out everywhere except this device?')) return;
+    if (!(await C.confirm('Sign out everywhere except this device?', 'Sign out other devices'))) return;
     try { const r = await C.api('auth/signout-others', { method: 'POST', body: {} }); C.toast(r.signedOut ? `Signed out ${r.signedOut} other device${r.signedOut === 1 ? '' : 's'}.` : 'No other devices were signed in.'); loadSessions(); }
     catch (e) { C.toast(e.message); }
   });
