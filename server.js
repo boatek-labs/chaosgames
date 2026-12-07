@@ -772,6 +772,31 @@ async function admin(req, res, url, m, seg, ok) {
       (select count(*)::int from wishlists w where w.user_id=u.id) wishlist from users u order by u.created_at desc limit 500`);
     return send(res, 200, rows);
   }
+  if (m === 'DELETE' && seg[1] === 'users' && seg[2]) {
+    const id = seg[2];
+    if (id === req.staff?.user?.id) throw bad('You cannot delete the account you are currently using.');
+    let mailStatus = 'held';
+    await db.tx(async (q) => {
+      await q('select pg_advisory_xact_lock($1)', [741920262]);
+      const { rows: [target] } = await q('select id, name, email, role from users where id=$1 for update', [id]);
+      if (!target) throw new HttpError(404, 'Account not found.');
+      if (target.role === 'admin') throw bad('Administrator accounts must be managed in the Administrators section.');
+      mailStatus = mailer.configured() ? 'queued' : 'held';
+      await mailer.queue({
+        to: target.email,
+        kind: 'account-deletion',
+        subject: 'Your Chaos Games account has been deleted',
+        intro: [
+          `Hi ${target.name || 'there'},`,
+          'This is to let you know that your Chaos Games account has been deleted by the studio administration team.',
+          'Your account can no longer be used to sign in. If you believe this was a mistake, please contact the Chaos Games team through the official website.'
+        ],
+        outro: ['Thank you for being part of Chaos Games.']
+      });
+      await q('delete from users where id=$1', [id]);
+    });
+    return ok({ deleted: true, noticeStatus: mailStatus });
+  }
   if (m === 'PATCH' && seg[1] === 'users' && seg[2]) {
     const b = await body(); if (!['player', 'admin', 'collaborator'].includes(b.role)) throw bad('Role must be player, collaborator or admin');
     await db.tx(async (q) => {
