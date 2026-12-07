@@ -774,6 +774,13 @@ async function admin(req, res, url, m, seg, ok) {
   }
   if (m === 'PATCH' && seg[1] === 'users' && seg[2]) {
     const b = await body(); if (!['player', 'admin', 'collaborator'].includes(b.role)) throw bad('Role must be player, collaborator or admin');
+    const target = await db.query('select id, role from users where id=$1', [seg[2]]);
+    if (!target.rows[0]) throw new HttpError(404, 'Account not found.');
+    if (target.rows[0].role === 'admin' && b.role !== 'admin') {
+      if (seg[2] === req.staff?.user?.id) throw bad('You cannot remove your own administrator access here.');
+      const { rows: [count] } = await db.query("select count(*)::int as n from users where role='admin'");
+      if (count.n <= 1) throw bad('The last administrator cannot be demoted. Add another administrator first.');
+    }
     await db.query('update users set role=$2 where id=$1', [seg[2], b.role]); return ok();
   }
   if (r === 'GET /audience') {
