@@ -23,7 +23,7 @@ const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
-const ADMIN_EMAILS = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+
 const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'ios'];
 const MAX_UPLOAD = 2 * 1024 ** 3;
@@ -128,7 +128,7 @@ async function isAdmin(req) {
     if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
   }
   const u = await auth.load(req);
-  return Boolean(u && (u.role === 'admin' || (ADMIN_EMAILS.includes(u.email) && u.email_verified_at)));
+  return Boolean(u && u.role === 'admin');
 }
 async function requireAdmin(req) { if (!(await isAdmin(req))) throw new HttpError(401, 'Admin access required'); }
 function rate(req, key, max, windowMs = 60_000) {
@@ -530,7 +530,23 @@ async function account(req, res, m, seg, ok) {
     const hash = await hashPassword(b.password);
     let user;
     try {
-      ({ rows: [user] } = await db.query(`insert into users (email, name, password_hash, newsletter) values ($1,$2,$3,$4) returning *`, [email, name, hash, Boolean(b.newsletter)]));
+      // One-time bootstrap: while holding a transaction-scoped advisory lock,
+      // promote the first account only if no administrator currently exists.
+      // The decision is made exclusively on the server; no client flag can request admin.
+      user = await db.tx(async (q) => {
+        await q('select pg_advisory_xact_lock($1)', [741920261]);
+        const { rows: [created] } = await q(
+          `insert into users (email, name, password_hash, newsletter)
+           values ($1,$2,$3,$4) returning *`,
+          [email, name, hash, Boolean(b.newsletter)]
+        );
+        const { rows: [admins] } = await q(`select count(*)::int as total from users where role='admin'`);
+        if (admins.total === 0) {
+          const { rows: [promoted] } = await q(`update users set role='admin' where id=$1 returning *`, [created.id]);
+          return promoted;
+        }
+        return created;
+      });
     } catch (e) {
       if (e.code === '23505') throw bad('An account with this email already exists.', { errors: { email: 'An account with this email already exists. Try signing in.' } });
       throw e;
@@ -865,7 +881,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 extras = createExtras({ db, auth, mailer, site, rawGame, putContent, findGame, invalidate, isAdmin, rate, salt: async () => { await salt(); return SALT; },
-  unsubLink: (k, id) => unsubLink(k, id), serveBuild, SITE_URL, PUBLIC, PLATFORMS, ADMIN_EMAILS });
+  unsubLink: (k, id) => unsubLink(k, id), serveBuild, SITE_URL, PUBLIC, PLATFORMS });
 
 // Initialize once per warm function instance. Vercel invokes the exported handler;
 // local development keeps the ordinary HTTP listener.
@@ -879,7 +895,7 @@ function logStartup() {
   console.log(`  Admin:    ${SITE_URL}/admin`);
   console.log(`  Database: ${db.cfg.host}/${db.cfg.database}`);
   console.log(`  Email:    ${mailer.configured() ? 'SMTP ' + process.env.SMTP_HOST : 'not configured (emails are held; links print here)'}`);
-  if (!ADMIN_KEY && !ADMIN_EMAILS.length) console.log('  Admin access is not configured.');
+  if (!ADMIN_KEY) console.log('  Admin account: the first successful signup is promoted automatically.');
 }
 async function handler(req, res) {
   try { await ready; server.emit('request', req, res); }
