@@ -164,10 +164,10 @@
     }
   }
 
-  root.addEventListener('click', (event) => {
+  root.addEventListener('click', async (event) => {
     if (event.target.closest('[data-events-retry]')) { load(); return; }
     const cancel = event.target.closest('[data-cancel-reg]');
-    if (!cancel || !window.confirm('Cancel your registration for this event?')) return;
+    if (!cancel || !(await C.confirm('Cancel your registration for this event?', 'Cancel event registration', { confirmLabel: 'Cancel registration', danger: true }))) return;
     cancel.disabled = true;
     api('/api/events/' + encodeURIComponent(cancel.dataset.cancelReg) + '/register', { method: 'DELETE' })
       .then(() => { note('Your registration was cancelled.'); return load(); })
