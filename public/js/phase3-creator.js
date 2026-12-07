@@ -6,15 +6,38 @@
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
   }[c]));
 
+  const pause = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
   async function api(path) {
-    const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store' });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(data.error || 'Could not load creator data.');
-      error.status = response.status;
-      throw error;
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 12000);
+      try {
+        const response = await fetch(path, {
+          credentials: 'same-origin', cache: 'no-store', signal: controller.signal
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const error = new Error(data.error || 'Could not load creator data.');
+          error.status = response.status;
+          if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+            lastError = error;
+            await pause(650);
+            continue;
+          }
+          throw error;
+        }
+        return data;
+      } catch (error) {
+        lastError = error;
+        if (attempt > 0 || (error.status && ![502, 503, 504].includes(error.status))) throw error;
+        await pause(650);
+      } finally {
+        window.clearTimeout(timeout);
+      }
     }
-    return data;
+    throw lastError || new Error('Could not load creator data.');
   }
 
   const stat = (label, value) => `
@@ -24,14 +47,21 @@
     </div>`;
 
   function renderError(error) {
-    const signedOut = error.status === 401 || error.status === 403;
+    const signedOut = error.status === 401;
+    const noAccess = error.status === 403;
+    const title = signedOut ? 'Sign in to view your studio' : noAccess ? 'Creator access is not enabled' : 'Your dashboard could not load';
+    const message = signedOut
+      ? 'Sign in with the account connected to your creator profile.'
+      : noAccess
+        ? 'This account does not currently have an active creator profile. Contact the Chaos Games team if you think this is a mistake.'
+        : 'The service may be temporarily unavailable. Your creator data has not been changed.';
     box.innerHTML = `
       <section class="creator-state" role="alert">
-        <span class="creator-state__eyebrow">${signedOut ? 'Account access' : 'Connection issue'}</span>
-        <h2>${signedOut ? 'Sign in to view your studio' : 'Your dashboard could not load'}</h2>
-        <p>${esc(signedOut ? 'Sign in with the account connected to your creator profile.' : 'The service may be temporarily unavailable. Your creator data has not been changed.')}</p>
+        <span class="creator-state__eyebrow">${signedOut || noAccess ? 'Account access' : 'Connection issue'}</span>
+        <h2>${title}</h2>
+        <p>${esc(message)}</p>
         <div class="creator-state__actions">
-          ${signedOut ? '<a class="btn btn--ink" href="/account">Sign in</a>' : '<button class="btn btn--ink" id="retryCreator" type="button">Try again</button>'}
+          ${signedOut ? '<a class="btn btn--ink" href="/account">Sign in</a>' : noAccess ? '' : '<button class="btn btn--ink" id="retryCreator" type="button">Try again</button>'}
         </div>
       </section>`;
     const retry = document.getElementById('retryCreator');
