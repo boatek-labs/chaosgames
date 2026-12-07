@@ -197,8 +197,17 @@
     }
   });
 
-  // Refresh date-based open/closed labels as time passes, and when a player returns to the tab.
+  // Refresh date-based labels periodically, but never erase a registration form being edited.
+  const hasUnsavedRegistration = () => Array.from(root.querySelectorAll('form[data-register]')).some((form) =>
+    form.dataset.dirty === '1' || form.contains(document.activeElement)
+  );
+  root.addEventListener('input', (event) => {
+    const form = event.target.closest('form[data-register]');
+    if (form) form.dataset.dirty = '1';
+  });
   load();
-  window.setInterval(() => { if (!document.hidden) load(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  window.setInterval(() => { if (!document.hidden && !hasUnsavedRegistration()) load(); }, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !hasUnsavedRegistration()) load();
+  });
 })();
