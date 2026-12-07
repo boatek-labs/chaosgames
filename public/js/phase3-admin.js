@@ -155,6 +155,8 @@
     const post = document.getElementById('creatorPostId');
     creator.innerHTML = '<option value="">Not assigned</option>' + (data.creators || []).map((item) =>
       '<option value="' + esc(item.user_id) + '">' + esc(item.display_name) + ' (@' + esc(item.handle) + ')</option>').join('');
+    const status = document.querySelector('#creatorContentForm .msg');
+    if (status) { status.textContent = ''; status.classList.remove('is-error'); }
     post.innerHTML = '<option value="">Choose a devlog</option>' + (data.posts || []).map((item) =>
       '<option value="' + esc(item.id) + '" data-owner="' + esc(item.owner_id || '') + '">' +
       esc(item.title || item.id) + '</option>').join('');
