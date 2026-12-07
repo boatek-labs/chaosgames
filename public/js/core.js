@@ -98,8 +98,8 @@
   /* ---------- API ---------- */
   async function api(path, { method = 'GET', body, raw } = {}) {
     const r = await fetch('/api/' + path, {
-      method, credentials: 'same-origin',
-      headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'x-cg': '1' },
+      method, credentials: 'same-origin', cache: 'no-store',
+      headers: method === 'GET' ? { 'Cache-Control': 'no-cache' } : { 'Content-Type': 'application/json', 'x-cg': '1' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (raw) return r;
@@ -112,6 +112,40 @@
   const state = { site: null, me: null, wishlist: new Set() };
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn(state));
+
+  // Revalidate the HttpOnly session independently of the public site payload.
+  // This keeps every page in sync even when it was opened before sign-in.
+  let sessionCheckAt = 0;
+  let sessionCheck = null;
+  async function refreshSession(force = false) {
+    if (sessionCheck && !force) return sessionCheck;
+    if (!force && Date.now() - sessionCheckAt < 4000) return state.me;
+    sessionCheckAt = Date.now();
+    sessionCheck = (async () => {
+      try {
+        const result = await api('me');
+        state.me = result.me || null;
+        state.wishlist = new Set(result.wishlist || []);
+        renderAccountChip();
+        emit();
+        return state.me;
+      } catch (error) {
+        if (error.status === 401) {
+          state.me = null;
+          state.wishlist = new Set();
+          renderAccountChip();
+          emit();
+          return null;
+        }
+        // A temporary network/database failure must not erase a known session.
+        console.warn('[Chaos Games] Session check failed:', error);
+        return state.me;
+      } finally {
+        sessionCheck = null;
+      }
+    })();
+    return sessionCheck;
+  }
 
   function toast(msg) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = msg; t.classList.add('is-on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('is-on'), 3000); }
 
@@ -575,12 +609,30 @@
       }
       if (!s || !Array.isArray(s.games) || !s.studio) throw lastError || new Error('The site data is unavailable.');
       state.site = s; state.me = s.me || null;
-      if (state.me) { state.wishlist = new Set(s.wishlist || []); }
+      state.wishlist = new Set(s.wishlist || []);
+      // /api/me is the authoritative session check; /api/site also supplies
+      // public content and may be loaded by pages with different startup paths.
+      await refreshSession(true);
     } catch (e) { console.error(e); toast('Could not load the latest data. Check your connection.'); }
     fillChrome(); paintLangs(); track(); consentBar(); whatsNew();
     return state;
   })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+  let focusSessionAt = 0;
+  const checkOnReturn = () => {
+    if (document.visibilityState !== 'visible' || Date.now() - focusSessionAt < 4000) return;
+    focusSessionAt = Date.now();
+    refreshSession(true);
+  };
+  addEventListener('focus', checkOnReturn);
+  document.addEventListener('visibilitychange', checkOnReturn);
+  addEventListener('storage', (event) => {
+    if (event.key === 'cg-session-updated') refreshSession(true);
+  });
+  const announceSessionChange = () => {
+    try { localStorage.setItem('cg-session-updated', String(Date.now())); } catch { /* storage may be unavailable */ }
+  };
 
   /* ---------- Lite mode ---------- */
   const lite = {
@@ -613,7 +665,7 @@
   const referralCode = new URLSearchParams(location.search).get('ref');
   if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
-  window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
+  window.Chaos = { lite, $, $, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
     PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();
