@@ -221,7 +221,7 @@ async function servePage(req, res, pathname) {
     return serveFile(req, res, path.join(PUBLIC, 'index.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
       title: 'Chaos Games: Dream / Create / Play', url: SITE_URL + '/',
       description: 'Chaos Games is an independent game studio by Gad Ackah. Download our games for Android, Windows and Linux, wishlist upcoming titles and join the team.',
-      jsonld: { '@context': 'https://schema.org', '@type': 'Organization', name: 'Chaos Games', url: SITE_URL, logo: SITE_URL + '/assets/icon-512.png', founder: { '@type': 'Person', name: s.studio.founder } },
+      jsonld: { '@context': 'https://schema.org', '@type': 'Organization', name: 'Chaos Games', url: SITE_URL, logo: SITE_URL + '/assets/icon-512.png', founder: { '@type': 'Person', name: s.studio.founder || 'Gad Ackah' }, creator: [{ '@type': 'Person', name: 'Gad Ackah', jobTitle: 'Founder & Lead Developer' }, { '@type': 'Person', name: 'Foster Boateng', jobTitle: 'Website Developer', worksFor: { '@type': 'Organization', name: 'Boatek Labs' } }, { '@type': 'Organization', name: 'Boatek Labs' }] },
     })) });
   }
   if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
@@ -242,13 +242,26 @@ async function servePage(req, res, pathname) {
     })) });
   }
   if (pathname === '/sitemap.xml') {
-    const urls = ['/', '/account', '/privacy', '/terms', '/cookies', ...s.games.map((g) => `/games/${g.slug}`), ...s.posts.map((p) => `/devlog/${p.id}`)];
-    res.writeHead(200, { 'Content-Type': MIME['.xml'] });
-    return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${SITE_URL}${u}</loc></url>`).join('')}</urlset>`);
+    const today = new Date().toISOString().slice(0, 10);
+    const urls = [
+      { path: '/', priority: '1.0', changefreq: 'weekly', lastmod: today },
+      { path: '/team', priority: '0.8', changefreq: 'monthly', lastmod: today },
+      { path: '/press', priority: '0.7', changefreq: 'monthly', lastmod: today },
+      { path: '/support', priority: '0.6', changefreq: 'monthly', lastmod: today },
+      { path: '/roadmap', priority: '0.6', changefreq: 'weekly', lastmod: today },
+      { path: '/privacy', priority: '0.3', changefreq: 'yearly', lastmod: today },
+      { path: '/terms', priority: '0.3', changefreq: 'yearly', lastmod: today },
+      { path: '/cookies', priority: '0.2', changefreq: 'yearly', lastmod: today },
+      ...s.games.map((g) => ({ path: `/games/${g.slug}`, priority: g.status === 'released' ? '0.9' : '0.7', changefreq: 'weekly', lastmod: g.updatedAt || g.releaseDate || today })),
+      ...s.posts.map((p) => ({ path: `/devlog/${p.id}`, priority: '0.6', changefreq: 'monthly', lastmod: p.updatedAt || p.date || today })),
+    ];
+    const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc><lastmod>${String(u.lastmod).slice(0,10)}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('');
+    res.writeHead(200, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=3600' });
+    return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${xml}</urlset>`);
   }
   if (pathname === '/robots.txt') {
-    res.writeHead(200, { 'Content-Type': MIME['.txt'] });
-    return res.end(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+    res.writeHead(200, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=86400' });
+    return res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account\nDisallow: /reset-password\nDisallow: /verify-email\nDisallow: /confirm-alert\nDisallow: /confirm-news\nDisallow: /unsubscribe\nDisallow: /support/thanks\n\nUser-agent: Googlebot\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account\nDisallow: /reset-password\nDisallow: /verify-email\nDisallow: /confirm-alert\nDisallow: /confirm-news\nDisallow: /unsubscribe\nDisallow: /support/thanks\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
   }
   return null;
 }
