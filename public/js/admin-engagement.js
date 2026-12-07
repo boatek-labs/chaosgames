@@ -3,6 +3,7 @@
   const app = document.getElementById('engAdmin');
   if (!gate || !app) return;
 
+  const C = window.Chaos;
   const KEY = sessionStorage.getItem('cg-admin') || '';
   const esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -348,19 +349,19 @@
       if (draw) {
         let body = { mode: draw.dataset.mode };
         if (draw.dataset.mode === 'leaderboard') {
-          const game = window.prompt('Game slug whose leaderboard decides the winners (scores during the event window count):', '');
+          const game = await C.prompt('Game slug whose leaderboard decides the winners (scores during the event window count):', '', 'Choose leaderboard game', 'Game slug');
           if (!game) return;
           body.game = game.trim();
         }
-        if (!window.confirm('Run the ' + (draw.dataset.mode === 'random' ? 'random draw' : 'top-scores draw') + ' and create pending rewards for the winners?')) return;
+        if (!(await C.confirm('Run the ' + (draw.dataset.mode === 'random' ? 'random draw' : 'top-scores draw') + ' and create pending rewards for the winners?', 'Run event draw', { confirmLabel: 'Run draw' }))) return;
         busy(draw, true);
         const result = await A('events/' + encodeURIComponent(draw.dataset.draw) + '/draw', 'POST', body);
-        window.alert('Winners: ' + (result.picked || []).map((p) => p.inGameName).join(', '));
+        await C.alert('Winners: ' + ((result.picked || []).map((p) => p.inGameName).join(', ') || 'No winners were selected.'), 'Event draw complete');
         await loadEvents();
         await showRegistrations(draw.dataset.draw);
       }
       if (winner) {
-        if (!window.confirm('Select this participant as a winner and create their pending reward?')) return;
+        if (!(await C.confirm('Select this participant as a winner and create their pending reward?', 'Select event winner', { confirmLabel: 'Select winner' }))) return;
         busy(winner, true);
         await A('events/' + encodeURIComponent(winner.dataset.winner) + '/registrations/' +
           encodeURIComponent(winner.dataset.user), 'PATCH', { status: 'winner' });
@@ -368,15 +369,15 @@
         await showRegistrations(winner.dataset.winner);
       }
       if (grant) {
-        if (!window.confirm('Grant this non-cash reward to the account?')) return;
+        if (!(await C.confirm('Grant this non-cash reward to the account?', 'Grant reward', { confirmLabel: 'Grant reward' }))) return;
         busy(grant, true);
         const result = await A('events/' + encodeURIComponent(grant.dataset.grant) + '/rewards/' +
           encodeURIComponent(grant.dataset.award) + '/grant', 'POST', {});
         await showRegistrations(grant.dataset.grant);
-        if (result.emailStatus === 'held') window.alert('Reward granted. Email delivery is not configured, so no email was queued.');
+        if (result.emailStatus === 'held') await C.alert('Reward granted. Email delivery is not configured, so no email was queued.', 'Reward granted');
       }
       if (revoke) {
-        if (!window.confirm('Revoke this granted reward? The account will lose this entitlement.')) return;
+        if (!(await C.confirm('Revoke this granted reward? The account will lose this entitlement.', 'Revoke reward', { confirmLabel: 'Revoke reward', danger: true }))) return;
         busy(revoke, true);
         await A('events/' + encodeURIComponent(revoke.dataset.revoke) + '/rewards/' +
           encodeURIComponent(revoke.dataset.award) + '/revoke', 'POST', { note: 'Revoked by administrator' });
@@ -388,13 +389,13 @@
         await Promise.all([loadCreators(), loadCreatorContent()]);
       }
       if (removeChallenge) {
-        if (!window.confirm('Delete this scheduled daily challenge?')) return;
+        if (!(await C.confirm('Delete this scheduled daily challenge?', 'Delete daily challenge', { confirmLabel: 'Delete challenge', danger: true }))) return;
         busy(removeChallenge, true);
         await A('challenges/' + encodeURIComponent(removeChallenge.dataset.delChallenge), 'DELETE');
         await loadChallenges();
       }
     } catch (error) {
-      window.alert(error.message || 'The action could not be completed.');
+      await C.alert(error.message || 'The action could not be completed.', 'Action failed');
     } finally {
       busy(target, false);
     }
