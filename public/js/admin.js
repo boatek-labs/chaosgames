@@ -200,7 +200,7 @@
         <div class="item">
           <div class="admin-add__fields" style="grid-template-columns:minmax(0,1fr) auto">
             <div class="field"><label for="userSearch">Search accounts</label><input id="userSearch" type="search" placeholder="Search by name or email"></div>
-            <span class="fine">${rows.length} most recently created accounts shown</span>
+            <span class="fine">Sorted by newest account creation date</span>
           </div>
           <div class="hwrap"><div class="admin-scroll" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Email status</th><th>Wishlist</th><th>Created</th><th>Last sign-in</th><th>Role</th><th>Action</th></tr></thead><tbody id="userRows">${renderRows(rows)}</tbody></table></div></div>
           <p class="fine" id="userEmpty" hidden>No accounts match that search.</p>
