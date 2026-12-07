@@ -228,7 +228,7 @@
     {
       "id": "3d-animator",
       "title": "3D Character Animator",
-      "type": "Remote · Contract / Rev-share",
+      "type": "Remote · Volunteer",
       "level": "Mid / Senior",
       "open": true,
       "summary": "Bring our runners and heroes to life: runs, jumps, attacks, idles and personality.",
@@ -251,13 +251,12 @@
       "niceToHave": [
         "Unity or Godot animation workflow",
         "Experience with mobile performance limits"
-      ],
-      "compensation": "Paid per animation set or revenue share, agreed up front"
+      ]
     },
     {
       "id": "rigging-artist",
       "title": "Rigging Artist / Character TD",
-      "type": "Remote · Contract / Rev-share",
+      "type": "Remote · Volunteer",
       "level": "Mid",
       "open": true,
       "summary": "Build clean, animator-friendly rigs with IK/FK, facial controls and prop attachments.",
@@ -280,13 +279,12 @@
       "niceToHave": [
         "Scripting (Python) for rig tools",
         "Engine export (FBX/glTF) experience"
-      ],
-      "compensation": "Paid per rig or revenue share, agreed up front"
+      ]
     },
     {
       "id": "3d-modeler",
       "title": "3D Character & Prop Modeler",
-      "type": "Remote · Contract",
+      "type": "Remote · Volunteer",
       "level": "Junior / Mid",
       "open": true,
       "summary": "Model stylised, low-to-mid poly characters and props that look great on phones.",
@@ -308,13 +306,12 @@
       "niceToHave": [
         "Hand-painted texturing",
         "Substance Painter"
-      ],
-      "compensation": "Paid per asset"
+      ]
     },
     {
       "id": "vfx-artist",
       "title": "Technical Artist / VFX",
-      "type": "Remote · Part-time",
+      "type": "Remote · Volunteer",
       "level": "Mid",
       "open": true,
       "summary": "Shaders, particles and the glitch-energy look that makes a Chaos Games title feel like one.",
@@ -333,13 +330,12 @@
       ],
       "niceToHave": [
         "Unity VFX Graph or Godot shaders"
-      ],
-      "compensation": "Paid per effect pack or part-time contract"
+      ]
     },
     {
       "id": "concept-artist",
       "title": "Concept Artist",
-      "type": "Remote · Freelance",
+      "type": "Remote · Volunteer",
       "level": "Any",
       "open": true,
       "summary": "Characters, environments and key art for upcoming games.",
@@ -356,13 +352,12 @@
       ],
       "niceToHave": [
         "Experience designing for 3D production"
-      ],
-      "compensation": "Paid per piece"
+      ]
     },
     {
       "id": "sound-designer",
       "title": "Sound Designer / Composer",
-      "type": "Remote · Freelance",
+      "type": "Remote · Volunteer",
       "level": "Any",
       "open": false,
       "summary": "SFX and music that hit as hard as the gameplay.",
@@ -379,8 +374,7 @@
       ],
       "niceToHave": [
         "FMOD or Wwise"
-      ],
-      "compensation": "Paid per project"
+      ]
     }
   ],
   "posts": [
@@ -441,19 +435,19 @@
   "hiringSteps": [
     {
       "t": "Apply",
-      "d": "Send your portfolio or showreel with the form below. Takes about 5 minutes."
+      "d": "Send your portfolio or showreel with the form below. Applying is free and takes about 5 minutes."
     },
     {
       "t": "Review",
-      "d": "Gad reviews every application and replies within about a week."
+      "d": "Gad reviews applications and replies by email, usually within about a week."
     },
     {
-      "t": "Short task",
-      "d": "For some roles, a small paid or clearly scoped test that reflects real work."
+      "t": "Get to know each other",
+      "d": "We may invite you to a short conversation or an optional sample exercise. We will not ask you to complete unpaid production work for the game as an application test."
     },
     {
-      "t": "Chat & onboard",
-      "d": "A call to agree scope, credit and payment, then you're on the team."
+      "t": "Decide together",
+      "d": "If it feels like a good fit, we will discuss the voluntary role, expectations, time commitment and credits before you decide whether to join."
     }
   ]
 }
