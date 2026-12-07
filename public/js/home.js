@@ -3,18 +3,50 @@
   const C = window.Chaos; const { $, $$, esc, icon } = C;
   let filter = 'all';
 
-  ChaosArt.plexus($('#plexus'));
+  // Decorative canvas effects must never prevent real page content from rendering.
+  try { window.ChaosArt?.plexus?.($('#plexus')); } catch (error) { console.warn('[home] Hero artwork unavailable:', error); }
 
   C.ready.then(({ site }) => {
-    if (!site) return;
-    renderHero(site); renderSpotlight(site); renderGames(site); renderDownloads(site); renderUpcoming(site);
-    renderStudio(site); renderCareers(site); renderPosts(site); renderReport(site);
-    C.enhanceScrollers(); C.observeReveal();
+    if (!site || !Array.isArray(site.games)) {
+      showHomeLoadError('The studio information could not be loaded. Check your connection and refresh.');
+      return;
+    }
+    const sections = [
+      ['hero', renderHero], ['spotlight', renderSpotlight], ['games', renderGames],
+      ['downloads', renderDownloads], ['upcoming', renderUpcoming], ['studio', renderStudio],
+      ['careers', renderCareers], ['devlog', renderPosts], ['support', renderReport]
+    ];
+    for (const [name, render] of sections) {
+      try { render(site); }
+      catch (error) {
+        console.error('[home] Section failed:', name, error);
+        showSectionError(name, error);
+      }
+    }
+    try { C.enhanceScrollers(); C.observeReveal(); } catch (error) { console.warn('[home] Enhancement failed:', error); }
     setInterval(tickCountdowns, 1000);
-    // honour deep links after content exists
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
-    let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => paintFounder(site), 250); });
+    let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { try { paintFounder(site); } catch (error) { console.warn(error); } }, 250); });
+  }).catch((error) => {
+    console.error('[home] Page initialisation failed:', error);
+    showHomeLoadError('Chaos Games could not load right now. Please refresh in a moment.');
   });
+
+  function showHomeLoadError(message) {
+    const target = $('#gameGrid');
+    if (target && !target.children.length) target.innerHTML = '<p class="empty" role="status">' + esc(message) + '</p>';
+    const next = $('#floatNext small'); if (next && next.textContent.trim() === 'Loading…') next.textContent = 'Updates coming soon';
+    $('#heroStats [data-count]').forEach((el) => { if (el.textContent.trim() === '–') el.textContent = '—'; });
+  }
+  function showSectionError(name, error) {
+    const targets = {
+      games: '#gameGrid', downloads: '#dlList', upcoming: '#upcomingList',
+      careers: '#roleList', devlog: '#postList', support: '#knownIssues'
+    };
+    const target = $(targets[name] || '');
+    if (target && !target.children.length) target.innerHTML = '<p class="empty" role="status">This section could not load. Please refresh the page.</p>';
+    console.warn('[home] ' + name + ' section needs attention:', error);
+  }
 
   /* ---------- hero ---------- */
   function renderHero(s) {
@@ -34,6 +66,21 @@
     const line = words.map((w) => `<span>${esc(w)}</span><i>✦</i>`).join('');
     $('#ticker').innerHTML = line + line;
   }
+  // If uploaded key art is missing or its URL fails, use the same deterministic artwork as the canvas fallback.
+  document.addEventListener('error', (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.classList.contains('cover') || img.dataset.fallbackApplied) return;
+    img.dataset.fallbackApplied = '1';
+    const gameLink = img.closest('a');
+    const game = C.state.site?.games.find((item) => gameLink?.getAttribute('href') === '/games/' + item.slug);
+    const canvas = document.createElement('canvas');
+    canvas.className = img.className;
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.dataset.art = game?.slug || 'chaos';
+    img.replaceWith(canvas);
+    if (game) C.paintArt(canvas.parentElement || document);
+  }, true);
+
   function countUp(el, to) {
     if (!to) { el.textContent = '0'; return; }
     const t0 = performance.now();
