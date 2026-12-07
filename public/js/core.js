@@ -137,7 +137,7 @@
   };
 
   /* ---------- header, mobile menu, footer ---------- */
-  const LINKS = [['Games', '/#games'], ['Downloads', '/#downloads'], ['Upcoming', '/#upcoming'], ['Roadmap', '/roadmap'], ['Team', '/team'], ['Careers', '/#careers'], ['Devlog', '/#devlog'], ['Help', '/#report']];
+  const LINKS = [['Games', '/#games'], ['Downloads', '/#downloads'], ['Upcoming', '/#upcoming'], ['Events', '/events'], ['Roadmap', '/roadmap'], ['Team', '/team'], ['Careers', '/#careers'], ['Devlog', '/#devlog'], ['Help', '/#report']];
   function renderChrome() {
     const head = $('#siteHeader'); const foot = $('#siteFooter');
     if (head) head.outerHTML = `
@@ -595,6 +595,9 @@
     });
     ready.then(() => lite.set(lite.on));
   })();
+
+  const referralCode = new URLSearchParams(location.search).get('ref');
+  if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
   window.Chaos = { lite, $, $, esc, icon, store, api, state, ready, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
     PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, wireForm, setErrors, setMsg,

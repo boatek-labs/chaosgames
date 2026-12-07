@@ -4,5 +4,11 @@
     "server.js": {
       "includeFiles": "{lib/**/*.sql,data/seed.json,public/**/*}"
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/daily-challenge",
+      "schedule": "0 12 * * *"
+    }
+  ]
 }

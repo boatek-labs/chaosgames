@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" class="no-js"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f4f6"><title>Events &amp; creators · Chaos Games</title><link rel="icon" href="/assets/icon-192.png">
+<link rel="stylesheet" href="/css/style.css"><style>
+.phase-admin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px}
+.phase-box{border:1px solid var(--line);border-radius:16px;padding:20px}.phase-box h2{font-size:1.2rem;margin-top:0}
+.phase-box form{display:grid;gap:10px}.phase-box label{display:grid;gap:5px}.phase-box input,.phase-box textarea,.phase-box select{width:100%}
+.phase-list{display:grid;gap:10px;margin-top:16px}.phase-row{padding:12px;border:1px solid var(--line);border-radius:10px}
+.phase-row__head{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.phase-detail{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.phase-detail button{margin:4px}.phase-help{font-size:.86rem;color:var(--muted)}
+</style></head><body data-page="admin"><a class="skip" href="#main">Skip to content</a><div id="siteHeader" data-solid="1"></div>
+<main id="main" class="article pg"><div class="wrap"><header class="pg__head"><span class="eyebrow">Studio tools</span><h1>Events, creators &amp; challenges</h1>
+<p class="muted">Manage free events, grant non-cash account rewards, assign creator profiles and schedule daily challenge alerts.</p>
+<p><a href="/admin">← Back to studio dashboard</a></p></header>
+<div id="phaseGate" class="phase-box"><p>Checking administrator access…</p><a href="/admin">Open the studio dashboard</a></div>
+<div id="phaseAdmin" hidden>
+<div class="phase-admin">
+<section class="phase-box"><h2>Create a free event</h2><form id="eventForm">
+<label>Event title<input name="title" maxlength="120" required></label><label>Short summary<input name="summary" maxlength="240"></label>
+<label>Description<textarea name="description" maxlength="4000" rows="3"></textarea></label>
+<label>Status<select name="status"><option value="draft">Draft</option><option value="open">Open registration</option><option value="closed">Closed</option></select></label>
+<label>Registration opens<input name="registrationOpensAt" type="datetime-local"></label><label>Registration closes<input name="registrationClosesAt" type="datetime-local"></label>
+<label>Event starts<input name="startsAt" type="datetime-local"></label><label>Event ends<input name="endsAt" type="datetime-local"></label>
+<label>Maximum participants (optional)<input name="maxParticipants" type="number" min="1" max="50000"></label><label>Number of winners<input name="winnerCount" type="number" min="1" max="50" value="1"></label>
+<h3>Non-cash reward</h3><label>Reward type<select name="rewardType"><option value="premium_feature">Game-specific premium feature</option><option value="full_game_access">Full game access</option><option value="custom">Custom reward</option></select></label>
+<label>Reward title<input name="rewardTitle" maxlength="120" required></label><label>Game (required for game rewards)<select name="rewardGame" id="rewardGame"></select></label>
+<label>Feature code (premium feature only)<input name="rewardFeature" maxlength="100"></label>
+<label>Reward description<textarea name="rewardDescription" rows="2" maxlength="1000" required></textarea></label>
+<label>Claim instructions<textarea name="rewardInstructions" rows="2" maxlength="1500"></textarea></label>
+<button class="btn btn--ink" type="submit">Create event</button><div class="msg" role="status"></div></form></section>
+<section class="phase-box"><h2>Events &amp; registrations</h2><p class="phase-help">Mark winners after checking results. This creates a pending reward; an administrator must grant it separately.</p><div id="adminEvents" class="phase-list">Loading…</div></section>
+<section class="phase-box"><h2>Creator profiles</h2><form id="creatorForm">
+<label>Existing account email<input name="email" type="email" required></label><label>Public handle<input name="handle" maxlength="40"></label>
+<label>Display name<input name="displayName" maxlength="80"></label><label>Title<input name="title" maxlength="80"></label>
+<label>Bio<textarea name="bio" rows="2" maxlength="700"></textarea></label><label>Assigned game slugs (comma separated)<input name="games" placeholder="skyline-rush, other-game"></label>
+<button class="btn btn--ink" type="submit">Save creator profile</button><div class="msg" role="status"></div></form>
+<div id="adminCreators" class="phase-list">Loading…</div></section>
+<section class="phase-box"><h2>Daily challenge notifications</h2><p class="phase-help">Schedule a challenge for its calendar date. At 12:00 UTC, verified devices with challenge alerts enabled will receive it.</p>
+<form id="challengeForm"><label>Date<input name="date" type="date" required></label><label>Notification title<input name="title" maxlength="120" required></label>
+<label>Message<textarea name="body" rows="2" maxlength="500" required></textarea></label><label>Open this site path<input name="url" value="/events" maxlength="500"></label>
+<label><span><input type="checkbox" name="active" checked> Active for delivery</span></label><button class="btn btn--ink" type="submit">Schedule challenge</button><div class="msg" role="status"></div></form>
+<div id="pushStats" class="phase-list">Loading notification stats…</div><div id="adminChallenges" class="phase-list"></div></section>
+</div></div></div></main><div id="siteFooter"></div>
+<script src="/js/art.js"></script><script src="/js/core.js"></script><script src="/js/phase3-admin.js"></script></body></html>

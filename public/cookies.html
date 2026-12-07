@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Cookie Policy · Chaos Games</title>
-  <meta name="description" content="The one cookie Chaos Games uses and what we store in your browser.">
+  <meta name="description" content="The essential cookies and browser storage Chaos Games uses.">
   <meta name="theme-color" content="#f4f4f6">
   <link rel="icon" href="/assets/icon-192.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -22,12 +22,12 @@
         <span style="display:block;margin-top:14px;font-size:.85rem" class="muted">Also: <a href="/privacy" style="display:inline;text-decoration:underline">Privacy</a> · <a href="/terms" style="display:inline;text-decoration:underline">Terms</a></span></nav>
       <article class="prose">
         <h1>Cookie Policy</h1>
-        <p class="muted">Last updated 4 December 2026</p>
+        <p class="muted">Last updated 7 December 2026</p>
         <div class="msg msg--info" style="margin:0 0 1.4em">This is a plain-language starting template prepared for Chaos Games. It is not legal advice and should be reviewed by a qualified lawyer before the site goes live.</div>
-        <p>Short version: we use <b>one essential cookie</b>, and only when you sign in. No advertising or tracking cookies, and no cookie banner needed to opt out of them, because there aren't any.</p>
+        <p>We use an essential sign-in cookie when you sign in and a short-lived referral-attribution cookie only when you visit a referral link. Neither is an advertising cookie. Referral attribution is used to credit an account sign-up and is not used to build an advertising profile.</p>
 <h2 id="the-cookie">The cookie</h2>
 <div class="tablewrap"><table><thead><tr><th>Name</th><th>Purpose</th><th>Duration</th></tr></thead><tbody>
-    <tr><td><code>cg_sid</code></td><td>Keeps you signed in. HttpOnly (scripts can't read it), SameSite=Lax, Secure on HTTPS. Only a hash of it is stored on our server.</td><td>30 days, renewed while you use the site. Removed when you sign out</td></tr></tbody></table></div>
+    <tr><td><code>cg_sid</code></td><td>Keeps you signed in. HttpOnly (scripts can't read it), SameSite=Lax, Secure on HTTPS. Only a hash of it is stored on our server.</td><td>30 days, renewed while you use the site. Removed when you sign out</td></tr><tr><td><code>cg_ref</code></td><td>Temporarily remembers the referral code that brought you to the site, so an account created in the same browser can be attributed. HttpOnly, SameSite=Lax, Secure on HTTPS.</td><td>Up to 30 days, or until the first account sign-up attempt completes</td></tr></tbody></table></div>
 <h2 id="your-choices">Your choices</h2>
 <p>On your first visit we ask what you are happy with. <b>Essential</b> (the sign-in cookie) is always on. You can separately allow <b>preferences</b>, <b>anonymous statistics</b> and <b>embedded media</b>. Change your mind any time with “Cookie settings” in the footer. Your choice is saved in your browser as <code>cg-consent</code>.</p>
 <h2 id="browser-storage">Browser storage</h2>
@@ -40,7 +40,7 @@
     <tr><td><code>cg-admin</code> (session storage)</td><td>Admin dashboard only: remembers the admin key until the tab is closed</td></tr></tbody></table></div>
 <h2 id="analytics-without-cookies">Analytics without cookies</h2>
 <p>If you allow anonymous statistics, we count page views without cookies or fingerprinting. Download counts are kept either way, because they are part of serving the file. Unique visitors are estimated with a one-way hash that changes every day, so you can't be followed from one day to the next.</p>
-<h2 id="third-parties">Third parties</h2>
+<h2 id="notifications-and-referrals">Notifications and referrals</h2><p>Referral links use the <code>cg_ref</code> cookie described above. Browser push notifications use your browser's service worker and permission system; the push subscription is stored on our server against your account so daily challenge alerts can be delivered. You can turn notifications off from <a href="/notifications">notification settings</a>. Push subscriptions are not browser cookies.</p><h2 id="third-parties">Third parties</h2>
 <p>Google Fonts may receive your IP address when loading typefaces. YouTube trailers load only if you allow embedded media, and only when you press play, in privacy-enhanced mode. YouTube may then set its own cookies under its own policy.</p>
 <h2 id="managing-it">Managing it</h2>
 <p>You can clear cookies and site data in your browser settings at any time. Doing so signs you out and clears your local wishlist. See the <a href="/privacy">Privacy Policy</a> for more.</p>

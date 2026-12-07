@@ -276,7 +276,7 @@ async function serveStatic(req, res, pathname) {
   const handled = await servePage(req, res, pathname);
   if (handled !== null) return;
   let rel = decodeURIComponent(pathname);
-  const pretty = { '/account': 'account.html', '/reset-password': 'account.html', '/admin': 'admin.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/cookies': 'cookies.html',
+  const pretty = { '/account': 'account.html', '/reset-password': 'account.html', '/admin': 'admin.html', '/admin/phase3': 'admin-phase3.html', '/events': 'events.html', '/creator': 'creator.html', '/notifications': 'notifications.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/cookies': 'cookies.html',
     '/team': 'team.html', '/press': 'press.html', '/support': 'support.html', '/support/thanks': 'support.html', '/roadmap': 'roadmap.html' };
   if (pretty[rel.replace(/\/$/, '')]) rel = '/' + pretty[rel.replace(/\/$/, '')];
   const file = path.normalize(path.join(PUBLIC, rel));
@@ -574,6 +574,7 @@ async function account(req, res, m, seg, ok) {
       throw e;
     }
     await auth.createSession(res, req, user.id);
+    await extras.onSignup(user.id, req, res);
     await mergeLocalWishlist(user.id, b.wishlist);
     await sendVerification(user);
     return ok({ me: publicUser(user) });
@@ -864,9 +865,11 @@ async function admin(req, res, url, m, seg, ok) {
   if (r === 'POST /post') {
     const b = await body(); extras.can(req.staff, 'devlog', b.game); if (!clean(b.title) || !clean(b.body)) throw bad('Title and body are required');
     const id = b.id ? slugify(b.id) : slugify(b.title).slice(0, 60) || token(6);
-    const isNew = !(await site()).posts.some((x) => x.id === id);
+    const previousPost = (await site()).posts.find((x) => x.id === id);
+    const isNew = !previousPost;
     const post = { id, date: b.date || new Date().toISOString().slice(0, 10), title: clean(b.title, 160), tag: clean(b.tag, 30),
-      game: clean(b.game, 80), body: clean(b.body, 20000), author: clean(b.author || req.staff?.user?.name || 'Gad Ackah', 80), cover: clean(b.cover, 300) };
+      game: clean(b.game, 80), body: clean(b.body, 20000), author: clean(b.author || req.staff?.user?.name || 'Gad Ackah', 80), cover: clean(b.cover, 300),
+      createdByUserId: previousPost?.createdByUserId || req.staff?.user?.id || null };
     await putContent('post', id, post);
     if (isNew) extras.onPost(post);
     return ok({ id });
@@ -894,6 +897,7 @@ async function landings(req, res, url) {
     const row = await auth.useToken(t, 'verify');
     if (!row) return notice(res, 'Link expired', 'This verification link is invalid or was already used. Sign in and request a new one from your account page.', { href: '/account', label: 'Go to my account' }, 400);
     await db.query('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [row.user_id]);
+    await extras.onVerified(row.user_id);
     res.writeHead(302, { Location: '/account?verified=1' }); res.end(); return true;
   }
   if (p === '/confirm-alert') {
