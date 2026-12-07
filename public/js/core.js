@@ -559,7 +559,21 @@
   renderChrome(); wireNav();
   const ready = (async () => {
     try {
-      const s = await api('site');
+      // Neon may briefly reject the first request while a serverless instance
+      // wakes or the database pool reconnects. Retry the public site payload
+      // before falling back to the empty/offline state.
+      let s, lastError;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          s = await api('site');
+          if (s && Array.isArray(s.games) && s.studio) break;
+          throw new Error('The site response was incomplete.');
+        } catch (error) {
+          lastError = error;
+          if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+        }
+      }
+      if (!s || !Array.isArray(s.games) || !s.studio) throw lastError || new Error('The site data is unavailable.');
       state.site = s; state.me = s.me || null;
       if (state.me) { state.wishlist = new Set(s.wishlist || []); }
     } catch (e) { console.error(e); toast('Could not load the latest data. Check your connection.'); }
