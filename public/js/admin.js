@@ -431,7 +431,7 @@
         if (e.target.closest('#fmt')) { const t = $('#jsonForm textarea'); try { t.value = JSON.stringify(JSON.parse(t.value), null, 2); } catch (err) { C.setMsg($('#jsonForm'), 'Not valid JSON: ' + err.message, 'err'); } }
         const ep = e.target.closest('[data-edit-post]'); if (ep) { const p = by('post').find((x) => x.id === ep.dataset.editPost); const f = $('#postForm'); ['title', 'tag', 'game', 'date', 'author', 'body', 'id'].forEach((k) => (f.elements[k].value = p[k] || '')); f.scrollIntoView({ behavior: 'smooth' }); }
         const d = e.target.closest('[data-del]') || (e.target.closest('#ctDel') && { dataset: { del: `${kind === 'games' ? 'game' : 'role'}/${$('#ctPick').value}` } });
-        if (d) { if (!confirm('Delete this permanently? (Tip: “Backup content” first.)')) return; try { await A(d.dataset.del, { method: 'DELETE' }); C.toast('Deleted'); refresh(); } catch (err) { toastErr(err); } }
+        if (d) { if (!(await C.confirm('Delete this permanently? (Tip: “Backup content” first.)', 'Delete item', { confirmLabel: 'Delete permanently', danger: true }))) return; try { await A(d.dataset.del, { method: 'DELETE' }); C.toast('Deleted'); refresh(); } catch (err) { toastErr(err); } }
       };
       $('#view').onsubmit = async (e) => {
         if (e.target.id !== 'jsonForm') return; e.preventDefault(); const f = e.target; let obj;
