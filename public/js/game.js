@@ -8,7 +8,7 @@
     g = site?.games.find((x) => x.slug === slug);
     if (!g) { try { g = await C.api('games/' + encodeURIComponent(slug)); } catch { return notFound(); } }
     document.title = `${g.title} · Chaos Games`;
-    hero(); about(); gallery(); downloads(); verify(); requirements(); history(); alerts(); share(); community();
+    hero(); about(); gallery(); downloads(); requirements(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 60);
@@ -131,50 +131,6 @@
     if (C.playable(g) || g.leaderboard) { $('#leaderboard').hidden = false; CC.leaderboard($('#gpBoard'), g.slug, { dark: true }); }
     else $$('[data-only=leaderboard]').forEach((a) => a.remove());
     CC.comments($('#gpComments'), 'game:' + g.slug, { dark: true });
-  }
-
-  /* ---------- verify ---------- */
-  const CMDS = {
-    windows: { label: 'Windows', cmd: (f) => `Get-FileHash "$env:USERPROFILE\\Downloads\\${f}" -Algorithm SHA256`, help: 'Open PowerShell (Start → type “PowerShell”) and paste this. Compare the Hash value with the fingerprint above. On older systems: certutil -hashfile "%USERPROFILE%\\Downloads\\' },
-    macos: { label: 'macOS', cmd: (f) => `shasum -a 256 ~/Downloads/${f}`, help: 'Open Terminal (Applications → Utilities) and paste this.' },
-    linux: { label: 'Linux', cmd: (f, h) => h ? `echo "${h}  ${f}" | sha256sum -c` : `sha256sum ~/Downloads/${f}`, help: 'Run this in the folder you downloaded to. It prints “OK” when the file matches.' },
-    android: { label: 'Android', cmd: (f) => `termux-setup-storage\nsha256sum ~/storage/downloads/${f}`, help: 'Install Termux from F-Droid, open it and run these two lines. Or use the in-browser checker below. It works on Android too.' },
-  };
-  let cmdOs = 'windows';
-  function verify() {
-    const avail = Object.entries(g.builds || {}).filter(([, b]) => b.sha256);
-    $('#sumsLink').href = `/api/checksums/${encodeURIComponent(g.slug)}`;
-    if (!avail.length) { $('#verify .verify').innerHTML = `<p class="muted" style="color:var(--text-d2)">Fingerprints will appear here as soon as the first build of ${esc(g.title)} is published.</p>`; return; }
-    cmdOs = CMDS[C.OS] ? C.OS : avail.some(([p]) => p === 'android') && /android/i.test(navigator.userAgent) ? 'android' : 'windows';
-    $('#cmdTabs').innerHTML = Object.entries(CMDS).map(([k, v]) => `<button role="tab" data-os="${k}" aria-selected="${k === cmdOs}">${icon(k)}${v.label}</button>`).join('');
-    $('#cmdTabs').addEventListener('click', (e) => { const t = e.target.closest('[data-os]'); if (!t) return; cmdOs = t.dataset.os; $$('#cmdTabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', b === t)); paintCmd(); });
-    $('#cmdCopy').addEventListener('click', () => navigator.clipboard?.writeText($('#cmdText').textContent).then(() => C.toast('Command copied')));
-    paintCmd();
-    const file = $('#ckFile'); const drop = $('#ckDrop');
-    file.addEventListener('change', () => check(file.files[0]));
-    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
-    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('is-over'); }));
-    drop.addEventListener('drop', (e) => check(e.dataTransfer.files[0]));
-  }
-  function paintCmd() {
-    const plat = cmdOs === 'macos' && !g.builds?.macos ? Object.keys(g.builds).find((p) => g.builds[p].sha256) : cmdOs;
-    const b = g.builds?.[plat]?.sha256 ? g.builds[plat] : Object.values(g.builds).find((x) => x.sha256);
-    const f = b.filename || 'the-file'; const c = CMDS[cmdOs];
-    $('#cmdText').textContent = c.cmd(f, b.sha256);
-    $('#cmdHelp').textContent = cmdOs === 'windows' ? c.help + f + '" SHA256' : c.help;
-  }
-  async function check(f) {
-    if (!f) return; const out = $('#ckOut');
-    if (!crypto?.subtle) { out.innerHTML = `<div class="verdict verdict--bad">${icon('info')}Your browser can only do this on a secure (https) page. Use the command above instead.</div>`; return; }
-    if (f.size > 1.5 * 1024 ** 3) { out.innerHTML = `<div class="verdict verdict--bad">${icon('info')}That file is too large to check in the browser. Use the command above.</div>`; return; }
-    out.innerHTML = `<p class="fine" style="color:var(--text-d2)">Checking ${esc(f.name)} (${C.fmtSize(f.size)})…</p>`;
-    try {
-      const buf = await f.arrayBuffer(); const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((x) => x.toString(16).padStart(2, '0')).join('');
-      const hit = Object.entries(g.builds).find(([, b]) => b.sha256 && b.sha256.toLowerCase() === hex);
-      out.innerHTML = hit
-        ? `<div class="verdict verdict--ok">${icon('check')}Match. This is the genuine ${esc(C.PLATFORM[hit[0]]?.label || hit[0])} build${hit[1].version ? ' ' + esc(C.verLabel(hit[1].version)) : ''}.</div><p class="hashout">${hex}</p>`
-        : `<div class="verdict verdict--bad">${icon('x')}No match. This file isn’t one of our current ${esc(g.title)} builds. Delete it and download again from this page. If it keeps happening, <a href="/#report" style="text-decoration:underline">tell us</a>.</div><p class="hashout">${hex}</p>`;
-    } catch { out.innerHTML = `<div class="verdict verdict--bad">${icon('info')}Couldn’t read that file. Try the command above.</div>`; }
   }
 
   /* ---------- requirements ---------- */
