@@ -122,6 +122,11 @@
             '<button class="btn btn--outline btn--sm" type="button" data-winner="' + esc(slug) +
             '" data-user="' + esc(registration.user_id) + '">Select as winner</button>') + '</div>').join('') ||
           '<p class="phase-help">No registrations yet.</p>') +
+        '<h3 class="phase-detail__heading">Draw winners</h3>' +
+        '<div class="phase-row"><div class="phase-help">Fill the remaining winner places automatically. Only email-verified, non-banned players are eligible. Every draw is saved in an audit log.</div>' +
+        '<button class="btn btn--ink btn--sm" type="button" data-draw="' + esc(slug) + '" data-mode="random">Random draw</button> ' +
+        '<button class="btn btn--outline btn--sm" type="button" data-draw="' + esc(slug) + '" data-mode="leaderboard">Top scores</button></div>' +
+        ((data.draws || []).map((d) => '<p class="phase-help">' + esc(new Date(d.created_at).toLocaleString()) + ' · ' + esc(d.mode) + ': ' + (d.picked || []).map((p) => esc(p.inGameName) + (p.score ? ' (' + esc(p.score) + ')' : '')).join(', ') + '</p>').join('')) +
         '<h3 class="phase-detail__heading">Non-cash rewards</h3>' +
         (awards.map((award) => '<div class="phase-row"><strong>' + esc(award.reward_title) +
           '</strong><div class="phase-help">' + esc(award.name) + ' · ' + esc(award.status) +
@@ -327,6 +332,7 @@
 
     const eventButton = target.closest('[data-event]');
     const eventStatus = target.closest('[data-event-status]');
+    const draw = target.closest('[data-draw]');
     const winner = target.closest('[data-winner]');
     const grant = target.closest('[data-grant]');
     const revoke = target.closest('[data-revoke]');
@@ -338,6 +344,20 @@
         busy(eventStatus, true);
         await A('events/' + encodeURIComponent(eventStatus.dataset.eventStatus), 'PATCH', { status: eventStatus.dataset.nextStatus });
         await loadEvents();
+      }
+      if (draw) {
+        let body = { mode: draw.dataset.mode };
+        if (draw.dataset.mode === 'leaderboard') {
+          const game = window.prompt('Game slug whose leaderboard decides the winners (scores during the event window count):', '');
+          if (!game) return;
+          body.game = game.trim();
+        }
+        if (!window.confirm('Run the ' + (draw.dataset.mode === 'random' ? 'random draw' : 'top-scores draw') + ' and create pending rewards for the winners?')) return;
+        busy(draw, true);
+        const result = await A('events/' + encodeURIComponent(draw.dataset.draw) + '/draw', 'POST', body);
+        window.alert('Winners: ' + (result.picked || []).map((p) => p.inGameName).join(', '));
+        await loadEvents();
+        await showRegistrations(draw.dataset.draw);
       }
       if (winner) {
         if (!window.confirm('Select this participant as a winner and create their pending reward?')) return;

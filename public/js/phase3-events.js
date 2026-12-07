@@ -110,7 +110,7 @@
         : participantCount + ' participants';
       const statusClass = state.canRegister ? 'status--success' : '';
       const registration = event.registered
-        ? '<span class="status status--success">Registered</span>'
+        ? '<span class="status status--success">Registered</span>' + (state.canRegister ? ' <button class="btn btn--outline btn--sm" type="button" data-cancel-reg="' + esc(event.slug) + '">Cancel my registration</button>' : '')
         : state.canRegister
           ? '<form class="phase3-form" data-register="' + esc(event.slug) + '">' +
             '<label>In-game name<input name="inGameName" maxlength="40" value="' + esc(me && me.name || '') + '" required></label>' +
@@ -127,6 +127,7 @@
         '<div class="phase3-meta"><span>Starts: ' + esc(date(event.startsAt)) + '</span><span>Registration closes: ' + esc(date(event.registrationClosesAt)) + '</span></div>' +
         '<p><strong>Reward:</strong> ' + esc(event.rewardTitle || 'Non-cash community reward') + '</p>' +
         (event.rewardDescription ? '<p>' + esc(event.rewardDescription) + '</p>' : '') +
+        (Array.isArray(event.winners) && event.winners.length ? '<p class="phase3-winners"><strong>Winners:</strong> ' + event.winners.map(esc).join(', ') + '</p>' : '') +
         registration + '</article>';
     }).join('');
   }
@@ -164,7 +165,13 @@
   }
 
   root.addEventListener('click', (event) => {
-    if (event.target.closest('[data-events-retry]')) load();
+    if (event.target.closest('[data-events-retry]')) { load(); return; }
+    const cancel = event.target.closest('[data-cancel-reg]');
+    if (!cancel || !window.confirm('Cancel your registration for this event?')) return;
+    cancel.disabled = true;
+    api('/api/events/' + encodeURIComponent(cancel.dataset.cancelReg) + '/register', { method: 'DELETE' })
+      .then(() => { note('Your registration was cancelled.'); return load(); })
+      .catch((error) => { note(error.message, true); cancel.disabled = false; });
   });
 
   root.addEventListener('submit', async (event) => {

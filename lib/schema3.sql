@@ -153,3 +153,13 @@ create table if not exists game_access_tokens (
   created_at timestamptz not null default now()
 );
 create index if not exists game_access_tokens_user_idx on game_access_tokens(user_id,game_slug,expires_at);
+
+-- Audit trail for winner draws (random or leaderboard).
+create table if not exists event_draws (
+  id bigserial primary key,
+  event_slug text not null references events(slug) on delete cascade,
+  mode text not null check (mode in ('random','leaderboard')),
+  picked jsonb not null default '[]',
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);

@@ -34,3 +34,11 @@ Games should ask the Chaos Games API whether the authenticated player has a spec
 ## Not yet implemented
 
 This document records the agreed design. It does not mean the event module, entitlement API, dashboard grant flow, or winner emails are already live. These require implementation and testing before being advertised.
+
+## Winner draws, cancelling and editing (added)
+
+- **Draw winners** (dashboard, Phase 3 Events, Registrations panel): *Random draw* picks from email-verified, non-banned registrations with a cryptographic shuffle. *Top scores* ranks registrations by their best leaderboard score for the chosen game during the event window (`starts_at` to `ends_at`), matching the leaderboard name to the player's in-game name. Both fill only the remaining winner places and create pending rewards you then grant. Each draw is stored in `event_draws` (audit log shown under the draw buttons).
+- **In-game names are unique per event** (case-insensitive), so a score cannot be claimed by two players.
+- **Players can cancel** a registration (`DELETE /api/events/:slug/register`) until the event starts.
+- **Event editing**: `PATCH /api/admin/events/:slug` now accepts dates, participant limit, winner count and reward text, with the same validation as creation.
+- **Public winners**: completed events list the winners' in-game names on `/events`.
