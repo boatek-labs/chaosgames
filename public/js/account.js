@@ -84,7 +84,7 @@
     showDash(message); scrollTo(0, 0);
   }
   C.wireForm($('#signinForm'), 'auth/signin', (r) => { signedIn(r.me, `Welcome back, ${r.me.name.split(' ')[0]}.`); return false; }, { transform: (d) => ({ ...d, wishlist: localWish() }) });
-  C.wireForm($('#signupForm'), 'auth/signup', (r) => { signedIn(r.me, 'Your account is ready. We sent you a link to confirm your email.'); return false; }, {
+  C.wireForm($('#signupForm'), 'auth/signup', (r) => { signedIn(r.me, r.emailStatus === 'sent' ? 'Your account is ready. We sent a confirmation link to your email.' : 'Your account is ready, but the confirmation email is still queued. Check your inbox and spam folder, then use Resend if needed.'); return false; }, {
     transform: (d) => ({ ...d, terms: Boolean(d.terms), newsletter: Boolean(d.newsletter), wishlist: localWish() }),
     validate: (d) => { const e = pwErrors(d); if (d.name && d.name.trim().length < 2) e.name = 'Enter at least 2 characters.'; return e; },
   });
@@ -106,7 +106,7 @@
       if ($('[data-step=email]', otf).style.display !== 'none') {
         if (!/^\S+@\S+\.\S+$/.test(email)) return C.setErrors(otf, { email: 'Enter a valid email address.' });
         const r = await otpSend(); step('code'); $('#otNew').hidden = !r.newAccount; $('#otNew').style.display = r.newAccount ? 'grid' : 'none';
-        $('#otSent').innerHTML = `${r.mailEnabled ? 'We sent a code to' : 'Email sending isn’t switched on yet, so no email was sent. Ask the studio for your code, or use the server log. Address:'} <b>${esc(email)}</b>. ${r.newAccount ? 'You’re new here, so choose a name below and we’ll create your account.' : 'Welcome back!'}`;
+        $('#otSent').innerHTML = `${r.mailStatus === 'sent' ? 'We sent a code to' : r.mailEnabled ? 'Your code is queued for delivery to' : 'Email sending isn’t switched on yet, so no email was sent. Address:'} <b>${esc(email)}</b>. ${r.newAccount ? 'You’re new here, so choose a name below and we’ll create your account.' : 'Welcome back!'}`;
         $('#otCode').focus(); return;
       }
       const code = otf.elements.code.value.replace(/\D/g, '');
