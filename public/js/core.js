@@ -440,7 +440,7 @@
 
   /* ---------- global click handling ---------- */
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-wish],[data-open-search],[data-open-wishlist],[data-close-drawer],[data-close-search],[data-close-modal],[data-open-contact],[data-copy]');
+    const t = e.target.closest('[data-wish],[data-open-search],[data-open-wishlist],[data-close-drawer],[data-close-search],[data-close-modal],[data-open-contact],[data-copy],[data-lang]');
     if (!t) return;
     if (t.dataset.wish) { e.preventDefault(); e.stopPropagation(); return toggleWish(t.dataset.wish); }
     if (t.hasAttribute('data-open-search')) return openSearch();
@@ -484,7 +484,7 @@
     const els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[aria-label],[title]') : [];
     for (const el of [root, ...els]) for (const a of ['placeholder', 'aria-label', 'title']) { const v = el.getAttribute?.(a); if (v && d[v.trim()]) el.setAttribute(a, d[v.trim()]); }
   }
-  function setLang(l) { if (!LANGS[l] || l === lang) return; store.set('cg-lang', l); if (state.me) api('me', { method: 'PATCH', body: { name: state.me.name, lang: l } }).catch(() => {}); location.reload(); }
+  function setLang(l) { if (!LANGS[l] || l === lang) return; store.set('cg-lang', l); if (state.me) api('me', { method: 'PATCH', body: { name: state.me.name, lang: l } }).catch(() => {}); location.assign(location.href); }
   function paintLangs() { $$('[data-langs]').forEach((el) => (el.innerHTML = Object.entries(LANGS).map(([k, v]) => `<button type="button" data-lang="${k}" aria-pressed="${k === lang}" lang="${k}">${v}</button>`).join(''))); }
   if (lang !== 'en') {
     document.documentElement.lang = lang;
