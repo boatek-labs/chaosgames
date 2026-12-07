@@ -135,18 +135,21 @@
     root.setAttribute('aria-busy', 'true');
     if (!root.dataset.loaded) root.innerHTML = '<p class="fine">Loading events…</p>';
     try {
-      // Event data is the primary content. A profile lookup failure must not hide the events.
+      // Render event data immediately; profile lookup is optional and must not delay the page.
       const eventData = await api('/api/events');
-      let me = null;
-      try {
-        const site = await api('/api/site');
-        me = site.me || null;
-      } catch (profileError) {
-        console.warn('[events] Could not load the signed-in profile:', profileError);
-      }
-      render(eventData.events || [], me);
+      const events = eventData.events || [];
+      render(events, null);
       root.dataset.loaded = '1';
       note('');
+      api('/api/site').then((site) => {
+        const name = site.me && site.me.name;
+        if (!name) return;
+        root.querySelectorAll('form[data-register] input[name="inGameName"]').forEach((input) => {
+          if (!input.value && document.activeElement !== input) input.value = name;
+        });
+      }).catch((profileError) => {
+        console.warn('[events] Could not load the signed-in profile:', profileError);
+      });
     } catch (error) {
       if (!root.dataset.loaded) {
         root.innerHTML = '<div class="phase-load-error" role="alert"><p>Events could not be loaded.</p><p class="fine">' +
