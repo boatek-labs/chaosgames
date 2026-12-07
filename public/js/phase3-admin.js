@@ -20,7 +20,7 @@
       const site=await fetch('/api/site').then(r=>r.json());
       document.getElementById('rewardGame').innerHTML='<option value="">Choose a game</option>'+(site.games||[]).map(g=>'<option value="'+esc(g.slug)+'">'+esc(g.title)+'</option>').join('');
       document.querySelector('#challengeForm [name=date]').value=today();
-      await Promise.all([loadEvents(),loadCreators(),loadChallenges(),loadPush()]);
+      await Promise.all([loadEvents(),loadCreators(),loadCreatorContent(),loadChallenges(),loadPush()]);
     }catch(e){gate.innerHTML='<p>'+esc(e.message)+'</p><a class="btn btn--ink" href="/admin">Open the main dashboard and sign in</a>';}
   }
   async function loadEvents(){
@@ -44,6 +44,27 @@
     box.innerHTML=(d.creators||[]).map(c=>'<div class="phase-row"><strong>'+esc(c.display_name)+'</strong> · @'+esc(c.handle)+'<div class="phase-help">'+esc(c.email)+' · '+(c.active?'Active':'Disabled')+'</div>'+
       '<button class="btn btn--outline btn--sm" data-creator="'+esc(c.user_id)+'" data-active="'+(!c.active)+'">'+(c.active?'Disable':'Enable')+'</button> <a href="/creator">Creator dashboard</a></div>').join('')||'<p class="muted">No creator profiles yet.</p>';
   }
+  async function loadCreatorContent(){
+    const d=await A('creator-content');
+    const creator=document.getElementById('creatorPostUser');
+    const post=document.getElementById('creatorPostId');
+    creator.innerHTML='<option value="">Not assigned</option>'+(d.creators||[]).map(c=>'<option value="'+esc(c.user_id)+'">'+esc(c.display_name)+' (@'+esc(c.handle)+')</option>').join('');
+    post.innerHTML='<option value="">Choose a devlog</option>'+(d.posts||[]).map(x=>'<option value="'+esc(x.id)+'" data-owner="'+esc(x.owner_id||'')+'">'+esc(x.title||x.id)+'</option>').join('');
+    if(!post.dataset.bound){
+      post.dataset.bound='1';
+      post.addEventListener('change',()=>{const selected=post.selectedOptions[0];creator.value=selected&&selected.dataset.owner||'';});
+    }
+    const form=document.getElementById('creatorContentForm');
+    if(!form.dataset.bound){
+      form.dataset.bound='1';
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();const f=e.currentTarget;const id=post.value;
+        if(!id){flash(f,'Choose a devlog first.',true);return;}
+        try{await A('creator-content/'+encodeURIComponent(id),'PATCH',{userId:creator.value||null});flash(f,'Devlog ownership updated.');await loadCreatorContent();}
+        catch(err){flash(f,err.message,true);}
+      });
+    }
+  }
   async function loadChallenges(){
     const d=await A('challenges');const box=document.getElementById('adminChallenges');
     box.innerHTML=(d.challenges||[]).map(c=>'<div class="phase-row"><strong>'+esc(c.challenge_date)+'</strong> · '+esc(c.title)+'<div class="phase-help">'+esc(c.active?'Active':'Paused')+' · '+esc(c.body)+'</div>'+
@@ -64,7 +85,7 @@
   });
   document.getElementById('creatorForm').addEventListener('submit',async e=>{
     e.preventDefault();const f=e.currentTarget,b=formData(f);b.games=b.games?b.games.split(',').map(x=>x.trim()).filter(Boolean):[];
-    try{await A('creators','POST',b);f.reset();flash(f,'Creator profile saved.');await loadCreators();}
+    try{await A('creators','POST',b);f.reset();flash(f,'Creator profile saved.');await Promise.all([loadCreators(),loadCreatorContent()]);}
     catch(err){flash(f,err.message,true);}
   });
   document.getElementById('challengeForm').addEventListener('submit',async e=>{
@@ -81,7 +102,7 @@
       if(winner){await A('events/'+encodeURIComponent(winner.dataset.winner)+'/registrations/'+encodeURIComponent(winner.dataset.user),'PATCH',{status:'winner'});await showRegistrations(winner.dataset.winner);await loadEvents();}
       if(grant){await A('events/'+encodeURIComponent(grant.dataset.grant)+'/rewards/'+grant.dataset.award+'/grant','POST',{});await showRegistrations(grant.dataset.grant);}
       if(revoke){await A('events/'+encodeURIComponent(revoke.dataset.revoke)+'/rewards/'+revoke.dataset.award+'/revoke','POST',{note:'Revoked by administrator'});await showRegistrations(revoke.dataset.revoke);}
-      if(creator){await A('creators/'+creator.dataset.creator,'PATCH',{active:creator.dataset.active==='true'});await loadCreators();}
+      if(creator){await A('creators/'+creator.dataset.creator,'PATCH',{active:creator.dataset.active==='true'});await Promise.all([loadCreators(),loadCreatorContent()]);}
       if(del){await A('challenges/'+del.dataset.delChallenge,'DELETE');await loadChallenges();}
     }catch(err){alert(err.message);}
   });
