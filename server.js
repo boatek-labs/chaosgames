@@ -66,10 +66,20 @@ async function site(force = false) {
   const wish = {}; anon.rows.forEach((r) => (wish[r.slug] = (wish[r.slug] || 0) + r.count)); wl.rows.forEach((r) => (wish[r.slug] = (wish[r.slug] || 0) + r.n));
   const dls = {}; dl.rows.forEach((r) => { dls[r.slug] = (dls[r.slug] || 0) + r.n; });
   const games = by('game').map((g) => ({ ...g, wishlists: wish[g.slug] || 0, downloads: dls[g.slug] || 0 }));
+  const volunteerRoles = by('role').map((role) => {
+    const { compensation, ...details } = role;
+    return { ...details, type: 'Remote · Volunteer' };
+  });
+  const volunteerHiringSteps = [
+    { t: 'Apply', d: 'Send your portfolio or showreel with the form below. Applying is free and takes about 5 minutes.' },
+    { t: 'Review', d: 'Gad reviews applications and replies by email, usually within about a week.' },
+    { t: 'Get to know each other', d: 'We may invite you to a short conversation or an optional sample exercise. We will not ask you to complete unpaid production work for the game as an application test.' },
+    { t: 'Decide together', d: 'If it feels like a good fit, we will discuss the voluntary role, expectations, time commitment and credits before you decide whether to join.' },
+  ];
   cache = {
     studio: rows.find((r) => r.kind === 'studio')?.data || {},
-    games, roles: by('role'), posts: by('post').sort((a, b) => String(b.date).localeCompare(String(a.date))),
-    faq: by('faq'), hiringSteps: rows.find((r) => r.kind === 'meta' && r.id === 'hiringSteps')?.data || [],
+    games, roles: volunteerRoles, posts: by('post').sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    faq: by('faq'), hiringSteps: volunteerHiringSteps,
     mail: { enabled: mailer.configured() },
   };
   cacheAt = Date.now();
