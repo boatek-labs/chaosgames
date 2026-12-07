@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" class="no-js"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f4f6"><title>Events &amp; creators · Chaos Games</title><link rel="icon" href="/assets/icon-192.png">
-<link rel="stylesheet" href="/css/style.css"></head><body data-page="admin"><a class="skip" href="#main">Skip to content</a><div id="siteHeader" data-solid="1"></div>
+<link rel="stylesheet" href="/css/style.css"></head><body data-page="admin-phase3"><a class="skip" href="#main">Skip to content</a><div id="siteHeader" data-solid="1"></div>
 <main id="main" class="phase3-page"><div class="phase3-shell"><header class="phase3-head"><span class="phase3-kicker">Studio tools · Administration</span><h1>Events, creators &amp; challenges</h1>
 <p class="muted">Manage free events, grant non-cash account rewards, assign creator profiles and schedule daily challenge alerts.</p>
 <p><a href="/admin">← Back to studio dashboard</a></p></header>
@@ -16,7 +16,7 @@
 <label>Event starts<input name="startsAt" type="datetime-local"></label><label>Event ends<input name="endsAt" type="datetime-local"></label>
 <label>Maximum participants (optional)<input name="maxParticipants" type="number" min="1" max="50000"></label><label>Number of winners<input name="winnerCount" type="number" min="1" max="50" value="1"></label>
 <h3>Non-cash reward</h3><label>Reward type<select name="rewardType"><option value="premium_feature">Game-specific premium feature</option><option value="full_game_access">Full game access</option><option value="custom">Custom reward</option></select></label>
-<label>Reward title<input name="rewardTitle" maxlength="120" required></label><label>Game (required for game rewards)<select name="rewardGame" id="rewardGame"></select></label>
+<label>Reward title<input name="rewardTitle" maxlength="120" required></label><label>Game (required for game rewards)<select name="rewardGame" id="rewardGame"></select><span id="rewardGameStatus" class="phase-help" role="status"></span></label>
 <label>Feature code (premium feature only)<input name="rewardFeature" maxlength="100"></label>
 <label>Reward description<textarea name="rewardDescription" rows="2" maxlength="1000" required></textarea></label>
 <label>Claim instructions<textarea name="rewardInstructions" rows="2" maxlength="1500"></textarea></label>
