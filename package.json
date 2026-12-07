@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js && node --check lib/extras.js && node --check public/js/admin.js"
+    "check": "node --check server.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js && node --check lib/extras.js && node --check public/js/admin.js && node --check public/js/core.js && node --check public/js/i18n.js"
   },
   "engines": {
     "node": "22.x"

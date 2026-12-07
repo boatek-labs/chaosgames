@@ -404,6 +404,7 @@
         $('#ctPick').onchange = pick; pick();
       };
       const editor = (obj, title, help) => `<form class="item form" id="jsonForm" novalidate><b>${title}</b><p class="fine">${help}</p>
+        ${title === 'Studio profile' ? `<div class="field"><label for="studioWhatsApp">WhatsApp channel URL</label><input id="studioWhatsApp" name="whatsapp" type="url" inputmode="url" placeholder="https://whatsapp.com/channel/…" value="${esc(obj.socials?.whatsapp || '')}"><small class="fine">Shown as a WhatsApp icon in the site footer when saved.</small></div>` : ''}
         <textarea class="json" name="json" spellcheck="false">${esc(JSON.stringify(obj, null, 2))}</textarea>
         <div class="filters"><button class="btn btn--grad" type="submit">Save</button><button class="btn btn--outline" type="button" id="fmt">Tidy JSON</button></div><div class="msg" role="status"></div></form>`;
       const refresh = async () => { raw.splice(0, raw.length, ...(await A('export'))); await reloadSite(); paint(); };
@@ -418,6 +419,17 @@
       $('#view').onsubmit = async (e) => {
         if (e.target.id !== 'jsonForm') return; e.preventDefault(); const f = e.target; let obj;
         try { obj = JSON.parse(f.elements.json.value); } catch (err) { return C.setMsg(f, 'Not valid JSON: ' + err.message, 'err'); }
+        if (kind === 'studio') {
+          const whatsapp = String(f.elements.whatsapp?.value || '').trim();
+          if (whatsapp) {
+            try {
+              const parsed = new URL(whatsapp);
+              if (parsed.protocol !== 'https:' || !/(^|\\.)whatsapp\\.com$|(^|\\.)wa\\.me$/i.test(parsed.hostname)) throw new Error();
+            } catch { return C.setMsg(f, 'Use a valid HTTPS WhatsApp channel or invite link.', 'err'); }
+          }
+          obj.socials = obj.socials && typeof obj.socials === 'object' ? obj.socials : {};
+          if (whatsapp) obj.socials.whatsapp = whatsapp; else delete obj.socials.whatsapp;
+        }
         const ep = kind === 'games' ? 'game' : kind === 'roles' ? 'role' : 'studio';
         try { const r = await A(ep, { method: 'POST', body: obj }); C.toast(r.launch ? `Saved. ${r.launch.queued ?? 0} launch emails queued.` : 'Saved'); await refresh(); } catch (err) { C.setMsg(f, err.message, 'err'); }
       };
