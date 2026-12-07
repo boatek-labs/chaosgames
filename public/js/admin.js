@@ -374,7 +374,7 @@
       const paint = () => {
         const tpl = {
           games: { slug: 'new-game', title: 'New game', tagline: '', description: '', status: 'announced', genre: [], palette: ['#0c0c11', '#7b5cff', '#ff2fd0'], currentVersion: 'TBA', releaseDate: 'TBA', engine: '', features: [], requirements: {}, builds: {}, versions: [], media: [], trailer: '', progress: { Design: 0, Art: 0, Code: 0 } },
-          roles: { id: 'new-role', title: 'New role', type: 'Freelance', level: 'Mid', open: true, summary: '', skills: [], responsibilities: [], requirements: [], niceToHave: [], compensation: '' },
+          roles: { id: 'new-role', title: 'New role', type: 'Freelance', level: 'Mid', open: true, summary: '', skills: [], responsibilities: [], requirements: [], niceToHave: [] },
         };
         if (kind === 'posts') {
           const posts = by('post');
