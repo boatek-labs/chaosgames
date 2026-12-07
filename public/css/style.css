@@ -988,3 +988,18 @@ kbd { padding: 3px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
 .rm__vote { flex: none; width: 52px; min-height: 56px; border-radius: 14px; border: 1px solid var(--line); display: grid; place-items: center; align-content: center; gap: 0; font-size: .85rem; transition: .2s; }
 .rm__vote[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); } .rm__vote:hover { border-color: var(--ink); }
 #consentModal { z-index: 130; }
+
+
+/* Lite mode: preserve text, navigation and download metadata while reducing media and motion. */
+html.lite *, html.lite *::before, html.lite *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html.lite video,
+html.lite iframe,
+html.lite .gallery__strip img,
+html.lite .hero__bg,
+html.lite canvas { display: none !important; }
+html.lite .dl-state__info,
+html.lite .dl-state__info small { display: block !important; }
