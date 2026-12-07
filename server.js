@@ -769,7 +769,7 @@ async function admin(req, res, url, m, seg, ok) {
   }
   if (r === 'GET /users') {
     const { rows } = await db.query(`select u.id, u.name, u.email, u.role, u.email_verified_at, u.created_at, u.last_login_at,
-      (select count(*)::int from wishlists w where w.user_id=u.id) wishlist from users u order by u.created_at desc limit 500`);
+      (select count(*)::int from wishlists w where w.user_id=u.id) wishlist from users u order by u.created_at desc`);
     return send(res, 200, rows);
   }
   if (m === 'DELETE' && seg[1] === 'users' && seg[2]) {
