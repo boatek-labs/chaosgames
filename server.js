@@ -9,7 +9,6 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
-const { handleUpload } = require('@vercel/blob/client');
 
 loadEnv(path.join(__dirname, '.env'));
 
@@ -340,6 +339,7 @@ async function api(req, res, url) {
   // Vercel Blob direct upload: browser uploads large files directly to object storage.
   if (m === 'POST' && p === '/api/blob/upload') {
     const uploadBody = await readJson(req, 64 * 1024);
+    const { handleUpload } = require('@vercel/blob/client'); // loaded on demand so the rest of the site never depends on it
     const result = await handleUpload({
       body: uploadBody,
       request: req,
