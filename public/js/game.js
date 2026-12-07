@@ -181,8 +181,8 @@
         <button class="btn btn--grad" type="submit">${icon('bell')}${released ? 'Subscribe' : 'Notify me'}</button><div class="msg" role="status"></div></form>
       <p class="fine" style="color:var(--text-d2)">Or <a href="/account?next=${encodeURIComponent(location.pathname)}" style="text-decoration:underline">create a free account</a> to sync your wishlist across devices. See our <a href="/privacy" style="text-decoration:underline">privacy policy</a>.</p>`;
     const f = $('form', box);
-    if (released) C.wireForm(f, 'newsletter', (r) => (r.needsConfirm ? 'Almost there: check your inbox to confirm.' : "You're subscribed."));
-    else C.wireForm(f, 'launch-alert', (r) => (r.needsConfirm ? 'Check your inbox and confirm. Then you’re on the list.' : `You're on the list for ${g.title}.`), { transform: (d) => ({ ...d, slug: g.slug }) });
+    if (released) C.wireForm(f, 'newsletter', (r) => (r.needsConfirm ? (r.mailStatus === 'sent' ? 'Almost there: check your inbox (including spam) and confirm.' : 'Your confirmation email is queued. Check again shortly.') : "You're subscribed."));
+    else C.wireForm(f, 'launch-alert', (r) => (r.needsConfirm ? (r.mailStatus === 'sent' ? 'Check your inbox (including spam) and confirm. Then you’re on the list.' : 'Your confirmation email is queued. Check again shortly.') : `You're on the list for ${g.title}.`), { transform: (d) => ({ ...d, slug: g.slug }) });
   }
 
   /* ---------- share ---------- */
