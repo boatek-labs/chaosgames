@@ -21,7 +21,11 @@
     if (!events.length) { root.innerHTML = '<p class="muted">No public events are available right now. Check again soon.</p>'; return; }
     root.innerHTML = events.map((e) => {
       const full = e.maxParticipants && e.participants >= e.maxParticipants;
-      const open = e.status === 'open' && !full && (!e.registrationClosesAt || new Date(e.registrationClosesAt) >= new Date());
+      const now = Date.now();
+      const open = e.status === 'open' && !full &&
+        (!e.registrationOpensAt || new Date(e.registrationOpensAt).getTime() <= now) &&
+        (!e.registrationClosesAt || new Date(e.registrationClosesAt).getTime() >= now) &&
+        (!e.startsAt || new Date(e.startsAt).getTime() >= now);
       const button = e.registered ? '<span class="status status--success">Registered</span>'
         : open ? '<form class="phase3-form" data-register="' + esc(e.slug) + '"><label>In-game name<input name="inGameName" maxlength="40" value="' + esc(me && me.name || '') + '" required></label><label>Team name (optional)<input name="teamName" maxlength="60"></label><button class="btn btn--ink" type="submit">Register for free</button></form>'
         : '<span class="fine">' + (full ? 'Participant limit reached' : 'Registration closed') + '</span>';
