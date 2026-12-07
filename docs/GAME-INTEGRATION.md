@@ -136,6 +136,13 @@ IEnumerator SubmitScore(string player, long score) {
 
 Read the board with `GET /api/leaderboard/skyline-rush?period=daily|weekly|all&board=main&limit=25`.
 
+
+## Event scores and in-game names (Phase 3)
+
+When the Events module is enabled, event registration asks each player for the in-game name they use in the selected game. Event standings match the score submission's `name` to that registered name without regard to letter case, and only scores submitted inside the relevant round's time window count. Players should register the same spelling they use in-game.
+
+This name match is attribution, not strong identity verification: another player could submit a score using the same name. Studio administrators should review winners before granting rewards. A future stronger integration can bind submissions to a signed-in player identity rather than relying on a display name alone.
+
 ## 5. 3D characters
 
 Each entry in a game's `characters` list can have a `"model": "/assets/hoops.glb"` link. If set, that glTF model is shown (its first animation plays). Without it the site draws the built-in Hoops, Rocky and Ace figures.
