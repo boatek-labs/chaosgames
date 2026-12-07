@@ -723,7 +723,7 @@ async function account(req, res, m, seg, ok) {
   if (route === 'POST /auth/resend-verification') {
     if (u.email_verified_at) return ok({ already: true });
     if (limited('verify:' + u.id, 3, 60 * 60_000)) throw new HttpError(429, 'We already sent a few emails. Please check your inbox and spam folder, or try again in an hour.');
-    await sendVerification(u); return ok({ mailEnabled: mailer.configured() });
+    const email = await sendVerification(u); return ok({ mailEnabled: mailer.configured(), mailStatus: email.status });
   }
   if (route === 'POST /me/wishlist') {
     const g = await findGame(b.slug); if (!g) throw bad('Unknown game');
