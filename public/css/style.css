@@ -1353,3 +1353,95 @@ body[data-page="admin-phase3"] #rewardGameStatus {
     width: 100%;
   }
 }
+
+
+/* Refined section flow for Events, creators & challenges */
+body[data-page="admin-phase3"] .phase-admin {
+  display: block;
+  columns: 2;
+  column-gap: clamp(34px, 5vw, 68px);
+  column-fill: balance;
+}
+body[data-page="admin-phase3"] .phase-admin > .phase-box {
+  display: inline-block;
+  width: 100%;
+  break-inside: avoid;
+  vertical-align: top;
+  padding: 22px 0 25px;
+}
+body[data-page="admin-phase3"] .phase-admin > .phase-box:first-child {
+  padding-top: 0;
+}
+body[data-page="admin-phase3"] .phase-box > p.phase-help {
+  max-width: 58ch;
+  margin: 0 0 12px;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+body[data-page="admin-phase3"] .phase-box form {
+  gap: 12px;
+  margin-top: 15px;
+}
+body[data-page="admin-phase3"] .phase-box form > h3 {
+  margin-top: 5px;
+  padding-top: 12px;
+}
+body[data-page="admin-phase3"] #creatorContentForm {
+  margin-top: 22px !important;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+body[data-page="admin-phase3"] #creatorContentForm > .phase-help {
+  margin-top: -5px;
+}
+body[data-page="admin-phase3"] .phase-empty {
+  margin: 0;
+  padding: 13px 0 4px;
+  color: var(--text-2);
+  font-size: .84rem;
+  line-height: 1.5;
+}
+body[data-page="admin-phase3"] .phase-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 13px 0 10px;
+  border-top: 1px solid var(--line);
+}
+body[data-page="admin-phase3"] .phase-metrics > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+body[data-page="admin-phase3"] .phase-metrics strong {
+  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  line-height: 1;
+  letter-spacing: -.04em;
+  font-weight: 650;
+  color: var(--ink);
+}
+body[data-page="admin-phase3"] .phase-metrics span {
+  color: var(--text-2);
+  font-size: .72rem;
+  line-height: 1.35;
+}
+body[data-page="admin-phase3"] .phase-note {
+  margin-top: 4px;
+  font-size: .72rem;
+  line-height: 1.45;
+}
+body[data-page="admin-phase3"] #adminChallenges {
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  body[data-page="admin-phase3"] .phase-admin {
+    columns: 1;
+  }
+  body[data-page="admin-phase3"] .phase-admin > .phase-box {
+    display: block;
+    padding: 23px 0 26px;
+  }
+  body[data-page="admin-phase3"] .phase-admin > .phase-box:first-child {
+    padding-top: 0;
+  }
+}
