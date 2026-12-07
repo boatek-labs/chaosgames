@@ -79,7 +79,7 @@
   async function signedIn(me, message) {
     C.state.me = me;
     try { const r = await C.api('me'); C.state.wishlist = new Set(r.wishlist); mailEnabled = r.mailEnabled; } catch { /* keep local */ }
-    C.renderAccountChip(); C.emit();
+    C.renderAccountChip(); C.emit(); C.announceSessionChange?.();
     if (next) { location.href = next; return; }
     showDash(message); scrollTo(0, 0);
   }
@@ -264,6 +264,7 @@
   });
   $('#signOut').addEventListener('click', async () => {
     await C.api('auth/signout', { method: 'POST', body: {} }).catch(() => {});
+    C.state.me = null; C.state.wishlist = new Set(); C.renderAccountChip(); C.emit(); C.announceSessionChange?.();
     location.href = '/';
   });
   C.wireForm($('#delForm'), 'me/delete', () => { setTimeout(() => (location.href = '/'), 1200); return 'Your account was deleted. Goodbye for now.'; });
