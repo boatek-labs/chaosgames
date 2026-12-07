@@ -1197,3 +1197,159 @@ body[data-page="creator"] .phase3-head p { max-width:620px; }
   .creator-stat span { font-size:.76rem; }
   .creator-referral { padding:18px; }
 }
+
+
+/* Events, creators & challenges — admin workspace */
+body[data-page="admin-phase3"] .phase3-page {
+  padding-top: clamp(34px, 5vw, 66px);
+  padding-bottom: clamp(60px, 8vw, 100px);
+}
+body[data-page="admin-phase3"] .phase3-shell {
+  width: min(1200px, calc(100% - var(--gutter) - var(--gutter)));
+}
+body[data-page="admin-phase3"] .phase3-head {
+  max-width: 900px;
+  margin-bottom: clamp(28px, 4.5vw, 48px);
+}
+body[data-page="admin-phase3"] .phase3-head h1 {
+  max-width: 14ch;
+  font-size: clamp(2.35rem, 6.2vw, 4.35rem);
+}
+body[data-page="admin-phase3"] .phase-admin {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(28px, 5vw, 64px);
+  row-gap: 4px;
+}
+body[data-page="admin-phase3"] .phase-box {
+  min-width: 0;
+  padding: clamp(24px, 3vw, 34px) 0;
+}
+body[data-page="admin-phase3"] .phase-box h2 {
+  margin-bottom: 12px;
+  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
+}
+body[data-page="admin-phase3"] .phase-box form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 14px;
+  row-gap: 15px;
+}
+body[data-page="admin-phase3"] .phase-box form > label:has(textarea),
+body[data-page="admin-phase3"] .phase-box form > h3,
+body[data-page="admin-phase3"] .phase-box form > button,
+body[data-page="admin-phase3"] .phase-box form > .msg {
+  grid-column: 1 / -1;
+}
+body[data-page="admin-phase3"] .phase-box form > label {
+  min-width: 0;
+  align-content: start;
+}
+body[data-page="admin-phase3"] .phase-box form > label[hidden] {
+  display: none !important;
+}
+body[data-page="admin-phase3"] .phase-box .btn {
+  min-height: 44px;
+}
+body[data-page="admin-phase3"] .phase-box .msg {
+  overflow-wrap: anywhere;
+}
+body[data-page="admin-phase3"] .phase-row {
+  min-width: 0;
+  padding: 17px 0;
+}
+body[data-page="admin-phase3"] .phase-row__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+body[data-page="admin-phase3"] .phase-row__head > div:first-child {
+  min-width: 0;
+}
+body[data-page="admin-phase3"] .phase-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body[data-page="admin-phase3"] .phase-row__actions a {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  font-size: .88rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+body[data-page="admin-phase3"] .phase-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body[data-page="admin-phase3"] .phase-detail h3 {
+  margin: 18px 0 4px;
+  font-size: 1.05rem;
+}
+body[data-page="admin-phase3"] .phase-detail__heading {
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+body[data-page="admin-phase3"] .phase-help {
+  overflow-wrap: anywhere;
+}
+body[data-page="admin-phase3"] .phase-count {
+  display: inline-flex;
+  min-width: 24px;
+  height: 24px;
+  justify-content: center;
+  align-items: center;
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--paper-2);
+  color: var(--text-2);
+  font: 600 .72rem var(--f-body);
+  vertical-align: middle;
+}
+body[data-page="admin-phase3"] .phase-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #a52a43;
+  font-size: .9rem;
+}
+body[data-page="admin-phase3"] button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+body[data-page="admin-phase3"] #rewardGameStatus {
+  display: block;
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  body[data-page="admin-phase3"] .phase3-shell {
+    width: min(100% - 36px, 680px);
+  }
+  body[data-page="admin-phase3"] .phase-admin {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  body[data-page="admin-phase3"] .phase-box {
+    padding: 25px 0 29px;
+  }
+}
+@media (max-width: 480px) {
+  body[data-page="admin-phase3"] .phase-box form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body[data-page="admin-phase3"] .phase-box form > label:has(textarea),
+  body[data-page="admin-phase3"] .phase-box form > h3,
+  body[data-page="admin-phase3"] .phase-box form > button,
+  body[data-page="admin-phase3"] .phase-box form > .msg {
+    grid-column: auto;
+  }
+  body[data-page="admin-phase3"] .phase-row__actions {
+    width: 100%;
+  }
+}
