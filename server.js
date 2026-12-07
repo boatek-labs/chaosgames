@@ -198,8 +198,13 @@ async function serveFile(req, res, file, { cache: longCache = false, inject } = 
     res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
     return res.end(html);
   }
+  const cacheControl = longCache
+    ? 'public, max-age=604800, stale-while-revalidate=86400'
+    : ['.css', '.js', '.woff2'].includes(ext)
+      ? 'public, max-age=300, stale-while-revalidate=86400'
+      : 'no-cache';
   res.writeHead(200, { ...SEC_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size,
-    'Cache-Control': longCache ? 'public, max-age=604800' : 'no-cache' });
+    'Cache-Control': cacheControl });
   if (req.method === 'HEAD') return res.end();
   fs.createReadStream(file).pipe(res);
 }
@@ -216,9 +221,10 @@ function seoBlock({ title, description, url, image, jsonld }) {
   ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
 async function servePage(req, res, pathname) {
-  const s = await site();
+  let s;
   let m;
   if (pathname === '/' || pathname === '/index.html') {
+    s = await site();
     return serveFile(req, res, path.join(PUBLIC, 'index.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
       title: 'Chaos Games: Dream / Create / Play', url: SITE_URL + '/',
       description: 'Chaos Games is an independent game studio by Gad Ackah. Download our games for Android, Windows and Linux, wishlist upcoming titles and join the team.',
@@ -226,6 +232,7 @@ async function servePage(req, res, pathname) {
     })) });
   }
   if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
+    s = await site();
     const g = s.games.find((x) => x.slug === m[1]); if (!g) return notFound(req, res);
     return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
       title: `${g.title} | Chaos Games`, description: `${g.tagline} ${g.description}`.slice(0, 300), url: `${SITE_URL}/games/${g.slug}`,
@@ -236,6 +243,7 @@ async function servePage(req, res, pathname) {
     })) });
   }
   if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
+    s = await site();
     const p = s.posts.find((x) => x.id === m[1]); if (!p) return notFound(req, res);
     return serveFile(req, res, path.join(PUBLIC, 'post.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
       title: `${p.title} | Chaos Games devlog`, description: String(p.body).slice(0, 200), url: `${SITE_URL}/devlog/${p.id}`,
@@ -243,6 +251,7 @@ async function servePage(req, res, pathname) {
     })) });
   }
   if (pathname === '/sitemap.xml') {
+    s = await site();
     const today = new Date().toISOString().slice(0, 10);
     const urls = [
       { path: '/', priority: '1.0', changefreq: 'weekly', lastmod: today },
@@ -945,12 +954,26 @@ const server = http.createServer(async (req, res) => {
 extras = createExtras({ db, auth, mailer, site, rawGame, putContent, findGame, invalidate, isAdmin, rate, salt: async () => { await salt(); return SALT; },
   unsubLink: (k, id) => unsubLink(k, id), serveBuild, SITE_URL, PUBLIC, PLATFORMS });
 
-// Initialize once per warm function instance. Vercel invokes the exported handler;
-// local development keeps the ordinary HTTP listener.
-const ready = init().then(() => extras.init()).then(salt).catch((e) => {
-  console.error('[chaos-games startup]', e && e.stack || e);
-  throw e;
-});
+// Initialize lazily: static pages and assets must remain available while Neon
+// wakes up or is temporarily unreachable. Failed initialization can retry later.
+let ready = null;
+function ensureReady() {
+  if (!ready) {
+    ready = init().then(() => extras.init()).then(salt).catch((e) => {
+      console.error('[chaos-games startup]', e && e.stack || e);
+      ready = null;
+      throw e;
+    });
+  }
+  return ready;
+}
+function requestNeedsDatabase(req) {
+  const pathname = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname;
+  return pathname.startsWith('/api/') || pathname === '/' || pathname === '/index.html' ||
+    pathname === '/sitemap.xml' || pathname === '/press/kit.zip' ||
+    /^\/(?:games|devlog)\//.test(pathname) ||
+    ['/verify-email', '/confirm-alert', '/confirm-news', '/unsubscribe'].includes(pathname);
+}
 function logStartup() {
   console.log('\n  CHAOS GAMES  —  Dream / Create / Play');
   console.log(`  Site:     ${SITE_URL}`);
@@ -960,14 +983,17 @@ function logStartup() {
   if (!ADMIN_KEY) console.log('  Admin account: the first successful signup is promoted automatically.');
 }
 async function handler(req, res) {
-  try { await ready; server.emit('request', req, res); }
+  try {
+    if (requestNeedsDatabase(req)) await ensureReady();
+    server.emit('request', req, res);
+  }
   catch (e) {
     if (!res.headersSent) send(res, 503, { error: 'Chaos Games is temporarily unavailable. Please try again shortly.' });
   }
 }
 module.exports = handler;
 if (!process.env.VERCEL) {
-  ready.then(() => { logStartup(); server.listen(PORT); }).catch(() => { process.exitCode = 1; });
+  ensureReady().then(() => { logStartup(); server.listen(PORT); }).catch(() => { process.exitCode = 1; });
 }
 
 /* tiny .env loader (no dotenv package needed) */
