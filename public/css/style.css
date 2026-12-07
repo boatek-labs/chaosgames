@@ -1132,7 +1132,7 @@ input.cg-input:focus, textarea.cg-input:focus, select.cg-input:focus {
 
 /* Creator studio refinement — balanced desktop layout and compact mobile flow. */
 body[data-page="creator"] .phase3-page { padding-top:clamp(34px,5vw,64px); padding-bottom:clamp(56px,8vw,96px); }
-body[data-page="creator"] .phase3-shell { width:min(1160px,100% - var(--gutter)*2); }
+body[data-page="creator"] .phase3-shell { width:min(1160px,calc(100% - var(--gutter) - var(--gutter))); }
 body[data-page="creator"] .phase3-head { max-width:820px; gap:12px; margin-bottom:clamp(28px,4vw,46px); }
 body[data-page="creator"] .phase3-head h1 { max-width:none; font-size:clamp(2.35rem,6.2vw,4.35rem); letter-spacing:-.06em; }
 body[data-page="creator"] .phase3-head p { max-width:620px; }
