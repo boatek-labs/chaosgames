@@ -174,7 +174,7 @@
           <div><h4>Support</h4><ul><li><a href="/#report">Report a bug or crash</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/#downloads">Downloads</a></li><li><a href="/account#beta">Beta program</a></li><li><a href="/support">Support the studio</a></li><li><a href="/account">Your account</a></li></ul></div>
           <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms of use</a></li><li><a href="/cookies">Cookies</a></li></ul></div>
         </div>
-        <div class="wrap footer__base"><span>© ${new Date().getFullYear()} Chaos Games. All rights reserved. <button type="button" class="linkbtn" data-lite-toggle aria-pressed="false">Lite mode: off</button></span><nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/cookies">Cookies</a><a href="#" data-open-consent>Cookie settings</a></nav><div class="langs" data-langs></div></div>
+        <div class="wrap footer__base"><span>© ${new Date().getFullYear()} Chaos Games Ghana · independent game studio by Gad Ackah · chaosgames.dev. All rights reserved. <button type="button" class="linkbtn" data-lite-toggle aria-pressed="false">Lite mode: off</button></span><nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/cookies">Cookies</a><a href="#" data-open-consent>Cookie settings</a></nav><div class="langs" data-langs></div></div>
       </footer>`;
   }
   function fillChrome() {
