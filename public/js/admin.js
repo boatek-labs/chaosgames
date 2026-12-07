@@ -311,21 +311,37 @@
 
     async releases() {
       $('#view').innerHTML = `<div class="two">
-        <form class="item form" id="upForm" novalidate><b>1 · Upload a build</b><p class="fine">The file is stored on the server and its SHA-256 fingerprint is calculated automatically.</p>
+        <form class="item form" id="upForm" novalidate><b>1 · Upload a build</b><p class="fine">The file is uploaded to Vercel Blob and checked automatically before it is published.</p>
           <div class="field"><label for="upGame">Game</label><select id="upGame" name="slug">${gameOpts()}</select></div>
           <div class="row2"><div class="field"><label for="upPlat">Platform</label><select id="upPlat" name="platform">${Object.entries(C.PLATFORM).filter(([k]) => k !== 'web').map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
-          <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="1.2.0" required data-req="Enter the version number."><span class="err"></span></div></div>
+          <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div></div>
           <div class="field"><label for="upCh">Who gets it?</label><select id="upCh" name="channel"><option value="stable">Everyone (public download)</option><option value="beta">Approved beta testers only</option></select></div>
           <label class="drop"><input type="file" id="upFile" name="file"><span id="upName">Choose the build file (.exe, .zip, .apk, .AppImage…)</span></label>
           <progress id="upProg" max="100" value="0" hidden style="width:100%"></progress>
           <button class="btn btn--ink" type="submit">${icon('download')}Upload build</button><div class="msg" role="status"></div></form>
         <form class="item form" id="relForm" novalidate><b>2 · Publish release notes</b><p class="fine">Adds an entry to the game's update history. Stable releases also become the current version.</p>
           <div class="field"><label for="rlGame">Game</label><select id="rlGame" name="slug">${gameOpts()}</select></div>
-          <div class="row2"><div class="field"><label for="rlVer">Version</label><input id="rlVer" name="version" required data-req="Enter the version number."><span class="err"></span></div>
+          <div class="row2"><div class="field"><label for="rlVer">Version</label><input id="rlVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div>
           <div class="field"><label for="rlCh">Channel</label><select id="rlCh" name="channel"><option>stable</option><option>beta</option><option>hotfix</option><option>alpha</option></select></div></div>
           <div class="field"><label for="rlNotes">What changed (one per line) <button type="button" class="linkbtn" id="aiNotes" style="margin-left:6px">✨ Tidy with AI</button></label><textarea id="rlNotes" name="notes" required data-req="Add at least one change." placeholder="New runner animations&#10;Fixed a rare crash when pausing"></textarea><span class="err"></span></div>
           <button class="btn btn--grad" type="submit">Publish release</button><div class="msg" role="status"></div></form>
       </div>`;
+      const currentVersion = (slug) => site.games.find((g) => g.slug === slug)?.currentVersion || '';
+      const syncVersions = () => {
+        const uploadVersion = currentVersion($('#upGame').value);
+        const releaseVersion = currentVersion($('#rlGame').value);
+        if (!$('#upVer').value.trim() || $('#upVer').dataset.auto === 'true') {
+          $('#upVer').value = uploadVersion; $('#upVer').dataset.auto = 'true';
+        }
+        if (!$('#rlVer').value.trim() || $('#rlVer').dataset.auto === 'true') {
+          $('#rlVer').value = releaseVersion; $('#rlVer').dataset.auto = 'true';
+        }
+      };
+      $('#upVer').addEventListener('input', () => { $('#upVer').dataset.auto = 'false'; });
+      $('#rlVer').addEventListener('input', () => { $('#rlVer').dataset.auto = 'false'; });
+      $('#upGame').addEventListener('change', () => { $('#upVer').value = currentVersion($('#upGame').value); $('#upVer').dataset.auto = 'true'; });
+      $('#rlGame').addEventListener('change', () => { $('#rlVer').value = currentVersion($('#rlGame').value); $('#rlVer').dataset.auto = 'true'; });
+      syncVersions();
       $('#upFile').onchange = (e) => { const f = e.target.files[0]; $('#upName').textContent = f ? `${f.name} · ${C.fmtSize(f.size)}` : 'Choose the build file'; };
       $('#upForm').addEventListener('submit', async (e) => {
         e.preventDefault(); const f = e.currentTarget; const file = $('#upFile').files[0];
@@ -364,7 +380,7 @@
         e.preventDefault(); const f = e.currentTarget; const d = Object.fromEntries(new FormData(f)); const errs = {};
         if (!d.version.trim()) errs.version = 'Enter the version number.'; if (!d.notes.trim()) errs.notes = 'Add at least one change.';
         if (Object.keys(errs).length) return C.setErrors(f, errs); C.setErrors(f, {});
-        try { await A('release', { method: 'POST', body: d }); C.setMsg(f, `${gameName(d.slug)} ${C.verLabel(d.version)} published.`); f.reset(); await reloadSite(); } catch (err) { C.setMsg(f, err.message, 'err'); }
+        try { await A('release', { method: 'POST', body: d }); C.setMsg(f, `${gameName(d.slug)} ${C.verLabel(d.version)} published.`); f.reset(); await reloadSite(); $('#rlVer').value = currentVersion($('#rlGame').value); $('#rlVer').dataset.auto = 'true'; $('#upVer').value = currentVersion($('#upGame').value); $('#upVer').dataset.auto = 'true'; } catch (err) { C.setMsg(f, err.message, 'err'); }
       });
     },
 
