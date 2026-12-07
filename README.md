@@ -21,7 +21,7 @@ Open http://localhost:3000. On first start the server creates its tables and loa
 
 ### Becoming an admin
 Either:
-- put your email in `ADMIN_EMAILS`, create an account with it and confirm the email (that needs SMTP, or the link printed in the server log), or
+- create the first account on a fresh site; the server atomically promotes that account to the initial administrator. Later signups are regular player accounts.
 - open `/admin` and enter `ADMIN_KEY`.
 
 Admins can promote other players from the **Players** tab.
