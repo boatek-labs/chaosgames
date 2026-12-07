@@ -1106,3 +1106,25 @@ input::placeholder, textarea::placeholder { color:#9999aa; opacity:1; }
  .creator-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .creator-link { flex-direction:column; }
 }
+
+/* Unified input treatment for every form surface, not only Phase 3. */
+.form input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.form select, .form textarea, .input,
+input.cg-input, textarea.cg-input, select.cg-input {
+  border-radius:12px;
+  border:1px solid #d7d7e1;
+  background:rgba(255,255,255,.82);
+  color:var(--ink);
+  box-shadow:0 1px 2px rgba(12,12,17,.025);
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.form input:not([type=checkbox]):not([type=radio]):not([type=file]):focus,
+.form select:focus, .form textarea:focus, .input:focus,
+input.cg-input:focus, textarea.cg-input:focus, select.cg-input:focus {
+  border-color:var(--violet);
+  background:#fff;
+  box-shadow:0 0 0 4px rgba(123,92,255,.13);
+}
+.form input::placeholder, .form textarea::placeholder, .input::placeholder { color:#9999aa; opacity:1; }
+.form select { min-height:50px; }
+.form textarea { border-radius:12px; }
