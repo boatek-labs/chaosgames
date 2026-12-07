@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check lib/phase3.js && node --check public/js/phase3-events.js && node --check public/js/phase3-creator.js && node --check public/js/phase3-notifications.js && node --check public/js/phase3-admin.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/mail.js && node --check lib/extras.js && node --check public/js/admin.js && node --check public/js/core.js && node --check public/js/i18n.js",
+    "check": "node --check server.js && node --check lib/pg.js && node --check lib/auth.js && node --check lib/util.js && node --check lib/mail.js && node --check lib/integrations.js && node --check lib/ai.js && node --check lib/extras.js && node --check lib/phase3.js && node --check public/js/core.js && node --check public/js/home.js && node --check public/js/pages.js && node --check public/js/i18n.js && node --check public/js/art.js && node --check public/js/account.js && node --check public/js/admin.js && node --check public/js/admin2.js && node --check public/js/game.js && node --check public/js/community.js && node --check public/js/post.js && node --check public/js/phase3-admin.js && node --check public/js/phase3-creator.js && node --check public/js/phase3-events.js && node --check public/js/phase3-notifications.js",
     "test": "node --test"
   },
   "engines": {
