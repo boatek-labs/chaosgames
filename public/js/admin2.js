@@ -80,10 +80,45 @@
     fb.onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(fb)); const btn = $('[type=submit]', fb); btn.disabled = true; btn.textContent = 'Writing…'; msg(fb, '');
       try { const label = audOpts.find(([k]) => k === d.audience)?.[1] || d.audience; const r = await A('ai/email', { method: 'POST', body: { ...d, audienceLabel: label } }); draft = r.draft; fill(draft); $('#mlModel').textContent = `Drafted by ${r.model}. Read it, fix anything, then send a test to yourself first.`; preview(); }
       catch (err) { msg(fb, err.message, 'err'); } finally { btn.disabled = false; btn.textContent = '✨ Draft with AI'; } };
-    $('#mlTestBtn').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await A('campaigns/send', { method: 'POST', body: { payload: read(), test: $('#mlTest').value } }); C.setMsg($('#mlMsg').parentElement, '', 'ok'); $('#mlMsg').className = 'msg msg--ok'; $('#mlMsg').textContent = r.mailEnabled ? 'Test sent. Check your inbox and spam folder.' : 'Test queued. Email sending isn’t set up yet, so it will go out once SMTP is configured.'; } catch (err) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = err.message; } b.disabled = false; };
+    $('#mlTestBtn').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await A('campaigns/send', { method: 'POST', body: { payload: read(), test: $('#mlTest').value } }); C.setMsg($('#mlMsg').parentElement, '', 'ok'); $('#mlMsg').className = 'msg msg--ok'; $('#mlMsg').textContent = r.mailStatus === 'sent' ? 'SMTP accepted the test email. Check your inbox and spam folder.' : r.mailEnabled ? 'Test email could not be confirmed as sent. Check the outbox for its status.' : 'Test queued. Email sending isn’t set up yet, so it will go out once SMTP is configured.'; } catch (err) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = err.message; } b.disabled = false; };
     $('#mlSend').onclick = async (e) => { const n = count(); const p = read(); if (!p.subject.trim() || !p.intro.length) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = 'Write the subject and opening first.'; return; }
       if (!(await C.confirm(`Send “${p.subject}” to ${n} ${n === 1 ? 'person' : 'people'}? This can’t be undone.`, 'Send campaign', { confirmLabel: 'Send campaign' }))) return; const b = e.currentTarget; b.disabled = true;
-      try { const r = await A('campaigns/send', { method: 'POST', body: { payload: p, audience: $('#mlAud').value, confirm: n } }); $('#mlMsg').className = 'msg msg--ok'; $('#mlMsg').textContent = `Sent to ${r.recipients} people.`; setTimeout(() => K.show('mail'), 1800); } catch (err) { $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = err.message; b.disabled = false; } };
+      try {
+        const r = await A('campaigns/send', { method: 'POST', body: { payload: p, audience: $('#mlAud').value, confirm: n } });
+        if (!r.mailEnabled) {
+          $('#mlMsg').className = 'msg msg--warn';
+          $('#mlMsg').textContent = `Campaign #${r.campaign} is saved and queued for ${r.recipients} people. SMTP is not ready, so nothing has been sent yet.`;
+          b.disabled = false; return;
+        }
+        $('#mlMsg').className = 'msg msg--ok';
+        $('#mlMsg').textContent = `Campaign queued: 0 of ${r.recipients} accepted by SMTP. Sending in batches…`;
+        let progress = { remaining: r.remaining, sentTotal: 0, failedTotal: 0, status: 'queued' };
+        let rounds = 0;
+        while (progress.remaining > 0 && progress.status !== 'failed' && rounds < 1000) {
+          progress = await A(`campaigns/${r.campaign}/process`, { method: 'POST', body: {} });
+          rounds++;
+          $('#mlMsg').textContent = `Sending campaign #${r.campaign}: ${progress.sentTotal || 0} of ${r.recipients} accepted · ${progress.remaining || 0} remaining.`;
+        }
+        if (progress.remaining > 0 && progress.status !== 'failed') {
+          $('#mlMsg').className = 'msg msg--warn';
+          $('#mlMsg').textContent = `Campaign #${r.campaign} is still queued with ${progress.remaining} remaining. Keep this page open and retry processing.`;
+          b.disabled = false; return;
+        }
+        if (progress.failedTotal > 0 || progress.status === 'failed') {
+          $('#mlMsg').className = 'msg msg--err';
+          $('#mlMsg').textContent = `Campaign finished with delivery errors: ${progress.sentTotal || 0} accepted by SMTP, ${progress.failedTotal || 0} failed. Check Audience & email → Outbox for the reasons.`;
+        } else {
+          $('#mlMsg').className = 'msg msg--ok';
+          $('#mlMsg').textContent = `Campaign complete: SMTP accepted ${progress.sentTotal || r.recipients} of ${r.recipients} messages.`;
+        }
+        b.disabled = false;
+        const refreshed = await A('campaigns');
+        const row = refreshed.find(x => Number(x.id) === Number(r.campaign));
+        if (row) $('#mlMsg').textContent += ` Campaign status: ${row.status}.`;
+      } catch (err) {
+        $('#mlMsg').className = 'msg msg--err'; $('#mlMsg').textContent = err.message; b.disabled = false;
+      }
+    };
     preview();
   };
 
