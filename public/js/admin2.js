@@ -64,8 +64,22 @@
         <div class="field"><label>Closing paragraphs</label><textarea name="outro" rows="2"></textarea></div></form></div>
       <div class="item"><div class="item__top"><b>3 · Preview (how Gmail will show it)</b><div class="filters"><button class="chip is-on" data-w="420">Phone</button><button class="chip" data-w="680">Desktop</button></div></div>
         <div style="display:grid;place-items:center;background:var(--paper);border-radius:14px;padding:12px;overflow:hidden"><iframe id="mlFrame" title="Email preview" sandbox="" style="width:420px;max-width:100%;height:640px;border:0;background:#fff;border-radius:10px"></iframe></div></div>
-      <div class="item"><b>4 · Send</b><div class="ad-row"><div class="field"><label>Send a test to</label><input id="mlTest" type="email" placeholder="you@example.com" value="${esc(K.me?.user?.email || '')}"></div><button class="btn btn--outline btn--sm" id="mlTestBtn">Send test</button></div>
-        <div class="ad-row" style="border-top:1px solid var(--line);padding-top:12px"><div style="flex:1 1 260px"><b id="mlTo"></b><br><small class="muted">Every email has an unsubscribe link. Emails go out through your SMTP.</small></div><button class="btn btn--grad" id="mlSend">Send to everyone</button></div><div class="msg" id="mlMsg" role="status"></div></div>
+      <section class="item mail-send-panel" aria-labelledby="mlSendHeading">
+        <div class="mail-send-heading"><b id="mlSendHeading">4 · Send</b><span class="mail-send-caption">Review the preview before sending.</span></div>
+        <div class="mail-send-test">
+          <div class="field mail-send-test__field"><label for="mlTest">Send a test to</label><input id="mlTest" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(K.me?.user?.email || '')}"></div>
+          <button class="btn btn--outline mail-send-test__button" id="mlTestBtn" type="button">Send test</button>
+        </div>
+        <div class="mail-send-broadcast">
+          <div class="mail-send-audience">
+            <span class="mail-send-eyebrow">Selected audience</span>
+            <b id="mlTo"></b>
+            <small>Only confirmed, subscribed recipients are included. Every marketing email includes an unsubscribe link.</small>
+          </div>
+          <button class="btn btn--grad mail-send-broadcast__button" id="mlSend" type="button">Send to everyone</button>
+        </div>
+        <div class="msg mail-send-message" id="mlMsg" role="status" aria-live="polite"></div>
+      </section>
       <div class="item"><b>Sent so far</b>${hist.length ? `<table class="tbl"><tbody>${hist.map((h) => `<tr><td style="white-space:normal">${esc(h.subject)}</td><td>${esc(h.audience)}</td><td>${h.recipients}</td><td>${when(h.sent_at)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No campaigns yet.</p>'}</div></div>`;
     const fe = $('#mlEdit'); const fb = $('#mlBrief');
     const read = () => { const f = fe.elements; const lines = (v) => v.split(/\n+/).map((x) => x.trim()).filter(Boolean);
