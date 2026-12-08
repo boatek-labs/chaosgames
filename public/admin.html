@@ -192,6 +192,29 @@
       .admin-person__meta { grid-column: 1 / -1; grid-row: 2; padding-left: 52px; }
       .admin-person__action { grid-column: 2; grid-row: 1; }
     }
+  
+    /* Mail composer send area: fixed, predictable alignment at every viewport. */
+    .mail-send-panel { gap: 16px !important; }
+    .mail-send-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 14px; }
+    .mail-send-caption { color:var(--text-2); font-size:.78rem; }
+    .mail-send-test,
+    .mail-send-broadcast { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; min-width:0; }
+    .mail-send-test__field { width:100%; min-width:0; margin:0; }
+    .mail-send-test__field input { box-sizing:border-box; display:block; width:100%; min-width:0; min-height:46px; }
+    .mail-send-test__button,
+    .mail-send-broadcast__button { min-height:46px; min-width:124px; white-space:nowrap; }
+    .mail-send-broadcast { align-items:center; border-top:1px solid var(--line); padding-top:16px; }
+    .mail-send-audience { display:grid; gap:5px; min-width:0; }
+    .mail-send-eyebrow { color:var(--text-2); font-size:.69rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; }
+    #mlTo { display:block; color:var(--ink); font-size:1.05rem; line-height:1.35; font-weight:700; font-variant-numeric:tabular-nums; }
+    .mail-send-audience small { display:block; max-width:62ch; color:var(--text-2); line-height:1.55; }
+    .mail-send-message:empty { display:none; }
+    @media (max-width:600px) {
+      .mail-send-test, .mail-send-broadcast { grid-template-columns:minmax(0,1fr); align-items:stretch; }
+      .mail-send-test__button, .mail-send-broadcast__button { width:100%; min-width:0; }
+      .mail-send-heading { align-items:flex-start; flex-direction:column; gap:3px; }
+    }
+
   </style>
 </head>
 <body>
