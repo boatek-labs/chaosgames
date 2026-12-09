@@ -201,6 +201,7 @@ function gamePublic(g, owned = false) { // never expose private build locations 
     if (safe.access === 'private' || g.store?.enabled) {
       delete safe.url; delete safe.pathname; delete safe.mirrors;
     }
+    delete safe.publicRevokedAt;
     return [platform, safe];
   }));
   if (g.store && typeof g.store === 'object') {
@@ -537,11 +538,25 @@ async function api(req, res, url) {
         if (!response.ok || !response.body) throw new Error('Could not verify uploaded private build');
         const hash = crypto.createHash('sha256'); let measuredSize = 0;
         for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
+        const previous = g.builds?.[platform];
+        let publicRevokedAt = previous?.publicRevokedAt || null;
+        if (previous?.url && previous.access !== 'private') {
+          let oldUrl;
+          try { oldUrl = new URL(previous.url); } catch { throw new Error('The previous public build URL is invalid. Remove it from the game record before migrating this platform.'); }
+          if (!oldUrl.hostname.endsWith('.public.blob.vercel-storage.com')) {
+            throw new Error('The previous build is not in the connected public Blob store. Remove that external URL before migrating this platform to paid storage.');
+          }
+          const publicToken = process.env.BLOB_READ_WRITE_TOKEN;
+          if (!publicToken) throw new Error('BLOB_READ_WRITE_TOKEN is required to revoke the previous public game build safely.');
+          const { del } = await import('@vercel/blob');
+          await del(previous.url, { token: publicToken });
+          publicRevokedAt = new Date().toISOString();
+        }
         g.builds = g.builds || {};
         g.builds[platform] = {
-          ...(g.builds[platform] || {}), status: 'available', version, url: blob.url, pathname: blob.pathname,
+          ...(previous || {}), status: 'available', version, url: blob.url, pathname: blob.pathname,
           access: 'private', filename, size: Number(blob.size) || measuredSize, sha256: hash.digest('hex'),
-          uploadedAt: new Date().toISOString(),
+          uploadedAt: new Date().toISOString(), ...(publicRevokedAt ? { publicRevokedAt } : {}),
         };
         delete g.builds[platform].mirrors;
         await putContent('game', slug, g);
@@ -1067,6 +1082,7 @@ async function admin(req, res, url, m, seg, ok) {
       const available = Object.values(next.builds || {}).filter((build) => build?.status === 'available');
       if (!available.length) throw bad('Upload at least one private store build before enabling paid downloads.');
       if (available.some((build) => build.access !== 'private' || !build.pathname)) throw bad('Every available stable build must be uploaded with “Store build (private)” before this game can be sold.');
+      if (available.some((build) => build.publicRevokedAt && Date.now() - Date.parse(build.publicRevokedAt) < 65_000)) throw bad('A previous public download link was just revoked. Wait at least one minute for the CDN cache to clear before enabling paid downloads.');
     }
     await putContent('game', slug, next, prev ? null : 99);
     let launch = null;
