@@ -7,10 +7,27 @@
   C.ready.then(async ({ site }) => {
     g = site?.games.find((x) => x.slug === slug);
     if (!g) { try { g = await C.api('games/' + encodeURIComponent(slug)); } catch { return notFound(); } }
+    if (!g) return notFound();
+    let purchaseConfirmed = false;
+    const params = new URLSearchParams(location.search);
+    const reference = params.get('reference') || params.get('trxref');
+    if (reference) {
+      try {
+        const result = await C.api('games/purchase/verify?reference=' + encodeURIComponent(reference));
+        if (result.status === 'success' && result.slug === slug) {
+          g = await C.api('games/' + encodeURIComponent(slug));
+          purchaseConfirmed = Boolean(g.owned);
+        } else {
+          C.toast('Payment is still being confirmed. Your game will unlock once Paystack confirms it.');
+        }
+      } catch (error) { C.toast(error.message || 'We could not verify this purchase yet. Check your account before trying again.'); }
+      history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
+    }
     document.title = `${g.title} · Chaos Games`;
     hero(); about(); gallery(); downloads(); requirements(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
+    if (purchaseConfirmed) C.toast('Purchase confirmed. This game is now in your library.');
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 60);
   });
 
@@ -28,13 +45,48 @@
     $('#gpMeta').innerHTML = `${C.statusPill(g)}<span class="ver on-dark">${esc(C.verLabel(g.currentVersion))}</span>${(g.genre || []).map((x) => `<span class="tag tag--dark">${esc(x)}</span>`).join('')}`;
     heroActions();
   }
+  const storeMoney = (value) => new Intl.NumberFormat('en-GH', { style: 'currency', currency: 'GHS' }).format(Number(value) || 0);
   function heroActions() {
-    const on = C.state.wishlist.has(g.slug); const can = C.playable(g);
-    $('#gpActions').innerHTML = `${can ? `<a class="btn btn--grad" href="#get">${icon('download')}Download ${C.OS && g.builds?.[C.OS]?.status === 'available' ? 'for ' + C.PLATFORM[C.OS].label : ''}</a>` : ''}
-      <button class="btn ${on ? 'btn--white' : can ? 'btn--line on-dark' : 'btn--grad'}" data-wish="${esc(g.slug)}" data-wish-style="button" aria-pressed="${on}">${icon(on ? 'heart-fill' : 'heart')}${on ? 'Wishlisted' : 'Add to wishlist'}</button>
+    const on = C.state.wishlist.has(g.slug); const can = C.playable(g); const paid = Boolean(g.store?.enabled);
+    const primary = paid
+      ? (g.owned ? `<a class="btn btn--grad" href="#get">${icon('download')}Download your game</a>`
+        : `<a class="btn btn--grad" href="#get">${icon('shopping-bag')}Buy for ${storeMoney(g.store.price)}</a>`)
+      : (can ? `<a class="btn btn--grad" href="#get">${icon('download')}Download ${C.OS && g.builds?.[C.OS]?.status === 'available' ? 'for ' + C.PLATFORM[C.OS].label : ''}</a>` : '');
+    $('#gpActions').innerHTML = `${primary}
+      <button class="btn ${on ? 'btn--white' : (can || paid) ? 'btn--line on-dark' : 'btn--grad'}" data-wish="${esc(g.slug)}" data-wish-style="button" aria-pressed="${on}">${icon(on ? 'heart-fill' : 'heart')}${on ? 'Wishlisted' : 'Add to wishlist'}</button>
       ${g.trailer ? `<a class="btn btn--line on-dark" href="#media" data-play-trailer>${icon('play')}Watch trailer</a>` : ''}`;
   }
-  document.addEventListener('click', (e) => { if (e.target.closest('[data-play-trailer]')) setTimeout(() => $('#gMain [data-yt]')?.click(), 400); });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-play-trailer]')) setTimeout(() => $('#gMain [data-yt]')?.click(), 400);
+  });
+  document.addEventListener('click', async (e) => {
+    const button = e.target.closest('[data-buy-game]');
+    if (!button || !g) return;
+    if (!C.state.me) {
+      location.href = '/account?next=' + encodeURIComponent(`/games/${slug}#get`);
+      return;
+    }
+    if (!C.state.me.emailVerified) {
+      C.toast('Verify your email address before purchasing.');
+      location.href = '/account#prefs';
+      return;
+    }
+    const original = button.innerHTML;
+    button.disabled = true; button.textContent = 'Preparing secure checkout…';
+    try {
+      const result = await C.api('games/purchase/init', { method: 'POST', body: { slug } });
+      if (result.owned) {
+        g = await C.api('games/' + encodeURIComponent(slug));
+        hero(); downloads(); C.toast('This game is already in your library.');
+        return;
+      }
+      if (!result.url) throw new Error('Paystack did not return a checkout link. Please try again.');
+      location.assign(result.url);
+    } catch (error) {
+      C.toast(error.message || 'Checkout could not be started. Please try again.');
+      button.disabled = false; button.innerHTML = original;
+    }
+  });
 
   /* ---------- about ---------- */
   function about() {
@@ -104,11 +156,22 @@
   const stateOf = (b) => !b ? 'none' : b.status === 'available' ? 'available' : b.status === 'beta' ? 'beta' : b.status === 'coming-soon' ? 'soon' : 'planned';
   function downloads() {
     const plats = Object.keys(g.builds || {});
+    const paid = Boolean(g.store?.enabled); const locked = paid && !g.owned;
+    const price = paid ? storeMoney(g.store.price) : '';
+    const storePanel = paid ? `<section class="store-offer" aria-label="Game purchase">
+      <div class="store-offer__top"><div><span class="eyebrow">CHAOS GAMES STORE · ONE-TIME PURCHASE</span><h3>${g.owned ? 'In your library' : 'Get the full game'}</h3></div>
+        <div class="store-offer__price">${g.store.compareAt ? `<del>${storeMoney(g.store.compareAt)}</del>` : ''}<strong>${price}</strong></div></div>
+      ${g.store.summary ? `<p>${esc(g.store.summary)}</p>` : '<p>Purchase once and keep this game linked to your Chaos Games account.</p>'}
+      ${g.store.features?.length ? `<ul class="store-offer__features">${g.store.features.map((item) => `<li>${icon('check')}<span>${esc(item)}</span></li>`).join('')}</ul>` : ''}
+      <div class="store-offer__foot">${g.owned
+        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>All available platforms are unlocked on this account.${g.store.includesUpdates ? ' Future stable updates are included.' : ''}</small>`
+        : `<button class="btn btn--grad" type="button" data-buy-game>${icon('shopping-bag')}Buy game · ${price}</button><small>Secure checkout with Mobile Money or card. The purchase is saved to your verified account.${g.store.includesUpdates ? ' Future stable updates are included.' : ''}</small>`}</div>
+    </section>` : '';
     const betaNote = g.hasBeta ? `<div class="beta-cta">${icon('spark')}<div><b>${C.t('Want to try builds before everyone else?')}</b><small>${C.t('Join the beta program for early test builds.')}</small></div><a class="btn btn--line on-dark btn--sm" href="/account?beta=${esc(g.slug)}#beta">${C.t('Apply for beta')}</a></div>` : '';
-    if (!plats.length) { $('#gpDownloads').innerHTML = `<p class="muted" style="color:var(--text-d2)">No builds yet. ${esc(g.title)} is still in development.</p>`; return; }
+    if (!plats.length) { $('#gpDownloads').innerHTML = storePanel + `<p class="muted" style="color:var(--text-d2)">No builds yet. ${esc(g.title)} is still in development.</p>` + betaNote; return; }
     const order = ['available', 'beta', 'soon', 'planned'];
     plats.sort((a, b) => order.indexOf(stateOf(g.builds[a])) - order.indexOf(stateOf(g.builds[b])) || (b === C.OS) - (a === C.OS));
-    $('#gpDownloads').innerHTML = plats.map((p) => {
+    $('#gpDownloads').innerHTML = storePanel + plats.map((p) => {
       const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
       const live = st === 'available' || st === 'beta';
       const bits = [b.filename || C.PLATFORM[p]?.fmt, b.version && C.verLabel(b.version), C.fmtSize(b.size), b.uploadedAt && 'Updated ' + C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
@@ -116,7 +179,7 @@
           <span class="detect__ic">${icon(p)}</span>
           <div class="dl-state__info"><b>${esc(label)}${st === 'beta' ? ' (beta)' : ''} ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b>
             <small>${live ? esc(bits) : st === 'soon' ? 'Coming soon. This build is being prepared.' : 'Planned. On the roadmap, no date yet.'}</small></div>
-          ${live ? `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`
+          ${live ? (locked ? `<span class="status status--warn">Purchase required</span>` : `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`)
             : `<span class="status status--muted">${st === 'soon' ? 'Soon' : 'Planned'}</span>`}</div>
         ${live && b.mirrors?.length ? `<p class="fine mirrors">${C.t('Also on')}: ${b.mirrors.map((m) => `<a href="/api/download/${esc(g.slug)}/${p}?mirror=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">${esc(m.name)}</a>`).join(' · ')}</p>` : ''}
         ${p === 'android' && live ? '<p class="fine" style="margin-top:8px">Android may ask you to allow installs from your browser the first time. That’s normal for games not installed through a store.</p>' : ''}
