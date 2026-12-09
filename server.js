@@ -354,12 +354,19 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
   const b = beta ? g?.betaBuilds?.[platform] : g?.builds?.[platform];
   if (!b || (!beta && !['available', 'beta'].includes(b.status))) return send(res, 404, { error: 'No build for this platform yet' });
   if (!/^[a-f0-9]{64}$/i.test(String(b.sha256 || ''))) return send(res, 503, { error: 'This build is still being verified. Please try again shortly.' });
-  const isFirstByte = !req.headers.range || /bytes=0-/.test(req.headers.range);
-  const log = () => isFirstByte && db.query('insert into downloads (slug, platform, version, country) values ($1,$2,$3,$4)',
-    [slug, platform, b.version || g.currentVersion, countryOf(req)]).then(invalidate).catch((e) => console.error('dl log', e.message));
+  // Count one download only when the first byte (or normal GET) is requested.
+  // Await the database write before redirecting: an unawaited insert can be dropped
+  // when a serverless function is frozen immediately after returning the redirect.
+  const isFirstByte = !req.headers.range || /^bytes=0-/.test(req.headers.range);
+  const log = async () => {
+    if (!isFirstByte) return;
+    await db.query('insert into downloads (slug, platform, version, country) values ($1,$2,$3,$4)',
+      [slug, platform, b.version || g.currentVersion, countryOf(req)]);
+    invalidate();
+  };
   const mir = mirror && (b.mirrors || []).find((x) => x.name.toLowerCase() === String(mirror).toLowerCase());
-  if (mir) { log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
-  if (b.url) { log(); res.writeHead(302, { Location: b.url }); return res.end(); }
+  if (mir) { await log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
+  if (b.url) { await log(); res.writeHead(302, { Location: b.url }); return res.end(); }
   if (b.file) return send(res, 410, { error: 'This legacy server-stored build must be re-uploaded to Vercel Blob.' });
   return send(res, 404, { error: 'Build not uploaded yet' });
 }
