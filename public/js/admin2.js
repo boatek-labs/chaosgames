@@ -274,12 +274,13 @@
           </form>
           <div class="item">
             <b>Before switching paid downloads on</b>
-            <p class="fine">Paid files must be private. A normal public Blob URL can be shared outside the checkout, so it is not suitable for paid builds.</p>
+            <p class="fine">Paid files must be private. Public Blob URLs and external mirrors can be shared outside checkout, so revoke them before selling a game.</p>
             <ol style="margin:0;padding-left:20px;font-size:.9rem">
               <li>Create a separate <b>Private</b> Blob store in this Vercel project's Storage section.</li>
               <li>Set its custom environment prefix to <code>PAID_BLOB</code> and add a read-write token.</li>
               <li>Enable signed upload callbacks and add that store's webhook public key as <code>PAID_BLOB_WEBHOOK_PUBLIC_KEY</code>.</li>
-              <li>Connect the store to Production, then upload each stable platform again using <b>Game store · private build</b> in Releases.</li>
+              <li>Delete external mirror files at their hosting providers; removing a mirror entry from this site alone does not revoke an old link.</li>
+              <li>Upload each stable platform again using <b>Game store · private build</b> in Releases. Previous public Blob files are revoked and the site enforces a one-minute CDN-clearance period.</li>
               <li>Connect Paystack and only then enable the price here.</li>
             </ol>
             <p class="fine">Existing public builds remain free until you replace them with private store builds. Private builds can also be used for free downloads while the store toggle is off.</p>
