@@ -924,7 +924,7 @@ async function admin(req, res, url, m, seg, ok) {
     g.versions.unshift({ version: clean(b.version, 30), date: new Date().toISOString().slice(0, 10), channel: clean(b.channel || 'stable', 20),
       notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
     if ((b.channel || 'stable') === 'stable') g.currentVersion = clean(b.version, 30);
-    await putContent('game', g.slug, g); extras.onRelease(g, g.versions[0]); return ok({ game: g });
+    await putContent('game', g.slug, g); const discord = await extras.onRelease(g, g.versions[0]); return ok({ game: g, discord });
   }
   if (m === 'PUT' && seg[1] === 'upload') throw new HttpError(410, 'Build uploads now use Vercel Blob. Refresh the admin page and try again.');
   if (r === 'POST /game') {
@@ -935,8 +935,9 @@ async function admin(req, res, url, m, seg, ok) {
     for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
     await putContent('game', slug, next, prev ? null : 99);
     let launch = null;
-    if (prev && prev.status !== 'released' && next.status === 'released' && b.autoNotify !== false) { launch = await notifyLaunch(slug); extras.onLaunch(next); }
-    return ok({ game: next, launch });
+    let discord = null;
+    if (prev && prev.status !== 'released' && next.status === 'released' && b.autoNotify !== false) { launch = await notifyLaunch(slug); discord = await extras.onLaunch(next); }
+    return ok({ game: next, launch, discord });
   }
   if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { await db.query("delete from content where kind='game' and id=$1", [seg[2]]); invalidate(); return ok(); }
   if (r === 'POST /role') { const b = await body(); const id = slugify(b.id || b.title); await putContent('role', id, { open: true, skills: [], ...b, id }); return ok(); }
@@ -950,8 +951,8 @@ async function admin(req, res, url, m, seg, ok) {
       game: clean(b.game, 80), body: clean(b.body, 20000), author: clean(b.author || req.staff?.user?.name || 'Gad Ackah', 80), cover: clean(b.cover, 300),
       createdByUserId: previousPost?.createdByUserId || req.staff?.user?.id || null };
     await putContent('post', id, post);
-    if (isNew) extras.onPost(post);
-    return ok({ id });
+    const discord = isNew ? await extras.onPost(post) : { status: 'skipped', reason: 'existing_post_updated' };
+    return ok({ id, discord });
   }
   if (m === 'DELETE' && seg[1] === 'post' && seg[2]) { await db.query("delete from content where kind='post' and id=$1", [seg[2]]); invalidate(); return ok(); }
   if (r === 'POST /studio') { const b = await body(); const s = await site(); await putContent('studio', 'main', { ...s.studio, ...b }); return ok(); }
