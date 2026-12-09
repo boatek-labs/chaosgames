@@ -1681,7 +1681,7 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
   .nav__logo { flex: 0 0 auto; min-width: max-content; }
   .nav__logo img { display: block; width: auto; max-width: none; height: clamp(30px, 2.7vw, 38px); }
   .nav__links { flex: 1 1 auto; min-width: 0; justify-content: center; gap: 0; }
-  .nav__links a { padding-inline: clamp(5px, .68vw, 10px); font-size: clamp(.76rem, .79vw, .88rem); white-space: nowrap; }
+  .nav__links a { padding-inline: clamp(5px, .62vw, 9px); font-size: clamp(.84rem, .82vw, .9rem); white-space: nowrap; }
   .nav__tools { flex: 0 0 auto; gap: 2px; }
   .nav__donate { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 9px; margin: 0 1px; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; line-height: 1; font-weight: 650; white-space: nowrap; opacity: .9; transition: background .2s, border-color .2s, opacity .2s; }
   .nav__donate svg { width: 15px; height: 15px; flex: none; }
@@ -1693,7 +1693,7 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
   .nav__cta { flex: 0 0 auto; margin-left: 2px; padding-inline: 10px; }
 }
 @media (min-width: 1080px) and (max-width: 1279px) {
-  .nav__links a { padding-inline: 6px; font-size: .76rem; }
+  .nav__links a { padding-inline: 6px; font-size: .82rem; }
   .nav__links a:nth-child(3), .nav__links a:nth-child(5) { display: none; }
   .nav__account-label { display: none; }
   .nav__cta { padding-inline: 8px; }
