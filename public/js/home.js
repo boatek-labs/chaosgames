@@ -142,7 +142,7 @@
       const pick = ['available', 'beta'].includes(stateOf(g.builds[C.OS])) ? C.OS : plats[0];
       return `<article class="dlc reveal" data-game="${esc(g.slug)}">
         <div class="dlc__head"><a href="/games/${esc(g.slug)}" class="art art--clean dlc__thumb" tabindex="-1" aria-hidden="true">${C.cover(g)}</a>
-          <div style="min-width:0"><b>${esc(g.title)}</b><div class="meta">${C.statusPill(g)}<span class="ver">${esc(C.verLabel(g.currentVersion))}</span></div></div>
+          <div style="min-width:0"><b>${esc(g.title)}</b><div class="meta">${C.statusPill(g)}<span class="ver">${esc(C.verLabel(g.currentVersion))}</span>${g.store?.enabled ? '<span class="dl-store-pill">Paid</span>' : ''}</div></div>
           <a class="iconbtn go" href="/games/${esc(g.slug)}" aria-label="${esc(g.title)} page">${icon('arrow')}</a></div>
         <div class="hwrap on-dark" style="--fade: var(--ink-3)"><div class="dl-tabs" role="tablist" aria-label="${esc(g.title)} platforms">
           ${plats.map((p) => `<button role="tab" class="dl-tab" data-plat="${p}" data-state="${stateOf(g.builds[p])}" aria-selected="${p === pick}">${icon(p)}${C.PLATFORM[p]?.label || p}<span class="mini" aria-hidden="true"></span></button>`).join('')}
@@ -170,7 +170,9 @@
       const bits = [b.filename || C.PLATFORM[p]?.fmt, b.version && C.verLabel(b.version), C.fmtSize(b.size), b.uploadedAt && C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
       return `<div class="dl-state ${mine ? 'is-mine' : ''}">
         <div class="dl-state__row"><div class="dl-state__info"><b>${esc(label)} ${st === 'beta' ? '(beta)' : ''} ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b><small>${esc(bits)}</small></div>
-          <a class="btn btn--grad" href="${href}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a></div>
+          ${g.store?.enabled && !g.owned
+            ? `<a class="btn btn--grad" href="/games/${esc(g.slug)}#get">${icon('shopping-bag')}View price · GH₵${Number(g.store.price || 0).toFixed(2)}</a>`
+            : `<a class="btn btn--grad" href="${href}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`}</div>
         ${b.sha256 ? `<button class="sha" data-copy="${esc(b.sha256)}" data-copy-msg="SHA-256 copied. Compare it with your downloaded file." aria-label="Copy SHA-256 fingerprint">${icon('shield')}<span>SHA-256 ${esc(b.sha256)}</span>${icon('copy')}</button>
           <a class="fine" href="/games/${esc(g.slug)}#verify" style="text-decoration:underline">How to verify this download</a>` : ''}
       </div>`;
