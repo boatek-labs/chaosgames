@@ -13,7 +13,7 @@
     const reference = params.get('reference') || params.get('trxref');
     if (reference) {
       try {
-        const result = await C.api('games/purchase/verify?reference=' + encodeURIComponent(reference));
+        const result = await C.api('game-purchases/verify?reference=' + encodeURIComponent(reference));
         if (result.status === 'success' && result.slug === slug) {
           g = await C.api('games/' + encodeURIComponent(slug));
           purchaseConfirmed = Boolean(g.owned);
