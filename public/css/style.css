@@ -1669,3 +1669,6 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .cg-dialog__actions .btn { min-width: 104px; }
 .cg-dialog__actions .btn--danger { background: var(--err); color: #fff; }
 @media (max-width: 640px) { .cg-dialog__panel { padding: 26px 20px calc(22px + env(safe-area-inset-bottom)); } .cg-dialog__actions { flex-direction: column-reverse; } .cg-dialog__actions .btn { width: 100%; } }
+
+/* Admin tables scroll sideways inside their card instead of widening the page */
+.players-table-wrap, .item > .hwrap { position: relative; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
