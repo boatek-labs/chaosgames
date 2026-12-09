@@ -193,9 +193,24 @@ async function notifyLaunch(slug) {
   return { queued: seen.size, delivered: mailer.configured() };
 }
 
-function gamePublic(g) { // strip anything private
+function gamePublic(g, owned = false) { // never expose private build locations to browsers
   const out = { ...g }; delete out.secret; delete out.betaBuilds;
   out.hasBeta = Boolean(g.betaBuilds && Object.keys(g.betaBuilds).length) || Boolean(g.betaOpen);
+  out.builds = Object.fromEntries(Object.entries(g.builds || {}).map(([platform, build]) => {
+    const safe = { ...build };
+    if (safe.access === 'private' || g.store?.enabled) {
+      delete safe.url; delete safe.pathname; delete safe.mirrors;
+    }
+    return [platform, safe];
+  }));
+  if (g.store && typeof g.store === 'object') {
+    out.store = {
+      enabled: Boolean(g.store.enabled), price: Number(g.store.price) || 0, compareAt: Number(g.store.compareAt) || null,
+      currency: 'GHS', summary: String(g.store.summary || ''), features: Array.isArray(g.store.features) ? g.store.features.slice(0, 6) : [],
+      includesUpdates: g.store.includesUpdates !== false,
+    };
+  }
+  out.owned = Boolean(g.store?.enabled && owned);
   return out;
 }
 
@@ -364,6 +379,26 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
       [slug, platform, b.version || g.currentVersion, countryOf(req)]);
     invalidate();
   };
+  if (g.store?.enabled && b.access !== 'private') return send(res, 503, { error: 'This paid build has not been moved to private storage yet. Contact the studio.' });
+  if (b.access === 'private') {
+    if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !b.pathname) return send(res, 503, { error: 'Private game storage is not configured yet. Please contact the studio.' });
+    try {
+      const { issueSignedToken, presignUrl } = await import('@vercel/blob');
+      const delegation = await issueSignedToken({
+        token: process.env.PAID_BLOB_READ_WRITE_TOKEN, pathname: b.pathname, operations: ['get'],
+        validUntil: Date.now() + 5 * 60_000,
+      });
+      const { presignedUrl } = await presignUrl(delegation, {
+        operation: 'get', pathname: b.pathname, access: 'private', validUntil: Date.now() + 3 * 60_000,
+      });
+      await log();
+      res.writeHead(302, { Location: presignedUrl, 'Cache-Control': 'private, no-store' });
+      return res.end();
+    } catch (error) {
+      console.error('[paid build link]', error);
+      return send(res, 503, { error: 'A secure download link could not be created. Please try again shortly.' });
+    }
+  }
   const mir = mirror && (b.mirrors || []).find((x) => x.name.toLowerCase() === String(mirror).toLowerCase());
   if (mir) { await log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
   if (b.url) { await log(); res.writeHead(302, { Location: b.url }); return res.end(); }
@@ -434,7 +469,7 @@ async function api(req, res, url) {
         g[key] = g[key] || {};
         g[key][meta.platform] = {
           ...(g[key][meta.platform] || {}), status: 'available', version: meta.version,
-          url: blob.url, filename: meta.filename, size: Number(blob.size) || measuredSize,
+          url: blob.url, pathname: blob.pathname, access: 'public', filename: meta.filename, size: Number(blob.size) || measuredSize,
           sha256: hash.digest('hex'), uploadedAt: new Date().toISOString(),
         };
         delete g[key][meta.platform].file;
@@ -444,8 +479,80 @@ async function api(req, res, url) {
     return send(res, 200, result);
   }
 
-  // CSRF: state-changing requests must come from our own pages
-  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook' && p !== '/api/blob/upload') { // the webhook is authenticated by its HMAC signature instead
+  // Private Blob uploads are reserved for game-store builds. They remain inaccessible
+  // without a short-lived signed URL issued after an account entitlement check.
+  if (m === 'POST' && p === '/api/blob/paid-upload') {
+    const uploadBody = await readJson(req, 64 * 1024);
+    const privateToken = process.env.PAID_BLOB_READ_WRITE_TOKEN;
+    const webhookKey = process.env.PAID_BLOB_WEBHOOK_PUBLIC_KEY;
+    if (!privateToken || !webhookKey) throw new HttpError(503, 'Private game storage is not connected. Create a Private Blob store with the PAID_BLOB environment prefix.');
+    const { handleUploadPresigned } = require('@vercel/blob/client');
+    const { issueSignedToken, presignUrl } = require('@vercel/blob');
+    const result = await handleUploadPresigned({
+      body: uploadBody,
+      request: req,
+      webhookPublicKey: webhookKey,
+      getSignedToken: async (pathname, clientPayload) => {
+        let meta;
+        try { meta = JSON.parse(clientPayload || '{}'); } catch { throw bad('Invalid upload details'); }
+        let staff = await extras.staff(req);
+        if (!staff && ADMIN_KEY && meta.adminKey) {
+          const supplied = Buffer.from(String(meta.adminKey)); const expected = Buffer.from(ADMIN_KEY);
+          if (supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected)) staff = { admin: true };
+        }
+        if (!staff) throw new HttpError(401, 'Admin access required');
+        const slug = clean(meta.slug, 80); const platform = clean(meta.platform, 20);
+        const version = clean(meta.version, 30);
+        const filename = clean(meta.filename, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
+        if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.+-]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
+        if (meta.channel !== 'paid') throw bad('Choose the private store-build upload option.');
+        extras.can(staff, 'builds', slug);
+        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
+        const prefix = `paid-game-builds/${slug}/${platform}/${version}/`;
+        if (!String(pathname).startsWith(prefix)) throw bad('Invalid paid-build storage path.');
+        const token = await issueSignedToken({
+          token: privateToken, pathname, operations: ['put'], maximumSizeInBytes: MAX_UPLOAD,
+          validUntil: Date.now() + 10 * 60_000,
+        });
+        return { token, urlOptions: { maximumSizeInBytes: MAX_UPLOAD, addRandomSuffix: true, allowOverwrite: false, validUntil: Date.now() + 5 * 60_000 } };
+      },
+      onUploadCompleted: async ({ blob, tokenPayload }) => {
+        let meta = {};
+        try { meta = JSON.parse(tokenPayload || '{}'); } catch { /* derive identifiers from the server-controlled upload path */ }
+        const parts = String(blob.pathname || '').split('/');
+        const slug = clean(meta.slug || parts[1], 80);
+        const platform = clean(meta.platform || parts[2], 20);
+        const version = clean(meta.version || parts[3], 30);
+        const filename = clean(meta.filename || parts.slice(4).join('/'), 120);
+        if (parts[0] !== 'paid-game-builds' || !slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.+-]{1,30}$/.test(version) || !filename) throw new Error('Invalid private build metadata');
+        const g = await rawGame(slug);
+        if (!g) throw new Error('Game no longer exists');
+        const delegation = await issueSignedToken({
+          token: privateToken, pathname: blob.pathname, operations: ['get'], validUntil: Date.now() + 5 * 60_000,
+        });
+        const { presignedUrl } = await presignUrl(delegation, {
+          operation: 'get', pathname: blob.pathname, access: 'private', validUntil: Date.now() + 3 * 60_000,
+        });
+        const response = await fetch(presignedUrl);
+        if (!response.ok || !response.body) throw new Error('Could not verify uploaded private build');
+        const hash = crypto.createHash('sha256'); let measuredSize = 0;
+        for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
+        g.builds = g.builds || {};
+        g.builds[platform] = {
+          ...(g.builds[platform] || {}), status: 'available', version, url: blob.url, pathname: blob.pathname,
+          access: 'private', filename, size: Number(blob.size) || measuredSize, sha256: hash.digest('hex'),
+          uploadedAt: new Date().toISOString(),
+        };
+        delete g.builds[platform].mirrors;
+        await putContent('game', slug, g);
+      },
+    });
+    return send(res, 200, result);
+  }
+
+  // CSRF: state-changing requests must come from our own pages.
+  // Blob upload callbacks are authenticated by Vercel's signed callback verification.
+  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook' && p !== '/api/blob/upload' && p !== '/api/blob/paid-upload') {
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Cross-site request blocked');
     if (req.headers['x-cg'] !== '1' && !req.headers['x-admin-key']) throw new HttpError(403, 'Missing request header');
@@ -454,14 +561,34 @@ async function api(req, res, url) {
   /* ---------- public reads ---------- */
   if (m === 'GET' && p === '/api/site') {
     const s = await site(); const u = await auth.load(req);
-    let wishlist = null;
-    if (u) wishlist = (await db.query('select slug from wishlists where user_id = $1', [u.id])).rows.map((r) => r.slug);
-    return send(res, 200, { ...s, games: s.games.map(gamePublic), me: publicUser(u), wishlist });
+    let wishlist = null; let owned = new Set();
+    if (u) {
+      const [wl, purchases] = await Promise.all([
+        db.query('select slug from wishlists where user_id = $1', [u.id]),
+        db.query("select distinct slug from game_purchases where user_id=$1 and status='success'", [u.id]),
+      ]);
+      wishlist = wl.rows.map((r) => r.slug);
+      owned = new Set(purchases.rows.map((r) => r.slug));
+    }
+    return send(res, 200, { ...s, games: s.games.map((g) => gamePublic(g, owned.has(g.slug))), me: publicUser(u), wishlist });
   }
   if (m === 'GET' && seg[0] === 'games' && seg[1]) {
-    const g = await findGame(seg[1]); return g ? send(res, 200, gamePublic(g)) : send(res, 404, { error: 'Unknown game' });
+    const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
+    const u = await auth.load(req);
+    const owned = u ? Boolean(await db.query("select 1 from game_purchases where user_id=$1 and slug=$2 and status='success' limit 1", [u.id, g.slug]).then((x) => x.rows[0])) : false;
+    return send(res, 200, gamePublic(g, owned));
   }
-  if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
+  if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) {
+    const g = await rawGame(seg[1]);
+    if (g?.store?.enabled) {
+      const u = await auth.load(req);
+      if (!u) return send(res, 401, { error: 'Sign in to download your purchased game.' });
+      if (!u.email_verified_at) return send(res, 403, { error: 'Verify your email address before downloading.' });
+      const purchase = await db.query("select 1 from game_purchases where user_id=$1 and slug=$2 and status='success' limit 1", [u.id, g.slug]);
+      if (!purchase.rows[0]) return send(res, 402, { error: 'Purchase this game to unlock its downloads.' });
+    }
+    return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
+  }
   if (m === 'GET' && seg[0] === 'latest' && seg[1]) {
     const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
     const plat = url.searchParams.get('platform'); const cur = url.searchParams.get('current');
@@ -933,6 +1060,14 @@ async function admin(req, res, url, m, seg, ok) {
     const next = { ...(prev || { versions: [], builds: {}, media: [] }), ...b, slug };
     delete next.wishlists; delete next.downloads;
     for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
+    if (next.store !== undefined) next.store = require('./lib/store').normalizeStore(next.store);
+    if (next.store?.enabled) {
+      if (!require('./lib/integrations').paystackReady()) throw bad('Connect Paystack before enabling paid downloads.');
+      if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !process.env.PAID_BLOB_WEBHOOK_PUBLIC_KEY) throw bad('Connect a Private Blob store using the PAID_BLOB environment prefix before enabling paid downloads.');
+      const available = Object.values(next.builds || {}).filter((build) => build?.status === 'available');
+      if (!available.length) throw bad('Upload at least one private store build before enabling paid downloads.');
+      if (available.some((build) => build.access !== 'private' || !build.pathname)) throw bad('Every available stable build must be uploaded with “Store build (private)” before this game can be sold.');
+    }
     await putContent('game', slug, next, prev ? null : 99);
     let launch = null;
     let discord = null;
