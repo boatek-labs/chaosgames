@@ -1677,10 +1677,26 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 /* ---------- STORE & DONATE ---------- */
 .nav__donate { display: none; }
 @media (min-width: 1080px) {
-  .nav__donate { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 12px; margin-left: 2px; border: 1px solid var(--line); border-radius: 999px; font-size: .84rem; font-weight: 650; white-space: nowrap; opacity: .86; transition: background .2s, border-color .2s, opacity .2s; }
+  .nav__in { gap: clamp(8px, 1vw, 16px); }
+  .nav__logo { flex: 0 0 auto; min-width: max-content; }
+  .nav__logo img { display: block; width: auto; max-width: none; height: clamp(30px, 2.7vw, 38px); }
+  .nav__links { flex: 1 1 auto; min-width: 0; justify-content: center; gap: 0; }
+  .nav__links a { padding-inline: clamp(5px, .68vw, 10px); font-size: clamp(.76rem, .79vw, .88rem); white-space: nowrap; }
+  .nav__tools { flex: 0 0 auto; gap: 2px; }
+  .nav__donate { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 9px; margin: 0 1px; border: 1px solid var(--line); border-radius: 999px; font-size: .8rem; line-height: 1; font-weight: 650; white-space: nowrap; opacity: .9; transition: background .2s, border-color .2s, opacity .2s; }
+  .nav__donate svg { width: 15px; height: 15px; flex: none; }
   .nav__donate:hover { opacity: 1; background: rgba(123,92,255,.08); border-color: rgba(123,92,255,.35); }
   .nav.is-dark .nav__donate { color: #fff; border-color: var(--line-d); }
   .nav.is-dark .nav__donate:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.3); }
+  .nav__account { flex: 0 1 auto; min-width: 0; padding-inline: 4px 7px; }
+  .nav__account-label { max-width: 84px; }
+  .nav__cta { flex: 0 0 auto; margin-left: 2px; padding-inline: 10px; }
+}
+@media (min-width: 1080px) and (max-width: 1279px) {
+  .nav__links a { padding-inline: 6px; font-size: .76rem; }
+  .nav__links a:nth-child(3), .nav__links a:nth-child(5) { display: none; }
+  .nav__account-label { display: none; }
+  .nav__cta { padding-inline: 8px; }
 }
 .dl-store-pill { display: inline-flex; align-items: center; padding: 3px 7px; border: 1px solid rgba(123,92,255,.25); border-radius: 999px; font-size: .68rem; line-height: 1.2; font-weight: 650; color: var(--violet, #8c72ff); }
 .store-offer { margin: 0 0 20px; padding: clamp(16px, 2.4vw, 24px); border: 1px solid rgba(255,255,255,.16); border-radius: 16px; background: linear-gradient(120deg, rgba(123,92,255,.11), rgba(255,255,255,.025)); color: #f5f5fa; }
