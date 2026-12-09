@@ -253,10 +253,10 @@
         <div class="stat"><small>AI drafting (OpenRouter)</small>${dot(ai.configured)}<em>${ai.configured ? `${ai.keys} key(s) · ${ai.models.length} models` : 'Add OPENROUTER_KEYS'}</em></div>
         <div class="stat"><small>Payments (Paystack)</small>${dot(who.paystack)}<em>Mobile Money &amp; cards</em></div>
         <div class="stat"><small>Email (SMTP)</small>${dot(who.mail)}<em>Needed for codes &amp; news</em></div>
-        <div class="stat"><small>Discord</small>${dot(s.discordSet)}<em>Release &amp; devlog posts</em></div></div>
+        <div class="stat"><small>Discord</small>${dot(s.discordSet)}<em>Releases, devlogs &amp; events</em></div></div>
       <form class="item form" id="stForm" novalidate><b>Discord announcements</b><p class="fine">Create a webhook in Discord: Server settings → Integrations → Webhooks → New webhook → Copy link. Paste it here.</p>
         <div class="field"><label>Webhook link</label><input name="discordWebhook" placeholder="${s.discordSet ? esc(s.discordWebhook) + ' (saved)' : 'https://discord.com/api/webhooks/…'}" autocomplete="off"><span class="hint">Leave empty to keep the saved one. Type “remove” to delete it.</span></div>
-        ${[['release', 'New releases'], ['devlog', 'New devlog posts'], ['launch', 'Game launches']].map(([k, l]) => `<label class="switch"><span><b>${l}</b></span><input type="checkbox" name="d_${k}" ${s.discord?.[k] !== false ? 'checked' : ''}></label>`).join('')}
+        ${[['release', 'New releases'], ['devlog', 'New devlog posts'], ['launch', 'Game launches'], ['event', 'Event registrations']].map(([k, l]) => `<label class="switch"><span><b>${l}</b></span><input type="checkbox" name="d_${k}" ${s.discord?.[k] !== false ? 'checked' : ''}></label>`).join('')}
         <b style="margin-top:8px">Website</b>
         <label class="switch"><span><b>“What’s new” popup for returning visitors</b><small>Shows the newest release from the last 30 days.</small></span><input type="checkbox" name="whatsNew" ${s.whatsNew !== false ? 'checked' : ''}></label>
         <div class="row2"><div class="field"><label>Support amounts (GH₵, comma separated)</label><input name="amounts" value="${esc((s.supportAmounts || []).join(', '))}"></div><div class="field"><label>Support goal (GH₵, 0 hides it)</label><input name="goal" type="number" min="0" value="${s.supportGoal || 0}"></div></div>
@@ -265,7 +265,7 @@
         <ol style="margin:0;padding-left:20px;font-size:.9rem">${ai.models.map((m) => `<li>${esc(m)}${ai.lastGood?.model === m ? ' <span class="status status--ok">last worked</span>' : ''}</li>`).join('')}</ol>
         ${ai.log.length ? `<details><summary class="linkbtn" style="cursor:pointer">Recent AI calls</summary><table class="tbl"><tbody>${ai.log.map((l) => `<tr><td>${when(l.at)}</td><td>${esc(l.model)}</td><td>${esc(l.result)}</td><td>${l.ms} ms</td></tr>`).join('')}</tbody></table></details>` : ''}</div></div>`;
     const f = $('#stForm');
-    f.onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); const body = { discord: { release: Boolean(d.d_release), devlog: Boolean(d.d_devlog), launch: Boolean(d.d_launch) }, whatsNew: Boolean(d.whatsNew), supportAmounts: String(d.amounts).split(',').map((x) => Number(x.trim())).filter(Boolean), supportGoal: Number(d.goal) || 0 };
+    f.onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); const body = { discord: { release: Boolean(d.d_release), devlog: Boolean(d.d_devlog), launch: Boolean(d.d_launch), event: Boolean(d.d_event) }, whatsNew: Boolean(d.whatsNew), supportAmounts: String(d.amounts).split(',').map((x) => Number(x.trim())).filter(Boolean), supportGoal: Number(d.goal) || 0 };
       if (String(d.discordWebhook).trim()) body.discordWebhook = d.discordWebhook.trim().toLowerCase() === 'remove' ? '' : d.discordWebhook.trim();
       try { await A('settings', { method: 'POST', body }); msg(f, 'Saved.'); K.show('settings'); } catch (err) { msg(f, err.message, 'err'); } };
     $('#dcTest').onclick = async () => { try { await A('discord/test', { method: 'POST', body: {} }); C.toast('Test sent. Check Discord.'); } catch (err) { toastErr(err); } };
