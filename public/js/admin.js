@@ -395,7 +395,7 @@
         e.preventDefault(); const f = e.currentTarget; const d = Object.fromEntries(new FormData(f)); const errs = {};
         if (!d.version.trim()) errs.version = 'Enter the version number.'; if (!d.notes.trim()) errs.notes = 'Add at least one change.';
         if (Object.keys(errs).length) return C.setErrors(f, errs); C.setErrors(f, {});
-        try { await A('release', { method: 'POST', body: d }); C.setMsg(f, `${gameName(d.slug)} ${C.verLabel(d.version)} published.`); f.reset(); await reloadSite(); $('#rlVer').value = currentVersion($('#rlGame').value); $('#rlVer').dataset.auto = 'true'; $('#upVer').value = currentVersion($('#upGame').value); $('#upVer').dataset.auto = 'true'; } catch (err) { C.setMsg(f, err.message, 'err'); }
+        try { const r = await A('release', { method: 'POST', body: d }); const delivery = r.discord?.status === 'sent' ? ' Discord announcement delivered.' : r.discord?.status === 'failed' ? ` Release saved, but Discord failed: ${r.discord.error || 'check webhook settings'}.` : ''; C.setMsg(f, `${gameName(d.slug)} ${C.verLabel(d.version)} published.${delivery}`, r.discord?.status === 'failed' ? 'err' : ''); f.reset(); await reloadSite(); $('#rlVer').value = currentVersion($('#rlGame').value); $('#rlVer').dataset.auto = 'true'; $('#upVer').value = currentVersion($('#upGame').value); $('#upVer').dataset.auto = 'true'; } catch (err) { C.setMsg(f, err.message, 'err'); }
       });
     },
 
@@ -418,7 +418,7 @@
             <div class="item"><b>Published (${posts.length})</b>${posts.map((p) => `<div class="item__top" style="border-top:1px solid var(--line);padding-top:10px"><span><b>${esc(p.title)}</b><br><small>${C.fmtDate(p.date)} · ${esc(p.tag || '')}</small></span><span class="filters"><button class="btn btn--outline btn--sm" data-edit-post="${esc(p.id)}">Edit</button><button class="btn btn--outline btn--sm" data-del="post/${esc(p.id)}" aria-label="Delete ${esc(p.title)}">${icon('trash')}</button></span></div>`).join('')}</div></div>`;
           $('#postForm').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.currentTarget; const d = Object.fromEntries(new FormData(f)); const errs = {};
             if (!d.title.trim()) errs.title = 'Add a title.'; if (!d.body.trim()) errs.body = 'Write something.'; if (Object.keys(errs).length) return C.setErrors(f, errs); C.setErrors(f, {});
-            try { const r = await A('post', { method: 'POST', body: d }); C.toast('Post published'); refresh(); window.open('/devlog/' + r.id, '_blank'); } catch (err) { C.setMsg(f, err.message, 'err'); } });
+            try { const r = await A('post', { method: 'POST', body: d }); if (r.discord?.status === 'failed') C.toast(`Post published, but Discord failed: ${r.discord.error || 'check webhook settings'}`); else if (r.discord?.status === 'sent') C.toast('Post published and Discord notified'); else C.toast('Post published'); refresh(); window.open('/devlog/' + r.id, '_blank'); } catch (err) { C.setMsg(f, err.message, 'err'); } });
           return;
         }
         if (kind === 'studio') {
