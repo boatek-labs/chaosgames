@@ -38,7 +38,7 @@
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
   /* ---------- tabs ---------- */
-  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['team', 'Collaborators'], ['admins', 'Administrators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
+  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['store', 'Game store'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['team', 'Collaborators'], ['admins', 'Administrators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
   function tabs() {
     const badge = { tickets: overview.tickets.open, inbox: overview.apps.n, audience: overview.mail.held + overview.mail.failed, community: overview.reported || 0, beta: overview.betaPending || 0 };
     $('#tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${badge[k] ? ` <span class="n">${badge[k]}</span>` : ''}</button>`).join('');
@@ -330,7 +330,7 @@
           <div class="field"><label for="upGame">Game</label><select id="upGame" name="slug">${gameOpts()}</select></div>
           <div class="row2"><div class="field"><label for="upPlat">Platform</label><select id="upPlat" name="platform">${Object.entries(C.PLATFORM).filter(([k]) => k !== 'web').map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
           <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div></div>
-          <div class="field"><label for="upCh">Who gets it?</label><select id="upCh" name="channel"><option value="stable">Everyone (public download)</option><option value="beta">Approved beta testers only</option></select></div>
+          <div class="field"><label for="upCh">Build access</label><select id="upCh" name="channel"><option value="stable">Free download · public</option><option value="paid">Game store · private build</option><option value="beta">Approved beta testers only</option></select><small class="fine">Private store builds are required before enabling a price for a game.</small></div>
           <label class="drop"><input type="file" id="upFile" name="file"><span id="upName">Choose the build file (.exe, .zip, .apk, .AppImage…)</span></label>
           <progress id="upProg" max="100" value="0" hidden style="width:100%"></progress>
           <button class="btn btn--ink" type="submit">${icon('download')}Upload build</button><div class="msg" role="status"></div></form>
@@ -364,18 +364,21 @@
         if (!file) return C.setMsg(f, 'Choose a file first.', 'err');
         const bar = $('#upProg'); bar.hidden = false; bar.value = 0;
         try {
-          const { upload } = await import('https://esm.sh/@vercel/blob@2/client');
           const slug = f.elements.slug.value;
           const platform = f.elements.platform.value;
           const version = f.elements.version.value.trim();
           const channel = f.elements.channel?.value || 'stable';
-          const pathname = `game-builds/${slug}/${platform}/${version}/${file.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
-          const blob = await upload(pathname, file, {
-            access: 'public',
-            handleUploadUrl: '/api/blob/upload',
+          const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+          const privateBuild = channel === 'paid';
+          const pathname = `${privateBuild ? 'paid-game-builds' : 'game-builds'}/${slug}/${platform}/${version}/${safeName}`;
+          const options = {
+            handleUploadUrl: privateBuild ? '/api/blob/paid-upload' : '/api/blob/upload',
             clientPayload: JSON.stringify({ slug, platform, version, channel, filename: file.name, adminKey: KEY }),
             onUploadProgress: (progress) => { if (progress.total) bar.value = progress.percentage; },
-          });
+          };
+          const blob = privateBuild
+            ? await (await import('https://esm.sh/@vercel/blob@2.3.0/client')).uploadPresigned(pathname, file, { ...options, access: 'private' })
+            : await (await import('https://esm.sh/@vercel/blob@2.3.0/client')).upload(pathname, file, { ...options, access: 'public' });
           bar.hidden = true;
           C.setMsg(f, 'Uploaded to game storage. Updating the game record…');
           await reloadSite();
