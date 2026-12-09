@@ -458,17 +458,26 @@
   /* ---------- tiny SVG charts ---------- */
   function lineChart(rows, label, color = 'var(--violet)') {
     if (!rows.length) return '<p class="muted">No data.</p>';
-    const W = 720, H = 200, P = { l: 34, r: 10, t: 10, b: 24 }; const max = Math.max(1, ...rows.map((r) => r.n));
-    const x = (i) => P.l + (rows.length === 1 ? 0 : i * (W - P.l - P.r) / (rows.length - 1)); const y = (v) => H - P.b - v / max * (H - P.t - P.b);
-    const pts = rows.map((r, i) => `${x(i).toFixed(1)},${y(r.n).toFixed(1)}`).join(' ');
-    const ticks = [0, Math.round(max / 2), max]; const every = Math.ceil(rows.length / 6);
-    return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label} per day, peak ${max}">
-      ${ticks.map((t) => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${P.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join('')}
-      <polygon points="${P.l},${H - P.b} ${pts} ${x(rows.length - 1)},${H - P.b}" fill="${color}" opacity=".12"/>
-      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      ${rows.map((r, i) => i % every === 0 || i === rows.length - 1 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${r.day.slice(5)}</text>` : '').join('')}
-      ${rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.n)}" r="${rows.length > 45 ? 0 : 3}" fill="${color}"><title>${r.day}: ${r.n}</title></circle>`).join('')}
-    </svg>`;
+    const W = 760, H = 280, P = { l: 52, r: 18, t: 18, b: 42 };
+    const peak = Math.max(0, ...rows.map((r) => Number(r.n) || 0));
+    const step = peak <= 4 ? 1 : Math.pow(10, Math.floor(Math.log10(Math.max(1, peak)))) / 2;
+    const ceiling = Math.max(step * 4, Math.ceil(peak / step) * step);
+    const x = (i) => P.l + (rows.length === 1 ? (W - P.l - P.r) / 2 : i * (W - P.l - P.r) / (rows.length - 1));
+    const y = (v) => H - P.b - (v / ceiling) * (H - P.t - P.b);
+    const points = rows.map((r, i) => ({ x: x(i), y: y(Number(r.n) || 0), ...r }));
+    const path = points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ');
+    const area = `${path} L ${points[points.length - 1].x} ${H - P.b} L ${points[0].x} ${H - P.b} Z`;
+    const tickCount = 4, every = Math.max(1, Math.ceil(rows.length / 6));
+    const yTicks = Array.from({ length: tickCount + 1 }, (_, i) => Math.round(ceiling * i / tickCount));
+    const xLabels = points.map((p, i) => i % every === 0 || i === points.length - 1
+      ? `<text x="${p.x}" y="${H - 13}" text-anchor="middle">${esc(String(p.day).slice(5))}</text>` : '').join('');
+    return `<div class="chart-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)} by day; highest value ${peak}" preserveAspectRatio="xMidYMid meet">
+      ${yTicks.map((v) => `<g><line class="chart-grid" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-y" x="${P.l - 10}" y="${y(v) + 4}" text-anchor="end">${C.fmtNum(v)}</text></g>`).join('')}
+      <path d="${area}" fill="${color}" opacity=".10"/>
+      <path d="${path}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      ${points.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3.2" fill="var(--card)" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"><title>${esc(p.day)}: ${C.fmtNum(p.n)} ${esc(label.toLowerCase())}</title></circle>`).join('')}
+      ${xLabels}
+    </svg></div>`;
   }
   function hbars(rows, fmt = (k) => k) {
     if (!rows.length) return '<p class="muted">No data in this range.</p>';
