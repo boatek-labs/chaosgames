@@ -387,10 +387,10 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
       const { issueSignedToken, presignUrl } = await import('@vercel/blob');
       const delegation = await issueSignedToken({
         token: process.env.PAID_BLOB_READ_WRITE_TOKEN, pathname: b.pathname, operations: ['get'],
-        validUntil: Date.now() + 5 * 60_000,
+        validUntil: Date.now() + 65 * 60_000,
       });
       const { presignedUrl } = await presignUrl(delegation, {
-        operation: 'get', pathname: b.pathname, access: 'private', validUntil: Date.now() + 3 * 60_000,
+        operation: 'get', pathname: b.pathname, access: 'private', validUntil: Date.now() + 60 * 60_000,
       });
       await log();
       res.writeHead(302, { Location: presignedUrl, 'Cache-Control': 'private, no-store' });
@@ -539,6 +539,9 @@ async function api(req, res, url) {
         const hash = crypto.createHash('sha256'); let measuredSize = 0;
         for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
         const previous = g.builds?.[platform];
+        if (previous?.mirrors?.length) {
+          throw new Error('This platform still has public mirror links. Delete those files from their hosting providers and remove every mirror entry before uploading a private store build.');
+        }
         let publicRevokedAt = previous?.publicRevokedAt || null;
         if (previous?.url && previous.access !== 'private') {
           let oldUrl;
