@@ -196,3 +196,20 @@ create table if not exists launch_sent (
   sent_at timestamptz not null default now(),
   primary key (email, slug)
 );
+
+-- Entitlements for one-time game purchases made through Paystack.
+create table if not exists game_purchases (
+  id          bigserial primary key,
+  reference   text not null unique,
+  user_id     uuid not null references users(id) on delete cascade,
+  slug        text not null,
+  amount      bigint not null check (amount >= 100),
+  currency    text not null default 'GHS',
+  status      text not null default 'pending', -- pending | success | failed | abandoned
+  channel     text,
+  created_at  timestamptz not null default now(),
+  paid_at     timestamptz
+);
+create index if not exists game_purchases_user_status_idx on game_purchases(user_id, status);
+create index if not exists game_purchases_slug_status_idx on game_purchases(slug, status);
+create index if not exists game_purchases_created_idx on game_purchases(created_at desc);
