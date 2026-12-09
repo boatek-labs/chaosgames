@@ -231,6 +231,7 @@
           <div class="nav__tools">
             <button class="iconbtn" data-open-search aria-label="Search (press /)">${icon('search')}</button>
             <button class="iconbtn" data-open-wishlist aria-label="Your wishlist">${icon('heart')}<span class="badge" data-wishcount hidden>0</span></button>
+            <a href="/support" class="nav__donate">${icon('heart')}<span>Donate</span></a>
             <a href="/account" class="nav__account" data-account aria-label="Sign in">${icon('user')}<span class="nav__account-label">Sign in</span></a>
             <a href="/#downloads" class="btn btn--ink btn--sm nav__cta">${icon('download')}Download</a>
             <button class="burger" data-burger aria-label="Open menu" aria-expanded="false" aria-controls="mmenu"><span></span><span></span><span></span></button>
@@ -238,7 +239,7 @@
         </div>
       </header>
       <div class="mmenu" id="mmenu" aria-hidden="true">
-        <nav aria-label="Mobile">${LINKS.map(([t, h], i) => `<a href="${h}">${t}<small>0${i + 1}</small></a>`).join('')}<a href="/support">Support us<small>09</small></a><a href="/account">Account<small>10</small></a></nav>
+        <nav aria-label="Mobile">${LINKS.map(([t, h], i) => `<a href="${h}">${t}<small>0${i + 1}</small></a>`).join('')}<a href="/support">${icon('heart')}Donate<small>09</small></a><a href="/account">Account<small>10</small></a></nav>
         <div class="mmenu__foot">
           <div class="mmenu__row"><button class="btn btn--line" data-open-search>${icon('search')}Search</button><button class="btn btn--line" data-open-wishlist>${icon('heart')}Wishlist</button></div>
           <a href="/#downloads" class="btn btn--white btn--block">${icon('download')}Download games</a>
