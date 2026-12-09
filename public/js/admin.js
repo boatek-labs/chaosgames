@@ -377,8 +377,8 @@
             onUploadProgress: (progress) => { if (progress.total) bar.value = progress.percentage; },
           };
           const blob = privateBuild
-            ? await (await import('https://esm.sh/@vercel/blob@2.3.0/client')).uploadPresigned(pathname, file, { ...options, access: 'private' })
-            : await (await import('https://esm.sh/@vercel/blob@2.3.0/client')).upload(pathname, file, { ...options, access: 'public' });
+            ? await (await import('https://esm.sh/@vercel/blob@2.4.0/client')).uploadPresigned(pathname, file, { ...options, access: 'private' })
+            : await (await import('https://esm.sh/@vercel/blob@2.4.0/client')).upload(pathname, file, { ...options, access: 'public' });
           bar.hidden = true;
           C.setMsg(f, 'Uploaded to game storage. Updating the game record…');
           await reloadSite();
