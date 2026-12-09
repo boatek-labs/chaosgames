@@ -1060,7 +1060,7 @@ async function admin(req, res, url, m, seg, ok) {
     const next = { ...(prev || { versions: [], builds: {}, media: [] }), ...b, slug };
     delete next.wishlists; delete next.downloads;
     for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
-    if (next.store !== undefined) next.store = require('./lib/store').normalizeStore(next.store);
+    if (next.store !== undefined) { try { next.store = require('./lib/store').normalizeStore(next.store); } catch (error) { throw bad(error.message || 'Invalid store settings.'); } }
     if (next.store?.enabled) {
       if (!require('./lib/integrations').paystackReady()) throw bad('Connect Paystack before enabling paid downloads.');
       if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !process.env.PAID_BLOB_WEBHOOK_PUBLIC_KEY) throw bad('Connect a Private Blob store using the PAID_BLOB environment prefix before enabling paid downloads.');
