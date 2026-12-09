@@ -107,6 +107,20 @@
             <div class="item"><b>By version</b>${hbars(a.byVersion, (k) => { const [s, v] = k.split(' '); return `${gameName(s)} ${C.verLabel(v)}`; })}</div>
             <div class="item" style="grid-column:1/-1"><b>Top pages</b>${hbars(a.pages)}</div>
           </div></div>`;
+        const inspectPoint = (point) => {
+          if (!point) return;
+          const wrap = point.closest('.chart-wrap');
+          wrap.querySelectorAll('.chart-point.is-selected').forEach((n) => n.classList.remove('is-selected'));
+          point.classList.add('is-selected');
+          const detail = wrap.querySelector('.chart-detail');
+          detail.innerHTML = `<span>Selected day</span><strong>${esc(point.dataset.day)} · ${C.fmtNum(point.dataset.value)}</strong><small>${esc(point.dataset.label)} recorded on this date</small>`;
+        };
+        const output = $('#anOut');
+        output.onclick = (e) => inspectPoint(e.target.closest('.chart-point'));
+        output.onkeydown = (e) => {
+          const point = e.target.closest('.chart-point');
+          if (point && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); inspectPoint(point); }
+        };
       };
       f.addEventListener('submit', (e) => { e.preventDefault(); run().catch(toastErr); });
       f.addEventListener('click', (e) => { const r = e.target.closest('[data-range]'); if (!r) return; f.elements.from.value = new Date(Date.now() - (r.dataset.range - 1) * 864e5).toISOString().slice(0, 10); f.elements.to.value = today; run().catch(toastErr); });
@@ -471,13 +485,21 @@
     const yTicks = Array.from({ length: tickCount + 1 }, (_, i) => Math.round(ceiling * i / tickCount));
     const xLabels = points.map((p, i) => i % every === 0 || i === points.length - 1
       ? `<text x="${p.x}" y="${H - 13}" text-anchor="middle">${esc(String(p.day).slice(5))}</text>` : '').join('');
-    return `<div class="chart-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)} by day; highest value ${peak}" preserveAspectRatio="xMidYMid meet">
-      ${yTicks.map((v) => `<g><line class="chart-grid" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-y" x="${P.l - 10}" y="${y(v) + 4}" text-anchor="end">${C.fmtNum(v)}</text></g>`).join('')}
-      <path d="${area}" fill="${color}" opacity=".10"/>
-      <path d="${path}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      ${points.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="3.2" fill="var(--card)" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"><title>${esc(p.day)}: ${C.fmtNum(p.n)} ${esc(label.toLowerCase())}</title></circle>`).join('')}
-      ${xLabels}
-    </svg></div>`;
+    const nodes = points.map((p, i) => `<g class="chart-point" data-point="${i}" data-day="${esc(p.day)}" data-value="${Number(p.n) || 0}" data-label="${esc(label)}" tabindex="0" role="button" aria-label="${esc(p.day)}: ${C.fmtNum(p.n)} ${esc(label.toLowerCase())}">
+      <line class="chart-guide" x1="${p.x}" x2="${p.x}" y1="${P.t}" y2="${H - P.b}"/>
+      <circle class="chart-hit" cx="${p.x}" cy="${p.y}" r="13"/>
+      <circle class="chart-dot" cx="${p.x}" cy="${p.y}" r="4.5"><title>${esc(p.day)}: ${C.fmtNum(p.n)} ${esc(label.toLowerCase())}</title></circle>
+    </g>`).join('');
+    return `<div class="chart-wrap">
+      <p class="chart-hint">Tap or select any point to inspect that day's data.</p>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" role="group" aria-label="Interactive ${esc(label)} chart" preserveAspectRatio="xMidYMid meet">
+        ${yTicks.map((v) => `<g><line class="chart-grid" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text class="chart-y" x="${P.l - 10}" y="${y(v) + 4}" text-anchor="end">${C.fmtNum(v)}</text></g>`).join('')}
+        <path d="${area}" fill="${color}" opacity=".10"/>
+        <path d="${path}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        ${nodes}${xLabels}
+      </svg>
+      <div class="chart-detail" aria-live="polite"><span>Selected day</span><strong>Choose a point on the graph</strong><small>Daily ${esc(label.toLowerCase())} will appear here.</small></div>
+    </div>`;
   }
   function hbars(rows, fmt = (k) => k) {
     if (!rows.length) return '<p class="muted">No data in this range.</p>';
