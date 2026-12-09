@@ -236,6 +236,86 @@
     $$('[data-rm]').forEach((b) => (b.onclick = async () => { const el = b.closest('[data-u]'); if (!(await C.confirm('Remove this person’s collaborator access?', 'Remove collaborator', { confirmLabel: 'Remove access', danger: true }))) return; try { await A('collaborators/' + el.dataset.u, { method: 'DELETE' }); K.show('team'); } catch (err) { toastErr(err); } }));
   };
 
+  /* ---------------- game store ---------------- */
+  VIEWS.store = async () => {
+    const data = await A('store');
+    let slug = site().games[0]?.slug || '';
+    const money = (amount) => 'GH₵' + (Number(amount || 0) / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const stat = (label, value, note = '') => `<div class="stat"><small>${label}</small><b>${value}</b>${note ? `<em>${note}</em>` : ''}</div>`;
+    const dot = (ok, label) => `<span class="status status--${ok ? 'ok' : 'warn'}">${ok ? 'Connected' : 'Needs setup'} · ${label}</span>`;
+    const paint = () => {
+      const game = site().games.find((g) => g.slug === slug) || site().games[0];
+      if (!game) { V.innerHTML = '<p class="muted">Add a game before configuring the store.</p>'; return; }
+      slug = game.slug;
+      const st = game.store || {};
+      const available = Object.values(game.builds || {}).filter((b) => b.status === 'available');
+      V.innerHTML = `<div class="ad-sec">
+        <div class="ad-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
+          ${stat('Gross game sales', money(data.summary.revenue), 'Confirmed Paystack payments')}
+          ${stat('Purchases', Number(data.summary.sales || 0).toLocaleString(), 'Successful checkouts')}
+          ${stat('Buyers', Number(data.summary.buyers || 0).toLocaleString(), 'Accounts with a purchase')}
+        </div>
+        <div class="ad-row" style="gap:10px;flex-wrap:wrap;margin:6px 0 16px">${dot(data.paystackReady, 'Paystack')}${dot(data.privateBlobReady, 'Private game storage')}</div>
+        <div class="two">
+          <form class="item form" id="gsForm" novalidate>
+            <b>Game pricing</b>
+            <p class="fine">Each game has its own one-time price. Buyers keep access on their Chaos Games account; they do not subscribe.</p>
+            <div class="field"><label for="gsGame">Game</label><select id="gsGame" name="slug">${site().games.map((g) => `<option value="${esc(g.slug)}" ${g.slug === slug ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div>
+            <label class="switch"><span><b>Paid download</b><small>When enabled, the game requires a successful purchase before any stable build can be downloaded.</small></span><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}></label>
+            <div class="row2">
+              <div class="field"><label for="gsPrice">Price (GH₵)</label><input id="gsPrice" name="price" type="number" min="1" max="50000" step="0.01" value="${Number(st.price || 0) || ''}" placeholder="e.g. 25.00"></div>
+              <div class="field"><label for="gsCompare">Original price (optional)</label><input id="gsCompare" name="compareAt" type="number" min="0" max="50000" step="0.01" value="${Number(st.compareAt || 0) || ''}" placeholder="e.g. 35.00"></div>
+            </div>
+            <div class="field"><label for="gsSummary">Store description</label><textarea id="gsSummary" name="summary" rows="2" maxlength="220" placeholder="A short reason to pick up this game.">${esc(st.summary || '')}</textarea></div>
+            <div class="field"><label for="gsFeatures">What buyers receive (one per line, up to 6)</label><textarea id="gsFeatures" name="features" rows="4" placeholder="Full game download&#10;Future stable updates&#10;All supported platforms">${esc((st.features || []).join('\n'))}</textarea></div>
+            <label class="check"><input type="checkbox" name="includesUpdates" ${st.includesUpdates !== false ? 'checked' : ''}><span>Include future stable updates with this purchase</span></label>
+            <div class="filters"><button class="btn btn--ink" type="submit">Save store settings</button><span class="msg" id="gsMsg" role="status"></span></div>
+            <small class="fine">${available.length} available stable build(s) detected. ${available.filter((b) => b.access === 'private').length} are in private storage.</small>
+          </form>
+          <div class="item">
+            <b>Before switching paid downloads on</b>
+            <p class="fine">Paid files must be private. A normal public Blob URL can be shared outside the checkout, so it is not suitable for paid builds.</p>
+            <ol style="margin:0;padding-left:20px;font-size:.9rem">
+              <li>Create a separate <b>Private</b> Blob store in this Vercel project's Storage section.</li>
+              <li>Set its custom environment prefix to <code>PAID_BLOB</code> and add a read-write token.</li>
+              <li>Enable signed upload callbacks and add that store's webhook public key as <code>PAID_BLOB_WEBHOOK_PUBLIC_KEY</code>.</li>
+              <li>Connect the store to Production, then upload each stable platform again using <b>Game store · private build</b> in Releases.</li>
+              <li>Connect Paystack and only then enable the price here.</li>
+            </ol>
+            <p class="fine">Existing public builds remain free until you replace them with private store builds. Private builds can also be used for free downloads while the store toggle is off.</p>
+          </div>
+        </div>
+        <div class="item">
+          <div class="item__top"><b>Recent game purchases</b><span class="fine">Latest 100 transactions</span></div>
+          ${data.rows.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>When</th><th>Buyer</th><th>Game</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>
+            ${data.rows.map((r) => `<tr><td>${when(r.paid_at || r.created_at)}</td><td>${esc(r.name || r.email)}<small style="display:block">${esc(r.email)}</small></td><td>${esc(gname(r.slug))}</td><td>${money(r.amount)}</td><td><span class="status status--${r.status === 'success' ? 'ok' : r.status === 'pending' ? 'warn' : 'muted'}">${esc(r.status)}</span></td><td>${esc(r.reference)}</td></tr>`).join('')}
+          </tbody></table></div>` : '<p class="muted">No game purchases yet. Successful payments will appear here.</p>'}
+        </div>
+      </div>`;
+      $('#gsGame').onchange = (e) => { slug = e.target.value; paint(); };
+      $('#gsForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget; const d = Object.fromEntries(new FormData(form));
+        const payload = {
+          enabled: form.elements.enabled.checked,
+          price: Number(d.price) || 0,
+          compareAt: Number(d.compareAt) || null,
+          summary: d.summary || '',
+          features: String(d.features || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 6),
+          includesUpdates: form.elements.includesUpdates.checked,
+        };
+        const message = $('#gsMsg'); message.textContent = 'Saving…'; message.className = 'msg';
+        try {
+          await A('store/' + encodeURIComponent(slug), { method: 'POST', body: payload });
+          await K.reloadSite();
+          C.toast('Store settings saved');
+          K.show('store');
+        } catch (err) { message.textContent = err.message; message.className = 'msg msg--err'; }
+      };
+    };
+    paint();
+  };
+
   /* ---------------- donations ---------------- */
   VIEWS.support = async () => {
     const d = await A('donations');
