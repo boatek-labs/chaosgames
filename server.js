@@ -23,7 +23,8 @@ const PUBLIC = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 
-const SITE_URL = (process.env.SITE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const PRODUCTION_SITE_URL = 'https://chaos-games-two.vercel.app';
+const SITE_URL = (process.env.SITE_URL || (process.env.NODE_ENV === 'production' ? PRODUCTION_SITE_URL : `http://localhost:${PORT}`)).replace(/\/$/, '');
 const PLATFORMS = ['windows', 'android', 'linux', 'macos', 'ios'];
 const MAX_UPLOAD = 2 * 1024 ** 3;
 
@@ -234,37 +235,44 @@ async function serveFile(req, res, file, { cache: longCache = false, inject } = 
 }
 /* Names people actually type when looking for us. They are also published as structured data so search engines
    can tell this studio (Ghana, founded by Gad Ackah, chaosgames.dev) apart from other companies called "Chaos Games". */
-const SEARCH_NAMES = ['Chaos Games Ghana', 'Chaos Games Studio', 'Chaos Games by Gad Ackah', 'Chaos Games Africa', 'Chaos Games chaosgames.dev'];
-const SEARCH_KEYWORDS = ['Chaos Games', 'Chaos Games Ghana', 'Chaos Games studio', 'Chaos Games Gad Ackah', 'chaosgames.dev', 'Ghana game studio', 'Ghanaian game developer', 'African indie game studio',
-  'indie games Ghana', 'Android games Ghana', 'free Android games', 'PC indie games', 'Windows and Linux indie games', 'Skyline Rush', 'Chaos Games download', 'Chaos Games Skyline Rush'];
+const SEARCH_NAMES = ['Chaos Games Ghana'];
 function studioJsonLd(s) {
   const st = s.studio || {};
   const sameAs = Object.values(st.socials || {}).filter((u) => { try { return new URL(u).pathname.length > 1; } catch { return false; } });
   const org = { '@type': 'Organization', '@id': SITE_URL + '/#studio', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/',
     logo: SITE_URL + '/assets/icon-512.png', image: SITE_URL + '/assets/og-image.jpg', email: st.email || undefined,
     description: 'Chaos Games is an independent video game studio in Ghana, founded by Gad Ackah. We make and publish games for Android, Windows and Linux.',
-    disambiguatingDescription: 'Independent game studio based in Ghana, founded by Gad Ackah, website chaosgames.dev. Not affiliated with other companies that share the name Chaos Games.',
+    disambiguatingDescription: 'Independent video game studio based in Ghana, founded by Gad Ackah. Official website: https://chaos-games-two.vercel.app.',
     slogan: st.tagline || 'Dream / Create / Play', areaServed: 'Worldwide', foundingLocation: { '@type': 'Country', name: 'Ghana' },
     address: { '@type': 'PostalAddress', addressCountry: 'GH' }, knowsAbout: ['Video games', 'Android games', 'Indie game development', 'Game design'],
     founder: { '@type': 'Person', name: st.founder || 'Gad Ackah', jobTitle: st.founderRole || 'Founder & Lead Developer', nationality: 'Ghanaian' },
-    creator: [{ '@type': 'Organization', name: 'Boatek Labs' }], sameAs: sameAs.length ? sameAs : undefined };
+    sameAs: sameAs.length ? sameAs : undefined };
   const site = { '@type': 'WebSite', '@id': SITE_URL + '/#website', url: SITE_URL + '/', name: 'Chaos Games', alternateName: SEARCH_NAMES, inLanguage: ['en', 'fr'], publisher: { '@id': SITE_URL + '/#studio' } };
   return { '@context': 'https://schema.org', '@graph': [org, site] };
 }
-function seoBlock({ title, description, url, image, jsonld, keywords, noindex }) {
-  const img = image ? (image.startsWith('http') ? image : SITE_URL + image) : `${SITE_URL}/assets/og-image.jpg`;
+function seoBlock({ title, description, url, image, jsonld, noindex }) {
+  const img = image ? (image.startsWith('http') ? image : SITE_URL + (image.startsWith('/') ? image : '/' + image)) : `${SITE_URL}/assets/og-image.jpg`;
   return `<title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
-  <meta name="author" content="Chaos Games, Gad Ackah, Boatek Labs">
-  <meta name="keywords" content="${esc((keywords || SEARCH_KEYWORDS).join(', '))}">
+  <meta name="author" content="Chaos Games">
   <meta name="robots" content="${noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'}">
-  <meta name="geo.region" content="GH"><meta name="geo.placename" content="Ghana">
-  <meta name="application-name" content="Chaos Games Ghana"><meta property="og:locale" content="en_GH">
+  <meta name="geo.region" content="GH">
+  <meta name="geo.placename" content="Ghana">
+  <meta name="application-name" content="Chaos Games">
   <link rel="canonical" href="${esc(url)}">
-  <meta property="og:type" content="website"><meta property="og:site_name" content="Chaos Games Ghana">
-  <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
-  <meta property="og:url" content="${esc(url)}"><meta property="og:image" content="${esc(img)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Chaos Games">
+  <meta property="og:locale" content="en_GH">
+  <meta property="og:title" content="${esc(title)}">
+  <meta property="og:description" content="${esc(description)}">
+  <meta property="og:url" content="${esc(url)}">
+  <meta property="og:image" content="${esc(img)}">
+  <meta property="og:image:alt" content="${esc(title)}">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${esc(title)}">
+  <meta name="twitter:description" content="${esc(description)}">
+  <meta name="twitter:image" content="${esc(img)}">
+  <meta name="twitter:image:alt" content="${esc(title)}">
   ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
 async function servePage(req, res, pathname) {
@@ -273,8 +281,10 @@ async function servePage(req, res, pathname) {
   if (pathname === '/' || pathname === '/index.html') {
     s = await site();
     return serveFile(req, res, path.join(PUBLIC, 'index.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
-      title: 'Chaos Games Ghana | Indie Game Studio by Gad Ackah | Dream / Create / Play', url: SITE_URL + '/',
-      description: `Chaos Games (chaosgames.dev) is an independent game studio in Ghana, founded by Gad Ackah. Download ${s.games.filter((g) => g.status === 'released').slice(0, 2).map((g) => g.title).join(' and ') || 'our games'} for Android, Windows and Linux, wishlist upcoming titles, join community events and follow the devlog.`,
+      title: 'Chaos Games Ghana | Independent Game Studio',
+      url: SITE_URL + '/',
+      description: 'Chaos Games is an independent game studio in Ghana, founded by Gad Ackah. Explore original games, download available builds, follow development and discover what the studio is creating next.',
+      image: '/assets/og-image.jpg',
       jsonld: studioJsonLd(s),
     })) });
   }
@@ -282,7 +292,8 @@ async function servePage(req, res, pathname) {
     '/press': { title: 'Press kit: logos, screenshots and facts | Chaos Games Ghana', description: 'Press kit for Chaos Games, the independent game studio in Ghana founded by Gad Ackah: logos, screenshots, game facts and one-click download.' },
     '/support': { title: 'Support Chaos Games Ghana | Mobile Money and card', description: 'Support the independent studio Chaos Games in Ghana and help fund new games. Pay with Mobile Money or card through Paystack.' },
     '/support/thanks': { title: 'Thank you | Chaos Games Ghana', description: 'Thank you for supporting Chaos Games.', noindex: true },
-    '/roadmap': { title: 'Public roadmap: vote on what Chaos Games Ghana builds next', description: 'See what Chaos Games Ghana is building next and vote on ideas for games and features.' },
+    '/roadmap': { title: 'Public roadmap | Chaos Games Ghana', description: 'See what Chaos Games Ghana is building next and vote on ideas for games and features.' },
+    '/events': { title: 'Community Events | Chaos Games Ghana', description: 'Join free Chaos Games community events, compete with other players and earn non-cash game rewards. Event registration is free.' },
   };
   const staticSeo = PAGE_SEO[pathname.replace(/\/$/, '')];
   if (staticSeo) {
@@ -297,8 +308,10 @@ async function servePage(req, res, pathname) {
       keywords: [g.title, `${g.title} download`, `${g.title} Chaos Games`, ...(g.genre || []).map((x) => `${x} game`), 'Chaos Games Ghana', 'Chaos Games', 'indie game Ghana', ...Object.keys(g.builds || {}).map((x) => `${g.title} ${x}`)], url: `${SITE_URL}/games/${g.slug}`,
       image: g.cover || g.media?.find((x) => x.type === 'image')?.src,
       jsonld: { '@context': 'https://schema.org', '@type': 'VideoGame', name: g.title, description: g.description, genre: g.genre,
-        url: `${SITE_URL}/games/${g.slug}`, gamePlatform: Object.keys(g.builds || {}).filter((p) => g.builds[p].status === 'available'),
-        softwareVersion: g.currentVersion, publisher: { '@type': 'Organization', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/', address: { '@type': 'PostalAddress', addressCountry: 'GH' } } },
+        url: `${SITE_URL}/games/${g.slug}`, image: g.cover || g.media?.find((x) => x.type === 'image')?.src || `${SITE_URL}/assets/og-image.jpg`,
+        gamePlatform: Object.keys(g.builds || {}).filter((p) => g.builds[p].status === 'available'), softwareVersion: g.currentVersion,
+        author: { '@type': 'Person', name: s.studio?.founder || 'Gad Ackah' },
+        publisher: { '@type': 'Organization', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/', address: { '@type': 'PostalAddress', addressCountry: 'GH' } } },
     })) });
   }
   if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
@@ -311,27 +324,31 @@ async function servePage(req, res, pathname) {
   }
   if (pathname === '/sitemap.xml') {
     s = await site();
-    const today = new Date().toISOString().slice(0, 10);
+    const asDate = (value) => {
+      if (!value) return '';
+      const d = new Date(value);
+      return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+    };
     const urls = [
-      { path: '/', priority: '1.0', changefreq: 'weekly', lastmod: today },
-      { path: '/team', priority: '0.8', changefreq: 'monthly', lastmod: today },
-      { path: '/press', priority: '0.7', changefreq: 'monthly', lastmod: today },
-      { path: '/support', priority: '0.6', changefreq: 'monthly', lastmod: today },
-      { path: '/roadmap', priority: '0.6', changefreq: 'weekly', lastmod: today },
-      { path: '/events', priority: '0.7', changefreq: 'weekly', lastmod: today },
-      { path: '/privacy', priority: '0.3', changefreq: 'yearly', lastmod: today },
-      { path: '/terms', priority: '0.3', changefreq: 'yearly', lastmod: today },
-      { path: '/cookies', priority: '0.2', changefreq: 'yearly', lastmod: today },
-      ...s.games.map((g) => ({ path: `/games/${g.slug}`, priority: g.status === 'released' ? '0.9' : '0.7', changefreq: 'weekly', lastmod: g.updatedAt || today })),
-      ...s.posts.map((p) => ({ path: `/devlog/${p.id}`, priority: '0.6', changefreq: 'monthly', lastmod: p.updatedAt || p.date || today })),
+      { path: '/' },
+      { path: '/team' },
+      { path: '/press' },
+      { path: '/support' },
+      { path: '/roadmap' },
+      { path: '/events' },
+      { path: '/privacy' },
+      { path: '/terms' },
+      { path: '/cookies' },
+      ...s.games.map((g) => ({ path: `/games/${g.slug}`, lastmod: asDate(g.updatedAt) })),
+      ...s.posts.map((p) => ({ path: `/devlog/${p.id}`, lastmod: asDate(p.updatedAt || p.date) })),
     ];
-    const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc><lastmod>${String(u.lastmod).slice(0,10)}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('');
+    const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('');
     res.writeHead(200, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=3600' });
     return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${xml}</urlset>`);
   }
   if (pathname === '/robots.txt') {
     res.writeHead(200, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=86400' });
-    return res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account\nDisallow: /reset-password\nDisallow: /verify-email\nDisallow: /confirm-alert\nDisallow: /confirm-news\nDisallow: /unsubscribe\nDisallow: /support/thanks\n\nUser-agent: Googlebot\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account\nDisallow: /reset-password\nDisallow: /verify-email\nDisallow: /confirm-alert\nDisallow: /confirm-news\nDisallow: /unsubscribe\nDisallow: /support/thanks\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+    return res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account\nDisallow: /reset-password\nDisallow: /verify-email\nDisallow: /confirm-alert\nDisallow: /confirm-news\nDisallow: /unsubscribe\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
   }
   return null;
 }
