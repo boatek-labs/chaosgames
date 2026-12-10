@@ -7,7 +7,7 @@
     const p = site?.posts.find((x) => x.id === id);
     if (!p) { $('#comments').hidden = true; $('#post').innerHTML = `<div class="article__head"><h1>Post not found</h1><p class="muted">It may have been moved or removed.</p></div>`; return; }
     const g = site.games.find((x) => x.slug === p.game);
-    document.title = `${p.title} · Chaos Games devlog`;
+    document.title = `${p.title} | Chaos Games Ghana devlog`;
     const paras = String(p.body).split(/\n{2,}|\n/).filter(Boolean);
     $('#post').innerHTML = `
       <header class="article__head">
