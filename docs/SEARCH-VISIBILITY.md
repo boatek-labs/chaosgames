@@ -1,24 +1,31 @@
-# Search visibility: getting found as the right "Chaos Games"
+# Search visibility and indexing
 
-Other companies use the name Chaos Games (one is an LLC). The site is set up so search engines can tell this studio apart: Ghana, founded by Gad Ackah, chaosgames.dev.
+Production website: https://chaos-games-two.vercel.app
 
-## What the site already does
-- Every page has its own title and description that include "Chaos Games Ghana". The home page title is "Chaos Games Ghana | Indie Game Studio by Gad Ackah | Dream / Create / Play".
-- The home page publishes structured data (schema.org Organization and WebSite) with the studio's alternate names: Chaos Games Ghana, Chaos Games Studio, Chaos Games by Gad Ackah, Chaos Games Africa, Chaos Games chaosgames.dev. It also states the country (Ghana), the founder and a short "not affiliated with other companies of the same name" note.
-- Game pages use titles such as "Skyline Rush | Chaos Games Ghana (Runner / Arcade)" and name the studio as publisher.
-- Keywords, region tags (Ghana), a language tag for Ghana, a sitemap with every game, devlog and the events page, and a robots file.
-- The footer on every page repeats "Chaos Games Ghana, independent game studio by Gad Ackah, chaosgames.dev".
-- Previously `/press`, `/support` and `/roadmap` had no title or description at all. They do now.
+## Current SEO implementation
 
-## What only you can do (this is what moves rankings most)
-1. **Google Search Console and Bing Webmaster Tools.** Add the site, submit `/sitemap.xml`, then use "Request indexing" on the home page and each game page.
-2. **Use one exact name everywhere.** Same studio name, same logo, same short bio and a link to the website on YouTube, X, Instagram, TikTok, Discord, itch.io and any app store page. Then paste those profile links in the dashboard (Content, studio socials). Real links are added to the site's structured data automatically. Placeholder links such as plain `https://x.com/` are ignored.
-3. **Get linked from other sites.** Ask Ghanaian tech and gaming blogs, game jam pages, itch.io, IndieDB and Google Play listings to link to the site using the name "Chaos Games Ghana".
-4. **Google Business Profile** (if you have a studio address or a service area) with the same name and website.
-5. **Publish regularly.** Devlog posts that mention the studio name, Ghana and the game names give search engines more to match.
-6. **Tell people the full name.** In videos and posts say "Chaos Games Ghana" or "Chaos Games by Gad Ackah". People will then search for it that way, and that is the search you will rank first for.
+- The homepage receives server-rendered title, description, canonical URL, robots directive, Open Graph metadata, Twitter cards, and Organization + WebSite structured data.
+- Game pages receive server-rendered game-specific metadata and VideoGame structured data.
+- Devlog pages receive server-rendered metadata and BlogPosting structured data.
+- Public static pages use page-specific titles, descriptions, and canonical URLs.
+- The XML sitemap lists canonical public routes and only includes last-modified dates when content supplies a meaningful date.
+- The robots file allows the read-only public APIs used to render crawlable site content: /api/site, /api/games/, /api/events, and /api/known-issues. Other API routes remain blocked.
+- Private account, creator and notification views use noindex directives.
 
-## Honest expectations
-No site can guarantee the top place for the plain two-word search "Chaos Games" against an older company. The searches you can win quickly are the specific ones: "Chaos Games Ghana", "Chaos Games Gad Ackah", "Skyline Rush", "chaosgames.dev". Ranking for the plain name builds over months as more sites link to you and more people search for you.
+## Production configuration
 
-If your real domain is different from chaosgames.dev, set `SITE_URL` to the live address so canonical links, the sitemap and structured data all point to it.
+Set SITE_URL to https://chaos-games-two.vercel.app in Vercel Production. Keep this value consistent across canonical tags, structured data, sitemap entries, Open Graph metadata and application referer headers.
+
+Use the real studio name, its Ghana location and founder information accurately. Avoid keyword stuffing and unrelated alternative brand names.
+
+## Google Search Console checks
+
+The repository includes a Google site-verification HTML file at /googlee17e6c0bca8fbb78.html. The file is reachable in production, but its presence alone does not confirm that the property is verified in the correct Search Console account.
+
+1. Open the verified URL-prefix property for https://chaos-games-two.vercel.app.
+2. Inspect the homepage and an important game page.
+3. Confirm that crawling is allowed, page fetch succeeds, indexing is allowed and Google-selected canonical matches the Vercel URL.
+4. Submit https://chaos-games-two.vercel.app/sitemap.xml in the Sitemaps report.
+5. Request indexing for the homepage and the most important game pages after the live URL test succeeds.
+
+A sitemap and indexing request help discovery but do not guarantee indexing or a particular position in Search results. Use the Page indexing report to identify the exact exclusion reason when Google reports one.
