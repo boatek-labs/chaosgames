@@ -1,6 +1,6 @@
 # Connecting the games to the website
 
-Three small HTTP calls let a game check for updates, verify a download and send crash reports. Every endpoint is plain JSON over HTTPS. Replace `https://chaosgames.dev` with your `SITE_URL`.
+Three small HTTP calls let a game check for updates, verify a download and send crash reports. Every endpoint is plain JSON over HTTPS. Replace `https://chaos-games-two.vercel.app` with your `SITE_URL`.
 
 ## 1. Update check (on the title screen)
 
@@ -15,7 +15,7 @@ Response:
   "latest": "1.1.0",
   "current": "1.0.0",
   "updateAvailable": true,
-  "download": "https://chaosgames.dev/api/download/skyline-rush/android",
+  "download": "https://chaos-games-two.vercel.app/api/download/skyline-rush/android",
   "sha256": "7c07204c…",
   "notes": ["New runner animations", "Fixed rare crash when pausing mid-jump"]
 }
@@ -64,7 +64,7 @@ func send_crash(log_text: String) -> void:
     var body := JSON.stringify({ "kind": "crash", "game": "skyline-rush", "platform": OS.get_name().to_lower(),
         "version": ProjectSettings.get_setting("application/config/version"), "device": OS.get_model_name(),
         "title": "Crash report", "description": "Automatic crash report", "log": log_text.right(20000) })
-    http.request("https://chaosgames.dev/api/tickets", ["Content-Type: application/json", "x-cg: 1"], HTTPClient.METHOD_POST, body)
+    http.request("https://chaos-games-two.vercel.app/api/tickets", ["Content-Type: application/json", "x-cg: 1"], HTTPClient.METHOD_POST, body)
 ```
 
 ### Unity example (C#)
@@ -73,7 +73,7 @@ IEnumerator SendCrash(string log) {
     var json = JsonUtility.ToJson(new Report { kind = "crash", game = "skyline-rush", platform = Application.platform.ToString().ToLower(),
         version = Application.version, device = SystemInfo.deviceModel, title = "Crash report", description = "Automatic crash report",
         log = log.Length > 20000 ? log.Substring(log.Length - 20000) : log });
-    using var req = new UnityWebRequest("https://chaosgames.dev/api/tickets", "POST");
+    using var req = new UnityWebRequest("https://chaos-games-two.vercel.app/api/tickets", "POST");
     req.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(json));
     req.downloadHandler = new DownloadHandlerBuffer();
     req.SetRequestHeader("Content-Type", "application/json"); req.SetRequestHeader("x-cg", "1");
