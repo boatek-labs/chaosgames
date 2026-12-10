@@ -36,6 +36,8 @@ const db = createPool(DB_URL, { max: Number(process.env.DB_POOL) || 5 });
 const auth = createAuth(db);
 const mailer = createMailer(db);
 const { createExtras } = require('./lib/extras');
+const { storePublic, createOwnership } = require('./lib/store');
+const ownership = createOwnership(db);
 let extras = null; // created after helpers are defined (see bottom)
 
 const MIME = {
@@ -204,13 +206,7 @@ function gamePublic(g, owned = false) { // never expose private build locations 
     delete safe.publicRevokedAt;
     return [platform, safe];
   }));
-  if (g.store && typeof g.store === 'object') {
-    out.store = {
-      enabled: Boolean(g.store.enabled), price: Number(g.store.price) || 0, compareAt: Number(g.store.compareAt) || null,
-      currency: 'GHS', summary: String(g.store.summary || ''), features: Array.isArray(g.store.features) ? g.store.features.slice(0, 6) : [],
-      includesUpdates: g.store.includesUpdates !== false,
-    };
-  }
+  if (g.store && typeof g.store === 'object') out.store = storePublic(g.store);
   out.owned = Boolean(g.store?.enabled && owned);
   return out;
 }
@@ -581,19 +577,19 @@ async function api(req, res, url) {
     const s = await site(); const u = await auth.load(req);
     let wishlist = null; let owned = new Set();
     if (u) {
-      const [wl, purchases] = await Promise.all([
+      const [wl, mine] = await Promise.all([
         db.query('select slug from wishlists where user_id = $1', [u.id]),
-        db.query("select distinct slug from game_purchases where user_id=$1 and status='success'", [u.id]),
+        ownership.ownedSlugs(u.id),
       ]);
       wishlist = wl.rows.map((r) => r.slug);
-      owned = new Set(purchases.rows.map((r) => r.slug));
+      owned = mine;
     }
     return send(res, 200, { ...s, games: s.games.map((g) => gamePublic(g, owned.has(g.slug))), me: publicUser(u), wishlist });
   }
   if (m === 'GET' && seg[0] === 'games' && seg[1]) {
     const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
     const u = await auth.load(req);
-    const owned = u ? Boolean(await db.query("select 1 from game_purchases where user_id=$1 and slug=$2 and status='success' limit 1", [u.id, g.slug]).then((x) => x.rows[0])) : false;
+    const owned = u ? await ownership.owns(u.id, g.slug) : false;
     return send(res, 200, gamePublic(g, owned));
   }
   if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) {
@@ -602,8 +598,7 @@ async function api(req, res, url) {
       const u = await auth.load(req);
       if (!u) return send(res, 401, { error: 'Sign in to download your purchased game.' });
       if (!u.email_verified_at) return send(res, 403, { error: 'Verify your email address before downloading.' });
-      const purchase = await db.query("select 1 from game_purchases where user_id=$1 and slug=$2 and status='success' limit 1", [u.id, g.slug]);
-      if (!purchase.rows[0]) return send(res, 402, { error: 'Purchase this game to unlock its downloads.' });
+      if (!(await ownership.owns(u.id, g.slug))) return send(res, 402, { error: 'Purchase this game to unlock its downloads.' });
     }
     return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
   }

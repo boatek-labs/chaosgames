@@ -169,9 +169,25 @@
     if (qs.get('reset') === '1') banners.push(['ok', 'Your new password is saved and other devices were signed out.']);
     $('#banner').innerHTML = banners.map(([k, t]) => `<div class="msg msg--${k}" role="status">${esc(t)}</div>`).join('');
     if (qs.has('verified') || qs.has('reset')) history.replaceState(null, '', '/account' + location.hash);
-    paintProfile(); paintWishlist(); paintPrefs(); paintRewards(); loadSessions(); paintBeta(); inviteFlow();
+    paintProfile(); paintLibrary(); paintWishlist(); paintPrefs(); paintRewards(); loadSessions(); paintBeta(); inviteFlow();
     C.enhanceScrollers(); spy();
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }
+  async function paintLibrary() {
+    const box = $('#libraryBox'); if (!box) return;
+    const money = (n) => new Intl.NumberFormat('en-GH', { style: 'currency', currency: 'GHS' }).format(Number(n) || 0);
+    const how = { purchase: 'Purchased', gift: 'Gift from the studio', event: 'Event reward' };
+    try {
+      const d = await C.api('me/library');
+      if (!d.items.length) { box.innerHTML = '<div class="lib-empty"><b>No games here yet</b><p class="muted">Games you buy, win in events or receive as gifts show up here, ready to download on any device you sign in on.</p><a class="btn btn--ink btn--sm" href="/#games">Browse games</a></div>'; return; }
+      box.innerHTML = '<div class="lib-grid">' + d.items.map((g) => `<article class="lib-card"><div class="lib-card__art">${C.cover(C.state.site?.games.find((x) => x.slug === g.slug) || { slug: g.slug })}</div>
+        <div class="lib-card__body"><b>${esc(g.title)}</b><small>${esc(how[g.how] || 'In your library')}${g.since ? ' · ' + C.fmtDate(g.since) : ''}${g.version ? ' · ' + esc(C.verLabel(g.version)) : ''}</small>
+        <div class="lib-card__dl">${g.platforms.length ? g.platforms.map((p) => `<a class="btn btn--outline btn--sm" href="/api/download/${esc(g.slug)}/${esc(p)}">${esc(C.PLATFORM[p]?.label || p)}</a>`).join('') : '<span class="fine">Downloads are not available yet.</span>'}</div>
+        <a class="fine" href="/games/${esc(g.slug)}">Game page and updates</a></div></article>`).join('') + '</div>' +
+        (d.orders.length ? '<details class="lib-orders"><summary>Order history</summary><div class="hwrap"><table class="tbl"><thead><tr><th>Date</th><th>Game</th><th>Paid</th><th>Status</th><th>Reference</th></tr></thead><tbody>' +
+          d.orders.map((o) => `<tr><td>${C.fmtDate(o.paid_at || o.created_at)}</td><td>${esc(o.title)}</td><td>${money(o.amount)}${o.promo_code ? ' <small>(' + esc(o.promo_code) + ')</small>' : ''}</td><td>${esc(o.status)}</td><td>${esc(o.reference)}</td></tr>`).join('') + '</tbody></table></div></details>' : '');
+      C.paintArt(box);
+    } catch (e) { box.innerHTML = '<p class="muted">Your library could not be loaded right now.</p>'; }
   }
   async function paintRewards() {
     const box = $('#rewardList');

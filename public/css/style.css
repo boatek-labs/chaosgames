@@ -1717,3 +1717,38 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
   .store-offer__foot { align-items: flex-start; flex-direction: column; }
   .store-offer__foot .btn { width: 100%; justify-content: center; }
 }
+
+/* ---------- STORE: library, sale badge, promo ---------- */
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.lib-card { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface, #fff); }
+.lib-card__art { position: relative; aspect-ratio: 16 / 7; background: #14111f; overflow: hidden; }
+.lib-card__art .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lib-card__body { display: grid; gap: 8px; padding: 14px 16px 16px; }
+.lib-card__body small { color: var(--text-3, #6b6b7b); }
+.lib-card__dl { display: flex; flex-wrap: wrap; gap: 8px; }
+.lib-empty { padding: 22px; border: 1px dashed var(--line); border-radius: 16px; display: grid; gap: 8px; justify-items: start; }
+.lib-orders { margin-top: 16px; }
+.lib-orders summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+
+.store-offer { position: relative; overflow: hidden; }
+.store-offer::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #7b5cff, #ff4fa3, #19d3c5); }
+.store-offer__badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255,79,163,.16); color: #ffb3d6; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.store-offer__timer { font-variant-numeric: tabular-nums; }
+.store-offer__save { color: #7ff0c8; font-size: .8rem; font-weight: 650; }
+.store-offer__promo { display: grid; gap: 8px; margin-top: 14px; }
+.store-offer__promo summary { cursor: pointer; font-size: .86rem; color: rgba(245,245,250,.75); }
+.store-offer__promo form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.store-offer__promo input { flex: 1 1 160px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #fff; text-transform: uppercase; letter-spacing: .06em; }
+.store-offer__promo .msg { flex-basis: 100%; font-size: .82rem; min-height: 1em; }
+.store-offer__trust { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 14px 0 0; padding: 0; list-style: none; color: rgba(245,245,250,.6); font-size: .78rem; }
+.store-offer__trust li { display: inline-flex; align-items: center; gap: 6px; }
+.store-offer__trust svg { width: 13px; height: 13px; color: #7ff0c8; }
+.dl-state.is-unlocked { border-color: rgba(127,240,200,.35); }
+.buy-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(14,12,24,.94); backdrop-filter: blur(10px); border-top: 1px solid rgba(255,255,255,.12); color: #fff; }
+.buy-bar b { font: 700 1.1rem/1 var(--f-display); }
+.buy-bar del { color: rgba(255,255,255,.5); margin-right: 6px; font-size: .85rem; }
+@media (max-width: 760px) { .buy-bar.is-on { display: flex; } }
+
+/* Admin store ledger */
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 70px; margin: 10px 0 4px; }
+.bars i { flex: 1; min-width: 3px; background: linear-gradient(#7b5cff, #ff4fa3); border-radius: 3px 3px 0 0; }

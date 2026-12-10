@@ -24,7 +24,7 @@
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
     }
     document.title = `${g.title} · Chaos Games`;
-    hero(); about(); gallery(); downloads(); requirements(); history(); alerts(); share(); community();
+    hero(); buyBar(); about(); gallery(); downloads(); requirements(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
     if (purchaseConfirmed) C.toast('Purchase confirmed. This game is now in your library.');
@@ -59,6 +59,34 @@
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-play-trailer]')) setTimeout(() => $('#gMain [data-yt]')?.click(), 400);
   });
+  let promoCode = '';
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('[data-promo-form]'); if (!f) return; e.preventDefault();
+    const msg = $('.msg', f); const code = f.elements.code.value.trim();
+    if (!code) { msg.textContent = 'Enter a promo code.'; return; }
+    msg.textContent = 'Checking…'; msg.className = 'msg';
+    try {
+      const r = await C.api('games/purchase/promo', { method: 'POST', body: { slug, code } });
+      promoCode = r.code; msg.textContent = `${r.code} applied: ${r.percent}% off. You pay ${storeMoney(r.total)}.`; msg.className = 'msg msg--ok';
+      $$('[data-store-total]').forEach((x) => (x.textContent = storeMoney(r.total)));
+    } catch (err) { promoCode = ''; msg.textContent = err.message; msg.className = 'msg msg--err'; $$('[data-store-total]').forEach((x) => (x.textContent = storeMoney(g.store.price))); }
+  });
+  function tickSale() {
+    $$('[data-sale-end]').forEach((el) => {
+      const ms = Date.parse(el.dataset.saleEnd) - Date.now();
+      if (ms <= 0) { el.textContent = 'moments'; return; }
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4), sec = Math.floor(ms % 6e4 / 1e3);
+      el.textContent = d ? `${d}d ${h}h ${m}m` : `${h}h ${m}m ${sec}s`;
+    });
+  }
+  setInterval(tickSale, 1000);
+  function buyBar() {
+    let bar = $('#buyBar'); if (bar) bar.remove();
+    if (!g.store?.enabled || g.owned) return;
+    bar = document.createElement('div'); bar.id = 'buyBar'; bar.className = 'buy-bar is-on';
+    bar.innerHTML = `<div><small style="display:block;opacity:.65">${esc(g.title)}</small>${g.store.compareAt ? `<del>${storeMoney(g.store.compareAt)}</del>` : ''}<b>${storeMoney(g.store.price)}</b></div><button class="btn btn--grad btn--sm" type="button" data-buy-game>${icon('shopping-bag')}Buy now</button>`;
+    document.body.appendChild(bar);
+  }
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('[data-buy-game]');
     if (!button || !g) return;
@@ -74,7 +102,7 @@
     const original = button.innerHTML;
     button.disabled = true; button.textContent = 'Preparing secure checkout…';
     try {
-      const result = await C.api('games/purchase/init', { method: 'POST', body: { slug } });
+      const result = await C.api('games/purchase/init', { method: 'POST', body: { slug, promo: promoCode } });
       if (result.owned) {
         g = await C.api('games/' + encodeURIComponent(slug));
         hero(); downloads(); C.toast('This game is already in your library.');
@@ -158,14 +186,19 @@
     const plats = Object.keys(g.builds || {});
     const paid = Boolean(g.store?.enabled); const locked = paid && !g.owned;
     const price = paid ? storeMoney(g.store.price) : '';
+    const st = g.store || {};
+    const save = st.compareAt && st.compareAt > st.price ? Math.round((1 - st.price / st.compareAt) * 100) : 0;
     const storePanel = paid ? `<section class="store-offer" aria-label="Game purchase">
-      <div class="store-offer__top"><div><span class="eyebrow">CHAOS GAMES STORE · ONE-TIME PURCHASE</span><h3>${g.owned ? 'In your library' : 'Get the full game'}</h3></div>
-        <div class="store-offer__price">${g.store.compareAt ? `<del>${storeMoney(g.store.compareAt)}</del>` : ''}<strong>${price}</strong></div></div>
-      ${g.store.summary ? `<p>${esc(g.store.summary)}</p>` : '<p>Purchase once and keep this game linked to your Chaos Games account.</p>'}
-      ${g.store.features?.length ? `<ul class="store-offer__features">${g.store.features.map((item) => `<li>${icon('check')}<span>${esc(item)}</span></li>`).join('')}</ul>` : ''}
+      <div class="store-offer__top"><div>${st.onSale && !g.owned ? `<span class="store-offer__badge">${icon('spark')}Sale${save ? ` · ${save}% off` : ''}${st.saleEndsAt ? ` · ends in <span class="store-offer__timer" data-sale-end="${esc(st.saleEndsAt)}"></span>` : ''}</span><br>` : ''}
+          <span class="eyebrow">CHAOS GAMES STORE · ONE-TIME PURCHASE</span><h3>${g.owned ? 'In your library' : 'Get the full game'}</h3></div>
+        ${g.owned ? '' : `<div class="store-offer__price">${st.compareAt ? `<del>${storeMoney(st.compareAt)}</del>` : ''}<strong data-store-total>${price}</strong></div>`}</div>
+      ${st.summary ? `<p>${esc(st.summary)}</p>` : '<p>Purchase once and keep this game linked to your Chaos Games account.</p>'}
+      ${st.features?.length ? `<ul class="store-offer__features">${st.features.map((item) => `<li>${icon('check')}<span>${esc(item)}</span></li>`).join('')}</ul>` : ''}
       <div class="store-offer__foot">${g.owned
-        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>All available platforms are unlocked on this account.${g.store.includesUpdates ? ' Future stable updates are included.' : ''}</small>`
-        : `<button class="btn btn--grad" type="button" data-buy-game>${icon('shopping-bag')}Buy game · ${price}</button><small>Secure checkout with Mobile Money or card. The purchase is saved to your verified account.${g.store.includesUpdates ? ' Future stable updates are included.' : ''}</small>`}</div>
+        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>Every available platform is unlocked on this account.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`
+        : `<button class="btn btn--grad" type="button" data-buy-game>${icon('shopping-bag')}Buy game · <span data-store-total>${price}</span></button><small>Secure checkout with Mobile Money or card.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`}</div>
+      ${g.owned ? '' : `<details class="store-offer__promo"><summary>Have a promo code?</summary><form data-promo-form novalidate><input name="code" maxlength="30" placeholder="PROMO CODE" aria-label="Promo code" autocomplete="off"><button class="btn btn--line on-dark btn--sm" type="submit">Apply</button><div class="msg" role="status"></div></form></details>
+        <ul class="store-offer__trust"><li>${icon('lock')}Payments by Paystack</li><li>${icon('check')}Unlocks instantly after payment</li><li>${icon('download')}Re-download on any device</li></ul>`}
     </section>` : '';
     const betaNote = g.hasBeta ? `<div class="beta-cta">${icon('spark')}<div><b>${C.t('Want to try builds before everyone else?')}</b><small>${C.t('Join the beta program for early test builds.')}</small></div><a class="btn btn--line on-dark btn--sm" href="/account?beta=${esc(g.slug)}#beta">${C.t('Apply for beta')}</a></div>` : '';
     if (!plats.length) { $('#gpDownloads').innerHTML = storePanel + `<p class="muted" style="color:var(--text-d2)">No builds yet. ${esc(g.title)} is still in development.</p>` + betaNote; return; }
@@ -175,7 +208,7 @@
       const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
       const live = st === 'available' || st === 'beta';
       const bits = [b.filename || C.PLATFORM[p]?.fmt, b.version && C.verLabel(b.version), C.fmtSize(b.size), b.uploadedAt && 'Updated ' + C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
-      return `<div class="dl-state ${mine ? 'is-mine' : ''}" style="margin-bottom:10px"><div class="dl-state__row">
+      return `<div class="dl-state ${mine ? 'is-mine' : ''} ${paid && g.owned ? 'is-unlocked' : ''}" style="margin-bottom:10px"><div class="dl-state__row">
           <span class="detect__ic">${icon(p)}</span>
           <div class="dl-state__info"><b>${esc(label)}${st === 'beta' ? ' (beta)' : ''} ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b>
             <small>${live ? esc(bits) : st === 'soon' ? 'Coming soon. This build is being prepared.' : 'Planned. On the roadmap, no date yet.'}</small></div>

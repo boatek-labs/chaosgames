@@ -238,11 +238,31 @@
 
   /* ---------------- game store ---------------- */
   VIEWS.store = async () => {
-    const data = await A('store');
+    const data = await A('store'); let ledger = await A('store/ledger');
     let slug = site().games[0]?.slug || '';
     const money = (amount) => 'GH₵' + (Number(amount || 0) / 100).toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const stat = (label, value, note = '') => `<div class="stat"><small>${label}</small><b>${value}</b>${note ? `<em>${note}</em>` : ''}</div>`;
     const dot = (ok, label) => `<span class="status status--${ok ? 'ok' : 'warn'}">${ok ? 'Connected' : 'Needs setup'} · ${label}</span>`;
+    const ledgerHtml = () => {
+      const max = Math.max(1, ...ledger.daily.map((d) => d.revenue));
+      const gl = site().games;
+      return `<div class="two">
+        <div class="item"><div class="item__top"><b>Sales by game</b><button class="btn btn--outline btn--sm" data-csv>Download CSV</button></div>
+          ${ledger.perGame.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Game</th><th>Sales</th><th>Revenue</th><th>Refunds</th><th>With promo</th></tr></thead><tbody>${ledger.perGame.map((r) => `<tr><td>${esc(gname(r.slug))}</td><td>${r.sales}</td><td>${money(r.revenue)}</td><td>${r.refunds}</td><td>${r.promo_sales}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No sales yet.</p>'}
+          <small class="fine">Last 30 days</small><div class="bars" role="img" aria-label="Revenue per day, last 30 days">${ledger.daily.map((d) => `<i title="${esc(d.day)}: ${money(d.revenue)}" style="height:${Math.max(6, Math.round(d.revenue / max * 100))}%"></i>`).join('') || '<span class="fine">Nothing to chart yet.</span>'}</div></div>
+        <form class="item form" id="gpForm" novalidate><b>Promo codes</b><p class="fine">Percent-off codes buyers type at checkout. Stackable with a running sale.</p>
+          <div class="row2"><div class="field"><label>Code</label><input name="code" maxlength="30" placeholder="LAUNCH20" style="text-transform:uppercase"></div><div class="field"><label>Percent off (5 to 90)</label><input name="percent" type="number" min="5" max="90" value="20"></div></div>
+          <div class="row2"><div class="field"><label>Game</label><select name="slug"><option value="">Any paid game</option>${gl.map((g) => `<option value="${esc(g.slug)}">${esc(g.title)}</option>`).join('')}</select></div><div class="field"><label>Max uses (optional)</label><input name="maxUses" type="number" min="1"></div></div>
+          <div class="field"><label>Expires (optional)</label><input name="expiresAt" type="datetime-local"></div>
+          <div class="filters"><button class="btn btn--ink btn--sm" type="submit">Save code</button><span class="msg" id="gpMsg" role="status"></span></div>
+          ${ledger.promos.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Code</th><th>Off</th><th>Used</th><th>Game</th><th></th></tr></thead><tbody>${ledger.promos.map((p) => `<tr><td><b>${esc(p.code)}</b>${p.active ? '' : ' <small>(off)</small>'}</td><td>${p.percent}%</td><td>${p.used}${p.max_uses ? ' / ' + p.max_uses : ''}</td><td>${p.slug ? esc(gname(p.slug)) : 'Any'}</td><td>${p.active ? `<button type="button" class="btn btn--outline btn--sm" data-promo-off="${esc(p.code)}">Turn off</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}</form>
+      </div>
+      <form class="item form" id="ggForm" novalidate><b>Gift a game</b><p class="fine">Give a player a game for free, for giveaways, testers or press. They need an account. Event winners with “full game access” are unlocked automatically.</p>
+        <div class="row2"><div class="field"><label>Player email</label><input name="email" type="email" placeholder="player@example.com"></div><div class="field"><label>Game</label><select name="slug">${gl.map((g) => `<option value="${esc(g.slug)}">${esc(g.title)}</option>`).join('')}</select></div></div>
+        <div class="field"><label>Note (optional)</label><input name="note" maxlength="200" placeholder="Why this was gifted"></div>
+        <div class="filters"><button class="btn btn--ink btn--sm" type="submit">Gift game</button><span class="msg" id="ggMsg" role="status"></span></div>
+        ${ledger.grants.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Player</th><th>Game</th><th>Note</th><th>Since</th><th></th></tr></thead><tbody>${ledger.grants.map((x) => `<tr><td>${esc(x.name || x.email)}<small style="display:block">${esc(x.email)}</small></td><td>${esc(gname(x.slug))}</td><td>${esc(x.note || '')}</td><td>${when(x.created_at)}</td><td><button type="button" class="btn btn--outline btn--sm" data-grant-off="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : ''}</form>`;
+    };
     const paint = () => {
       const game = site().games.find((g) => g.slug === slug) || site().games[0];
       if (!game) { V.innerHTML = '<p class="muted">Add a game before configuring the store.</p>'; return; }
@@ -266,6 +286,10 @@
               <div class="field"><label for="gsPrice">Price (GH₵)</label><input id="gsPrice" name="price" type="number" min="1" max="50000" step="0.01" value="${Number(st.price || 0) || ''}" placeholder="e.g. 25.00"></div>
               <div class="field"><label for="gsCompare">Original price (optional)</label><input id="gsCompare" name="compareAt" type="number" min="0" max="50000" step="0.01" value="${Number(st.compareAt || 0) || ''}" placeholder="e.g. 35.00"></div>
             </div>
+            <div class="row2">
+              <div class="field"><label for="gsSale">Sale price (GH₵, optional)</label><input id="gsSale" name="salePrice" type="number" min="1" max="50000" step="0.01" value="${Number(st.salePrice || 0) || ''}" placeholder="e.g. 15.00"><small class="fine">Overrides the price while the sale runs. Shown as a discount.</small></div>
+              <div class="field"><label for="gsSaleEnd">Sale ends (optional)</label><input id="gsSaleEnd" name="saleEndsAt" type="datetime-local" value="${st.saleEndsAt ? new Date(Date.parse(st.saleEndsAt) - new Date(st.saleEndsAt).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : ''}"><small class="fine">Leave empty to keep the sale on until you remove it.</small></div>
+            </div>
             <div class="field"><label for="gsSummary">Store description</label><textarea id="gsSummary" name="summary" rows="2" maxlength="220" placeholder="A short reason to pick up this game.">${esc(st.summary || '')}</textarea></div>
             <div class="field"><label for="gsFeatures">What buyers receive (one per line, up to 6)</label><textarea id="gsFeatures" name="features" rows="4" placeholder="Full game download&#10;Future stable updates&#10;All supported platforms">${esc((st.features || []).join('\n'))}</textarea></div>
             <label class="check"><input type="checkbox" name="includesUpdates" ${st.includesUpdates !== false ? 'checked' : ''}><span>Include future stable updates with this purchase</span></label>
@@ -288,12 +312,25 @@
         </div>
         <div class="item">
           <div class="item__top"><b>Recent game purchases</b><span class="fine">Latest 100 transactions</span></div>
-          ${data.rows.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>When</th><th>Buyer</th><th>Game</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead><tbody>
-            ${data.rows.map((r) => `<tr><td>${when(r.paid_at || r.created_at)}</td><td>${esc(r.name || r.email)}<small style="display:block">${esc(r.email)}</small></td><td>${esc(gname(r.slug))}</td><td>${money(r.amount)}</td><td><span class="status status--${r.status === 'success' ? 'ok' : r.status === 'pending' ? 'warn' : 'muted'}">${esc(r.status)}</span></td><td>${esc(r.reference)}</td></tr>`).join('')}
+          ${data.rows.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>When</th><th>Buyer</th><th>Game</th><th>Amount</th><th>Status</th><th>Reference</th><th></th></tr></thead><tbody>
+            ${data.rows.map((r) => `<tr><td>${when(r.paid_at || r.created_at)}</td><td>${esc(r.name || r.email)}<small style="display:block">${esc(r.email)}</small></td><td>${esc(gname(r.slug))}</td><td>${money(r.amount)}</td><td><span class="status status--${r.status === 'success' ? 'ok' : r.status === 'pending' ? 'warn' : 'muted'}">${esc(r.status)}</span></td><td>${esc(r.reference)}</td><td>${r.status === 'success' ? `<button class="btn btn--outline btn--sm" data-refund="${esc(r.reference)}">Refund</button>` : ''}</td></tr>`).join('')}
           </tbody></table></div>` : '<p class="muted">No game purchases yet. Successful payments will appear here.</p>'}
         </div>
+        ${ledgerHtml()}
       </div>`;
       $('#gsGame').onchange = (e) => { slug = e.target.value; paint(); };
+      const again = async () => { ledger = await A('store/ledger'); K.show('store'); };
+      $('[data-csv]').onclick = async () => { try { const blob = await (await A('store/export.csv', { raw: true })).blob(); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chaos-games-sales.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); } catch (err) { toastErr(err); } };
+      $$('[data-refund]').forEach((b) => (b.onclick = async () => {
+        const ok = await C.confirm('Refund this purchase through Paystack? The buyer loses access to the game.', 'Refund purchase', { confirmLabel: 'Refund', danger: true }); if (!ok) return;
+        try { await A('store/refund/' + encodeURIComponent(b.dataset.refund), { method: 'POST', body: {} }); C.toast('Refunded'); K.show('store'); } catch (err) { toastErr(err); }
+      }));
+      $$('[data-promo-off]').forEach((b) => (b.onclick = async () => { try { await A('store/promos/' + encodeURIComponent(b.dataset.promoOff), { method: 'DELETE' }); again(); } catch (err) { toastErr(err); } }));
+      $$('[data-grant-off]').forEach((b) => (b.onclick = async () => { if (!(await C.confirm('Remove this player’s gifted access?', 'Remove access', { confirmLabel: 'Remove', danger: true }))) return; try { await A('store/grants/' + b.dataset.grantOff, { method: 'DELETE' }); again(); } catch (err) { toastErr(err); } }));
+      $('#gpForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); const m = $('#gpMsg'); m.className = 'msg'; m.textContent = 'Saving…';
+        try { await A('store/promos', { method: 'POST', body: { ...d, expiresAt: d.expiresAt ? new Date(d.expiresAt).toISOString() : '' } }); C.toast('Promo code saved'); again(); } catch (err) { m.textContent = err.message; m.className = 'msg msg--err'; } };
+      $('#ggForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); const m = $('#ggMsg'); m.className = 'msg'; m.textContent = 'Gifting…';
+        try { await A('store/grant', { method: 'POST', body: d }); C.toast('Game gifted'); again(); } catch (err) { m.textContent = err.message; m.className = 'msg msg--err'; } };
       $('#gsForm').onsubmit = async (e) => {
         e.preventDefault();
         const form = e.currentTarget; const d = Object.fromEntries(new FormData(form));
@@ -301,6 +338,8 @@
           enabled: form.elements.enabled.checked,
           price: Number(d.price) || 0,
           compareAt: Number(d.compareAt) || null,
+          salePrice: Number(d.salePrice) || null,
+          saleEndsAt: d.saleEndsAt ? new Date(d.saleEndsAt).toISOString() : null,
           summary: d.summary || '',
           features: String(d.features || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 6),
           includesUpdates: form.elements.includesUpdates.checked,

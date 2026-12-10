@@ -213,3 +213,31 @@ create table if not exists game_purchases (
 create index if not exists game_purchases_user_status_idx on game_purchases(user_id, status);
 create index if not exists game_purchases_slug_status_idx on game_purchases(slug, status);
 create index if not exists game_purchases_created_idx on game_purchases(created_at desc);
+
+-- Store upgrades: promo codes, gifted access, refunds and the price actually charged.
+alter table game_purchases add column if not exists list_amount bigint;
+alter table game_purchases add column if not exists promo_code text;
+alter table game_purchases add column if not exists refunded_at timestamptz;
+alter table game_purchases add column if not exists note text not null default '';
+
+create table if not exists game_grants (
+  id          bigserial primary key,
+  user_id     uuid not null references users(id) on delete cascade,
+  slug        text not null,
+  note        text not null default '',
+  granted_by  uuid references users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  revoked_at  timestamptz,
+  unique (user_id, slug)
+);
+
+create table if not exists game_promos (
+  code        text primary key,
+  slug        text,                       -- null = any paid game
+  percent     integer not null check (percent between 5 and 90),
+  max_uses    integer check (max_uses is null or max_uses > 0),
+  used        integer not null default 0,
+  expires_at  timestamptz,
+  active      boolean not null default true,
+  created_at  timestamptz not null default now()
+);

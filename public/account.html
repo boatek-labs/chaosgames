@@ -96,7 +96,8 @@
     <div class="dash" id="dashView" hidden>
       <div id="banner" class="dash__banner"></div>
       <nav class="hwrap dash__nav-wrap" aria-label="Account sections"><div class="hscroll dash__nav" id="dashNav">
-        <a href="#wishlist" class="is-active"><svg width="18" height="18"><use href="#i-heart"/></svg>Wishlist</a>
+        <a href="#library" class="is-active"><svg width="18" height="18"><use href="#i-download"/></svg>My games</a>
+        <a href="#wishlist"><svg width="18" height="18"><use href="#i-heart"/></svg>Wishlist</a>
         <a href="#prefs"><svg width="18" height="18"><use href="#i-bell"/></svg>Notifications</a>
         <a href="#beta" data-beta-nav><svg width="18" height="18"><use href="#i-spark"/></svg>Beta</a>
         <a href="#profile"><svg width="18" height="18"><use href="#i-user"/></svg>Profile</a>
@@ -113,6 +114,11 @@
       </aside>
 
       <div class="dash__main">
+      <section class="card panel" id="library" aria-labelledby="h-lib">
+        <div class="panel__head"><h2 id="h-lib">My games</h2><span class="sync"><svg width="16" height="16"><use href="#i-check"/></svg>Yours to keep</span></div>
+        <div id="libraryBox"><p class="fine">Loading your library…</p></div>
+      </section>
+
       <section class="card panel" id="wishlist" aria-labelledby="h-wl">
         <div class="panel__head"><h2 id="h-wl">Your wishlist</h2><span class="sync"><svg width="16" height="16"><use href="#i-check"/></svg>Synced on all your devices</span></div>
         <div id="wlList" style="display:grid;gap:10px"></div>
