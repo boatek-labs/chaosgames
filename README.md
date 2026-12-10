@@ -4,7 +4,7 @@
 
 Chaos Games is an independent video game studio in Ghana, founded by Gad Ackah. We make games for Android, Windows and Linux, and we build them in the open with our players. This is the home of the studio on the web: where you download the games, follow what is coming next, meet the team and join the community.
 
-Website: chaosgames.dev  ·  Contact: hello@chaosgames.dev
+Website: https://chaos-games-two.vercel.app  ·  Contact: hello@chaosgames.dev
 
 > Looking for the right Chaos Games? This is the Ghanaian indie studio founded by Gad Ackah. It is not affiliated with other companies that happen to share the name.
 
