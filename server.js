@@ -391,8 +391,10 @@ async function servePage(req, res, pathname) {
       const d = new Date(value);
       return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
     };
+    const latestContentDate = [...(s.games || []).flatMap((g) => (g.versions || []).map((v) => asDate(v.date))),
+      ...(s.posts || []).map((p) => asDate(p.updatedAt || p.date))].filter(Boolean).sort().pop() || '';
     const urls = [
-      { path: '/' },
+      { path: '/', lastmod: latestContentDate },
       { path: '/team' },
       { path: '/press' },
       { path: '/support' },
@@ -401,7 +403,10 @@ async function servePage(req, res, pathname) {
       { path: '/privacy' },
       { path: '/terms' },
       { path: '/cookies' },
-      ...s.games.map((g) => ({ path: `/games/${g.slug}`, lastmod: asDate(g.updatedAt) })),
+      ...s.games.map((g) => ({
+        path: `/games/${g.slug}`,
+        lastmod: asDate(g.updatedAt) || (g.versions || []).map((v) => asDate(v.date)).filter(Boolean).sort().pop() || asDate(g.releaseDate),
+      })),
       ...s.posts.map((p) => ({ path: `/devlog/${p.id}`, lastmod: asDate(p.updatedAt || p.date) })),
     ];
     const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('');
