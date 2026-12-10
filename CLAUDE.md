@@ -4,7 +4,7 @@ These instructions are persistent project context for any coding assistant worki
 
 ## Product and publishing context
 - This repository belongs to the Chaos Games website and its game publishing workflow.
-- Website: https://chaosgames.dev
+- Website: https://chaos-games-two.vercel.app
 - Studio: Chaos Games, an independent game studio based in Ghana.
 - The site is the official destination for game pages, release history, downloads, system requirements, announcements and player support.
 - Games are developed with Godot and Unity. Do not assume one engine for every title; check the specific project.
