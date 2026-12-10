@@ -1,6 +1,6 @@
 # Chaos Games — Game Build Metadata Contract
 
-This document defines the optional machine-readable manifest and README conventions for game builds uploaded to https://chaosgames.dev.
+This document defines the optional machine-readable manifest and README conventions for game builds uploaded to https://chaos-games-two.vercel.app.
 
 ## Recommended package contents
 
