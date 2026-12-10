@@ -23,7 +23,7 @@
       } catch (error) { C.toast(error.message || 'We could not verify this purchase yet. Check your account before trying again.'); }
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
     }
-    document.title = `${g.title} · Chaos Games`;
+    document.title = `${g.title} | Chaos Games Ghana (${(g.genre || []).slice(0, 2).join(' / ') || 'game'})`;
     hero(); buyBar(); about(); gallery(); downloads(); requirements(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
