@@ -275,18 +275,69 @@ function seoBlock({ title, description, url, image, jsonld, noindex }) {
   <meta name="twitter:image:alt" content="${esc(title)}">
   ${jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}`;
 }
+
+function absoluteSiteAsset(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return SITE_URL + '/assets/og-image.jpg';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return SITE_URL + (raw.startsWith('/') ? raw : '/' + raw);
+}
+function gameImage(g) {
+  return g.cover || (g.media || []).find((item) => item.type === 'image' && item.src)?.src || '/assets/og-image.jpg';
+}
+function paragraphsHtml(value) {
+  return String(value || '').split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
+    .map((part) => '<p>' + esc(part).replace(/\n/g, '<br>') + '</p>').join('');
+}
+function homeGameDirectory(s) {
+  return (s.games || []).map((g) => {
+    const palette = Array.isArray(g.palette) ? g.palette.slice(0, 3) : [];
+    const background = palette.length
+      ? 'background:linear-gradient(135deg,' + palette.map((x) => /^[#(),.%\w -]+$/.test(String(x)) ? x : '#171722').join(',') + ')'
+      : 'background:linear-gradient(135deg,#171722,#29243a)';
+    const platforms = Object.keys(g.builds || {}).join(' · ');
+    return '<article class="gcard reveal"><a href="/games/' + encodeURIComponent(g.slug) + '" class="art gcard__art" aria-label="' + esc(g.title) + ' game details" style="' + background + '">' +
+      '<span class="gcard__over"><span class="gcard__title">' + esc(g.title) + (g.codename ? '<small>Working title</small>' : '') + '</span><span class="gcard__tagline">' + esc(g.tagline || '') + '</span></span></a>' +
+      '<div class="gcard__foot"><span class="fine">' + esc((g.genre || []).join(' · ')) + (platforms ? ' · ' + esc(platforms) : '') + '</span><span class="ver">' + esc(g.currentVersion || '') + '</span></div>' +
+      '<p class="fine">' + esc(g.description || '') + '</p></article>';
+  }).join('');
+}
+function renderGameForCrawler(g) {
+  const description = g.longDescription || g.description || '';
+  const platformLabels = Object.entries(g.builds || {}).map(([platform, build]) => platform.toUpperCase() + ': ' + (build.status || 'planned')).join(' · ');
+  const facts = [['Status', g.status], ['Version', g.currentVersion], ['Release', g.releaseDate], ['Engine', g.engine], ['Platforms', platformLabels], ['Rating', g.rating]].filter(([, value]) => value);
+  const features = (g.features || []).map((feature) => '<li>' + esc(feature) + '</li>').join('');
+  const requirements = Object.entries(g.requirements || {}).map(([platform, requirement]) => '<div><b>' + esc(platform.toUpperCase()) + '</b><p>' + esc(requirement) + '</p></div>').join('');
+  const versions = (g.versions || []).map((version) => '<li><b>' + esc(version.version || '') + '</b><time datetime="' + esc(version.date || '') + '">' + esc(version.date || '') + '</time><ul>' + (version.notes || []).map((note) => '<li>' + esc(note) + '</li>').join('') + '</ul></li>').join('');
+  return (html) => html
+    .replace('<h1 id="gpTitle">Loading…</h1>', '<h1 id="gpTitle">' + esc(g.title) + '</h1>')
+    .replace('<p class="gp-hero__tag" id="gpTag"></p>', '<p class="gp-hero__tag" id="gpTag">' + esc(g.tagline || '') + '</p>')
+    .replace('<div class="about__text" id="gpAbout"></div>', '<div class="about__text" id="gpAbout">' + paragraphsHtml(description) + '</div>')
+    .replace('<div class="kv" id="gpKv"></div>', '<div class="kv" id="gpKv">' + facts.map(([key, value]) => '<div><small>' + esc(key) + '</small><b>' + esc(value) + '</b></div>').join('') + '</div>')
+    .replace('<ul class="ticks" id="gpFeatures"></ul>', '<ul class="ticks" id="gpFeatures">' + features + '</ul>')
+    .replace('<div id="gpMedia"></div>', '<div id="gpMedia"><p>' + esc((g.media || []).length ? (g.media || []).length + ' media items are available.' : 'Media for ' + g.title + ' will be added as development progresses.') + '</p></div>')
+    .replace('<div id="gpDownloads" class="dl-list"></div>', '<div id="gpDownloads" class="dl-list"><p>' + esc(g.title + ' build availability: ' + (platformLabels || 'No public builds yet.')) + '</p></div>')
+    .replace('<div class="reqgrid" id="gpReq"></div>', '<div class="reqgrid" id="gpReq">' + (requirements || '<p>System requirements will be published when verified.</p>') + '</div>')
+    .replace('<ol class="timeline" id="vhList"></ol>', '<ol class="timeline" id="vhList">' + (versions || '<li><b>No public release notes yet.</b></li>') + '</ol>');
+}
+function renderPostForCrawler(p) {
+  return '<header><p class="eyebrow">' + esc(p.tag || 'Devlog') + '</p><h1>' + esc(p.title) + '</h1><p class="fine">By ' + esc(p.author || 'Chaos Games') + ' · <time datetime="' + esc(p.date || '') + '">' + esc(p.date || '') + '</time></p></header><div class="prose">' + paragraphsHtml(p.body) + '</div>';
+}
+
 async function servePage(req, res, pathname) {
   let s;
   let m;
   if (pathname === '/' || pathname === '/index.html') {
     s = await site();
-    return serveFile(req, res, path.join(PUBLIC, 'index.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
-      title: 'Chaos Games Ghana | Independent Game Studio',
-      url: SITE_URL + '/',
-      description: 'Chaos Games is an independent game studio in Ghana, founded by Gad Ackah. Explore original games, download available builds, follow development and discover what the studio is creating next.',
-      image: '/assets/og-image.jpg',
-      jsonld: studioJsonLd(s),
-    })) });
+    return serveFile(req, res, path.join(PUBLIC, 'index.html'), { inject: (h) => h
+      .replace('<!--SEO-->', seoBlock({
+        title: 'Chaos Games Ghana | Independent Game Studio',
+        url: SITE_URL + '/',
+        description: 'Chaos Games is an independent game studio in Ghana, founded by Gad Ackah. Explore original games, download available builds, follow development and discover what the studio is creating next.',
+        image: '/assets/og-image.jpg',
+        jsonld: studioJsonLd(s),
+      }))
+      .replace('<div class="game-grid" id="gameGrid" aria-live="polite"></div>', '<div class="game-grid" id="gameGrid" aria-live="polite">' + homeGameDirectory(s) + '</div>') });
   }
   const PAGE_SEO = {
     '/press': { title: 'Press kit: logos, screenshots and facts | Chaos Games Ghana', description: 'Press kit for Chaos Games, the independent game studio in Ghana founded by Gad Ackah: logos, screenshots, game facts and one-click download.' },
@@ -303,24 +354,35 @@ async function servePage(req, res, pathname) {
   if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
     s = await site();
     const g = s.games.find((x) => x.slug === m[1]); if (!g) return notFound(req, res);
-    return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
-      title: `${g.title} | Chaos Games Ghana (${(g.genre || []).slice(0, 2).join(' / ') || 'game'})`, description: `${g.title} by Chaos Games Ghana. ${g.tagline} ${g.description}`.slice(0, 300),
-      keywords: [g.title, `${g.title} download`, `${g.title} Chaos Games`, ...(g.genre || []).map((x) => `${x} game`), 'Chaos Games Ghana', 'Chaos Games', 'indie game Ghana', ...Object.keys(g.builds || {}).map((x) => `${g.title} ${x}`)], url: `${SITE_URL}/games/${g.slug}`,
-      image: g.cover || g.media?.find((x) => x.type === 'image')?.src,
-      jsonld: { '@context': 'https://schema.org', '@type': 'VideoGame', name: g.title, description: g.description, genre: g.genre,
-        url: `${SITE_URL}/games/${g.slug}`, image: g.cover || g.media?.find((x) => x.type === 'image')?.src || `${SITE_URL}/assets/og-image.jpg`,
-        gamePlatform: Object.keys(g.builds || {}).filter((p) => g.builds[p].status === 'available'), softwareVersion: g.currentVersion,
-        author: { '@type': 'Person', name: s.studio?.founder || 'Gad Ackah' },
-        publisher: { '@type': 'Organization', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/', address: { '@type': 'PostalAddress', addressCountry: 'GH' } } },
-    })) });
+    const canonical = SITE_URL + '/games/' + g.slug;
+    const image = absoluteSiteAsset(gameImage(g));
+    const gameDescription = (g.title + ' by Chaos Games Ghana. ' + (g.tagline || '') + ' ' + (g.description || '')).replace(/\s+/g, ' ').trim().slice(0, 300);
+    const gameJsonLd = { '@context': 'https://schema.org', '@type': 'VideoGame', name: g.title,
+      description: g.description || gameDescription, genre: g.genre || [], url: canonical, image,
+      gamePlatform: Object.keys(g.builds || {}).filter((p) => ['available', 'beta'].includes(g.builds[p].status)).map((p) => p.toUpperCase()),
+      softwareVersion: g.currentVersion || undefined,
+      datePublished: g.releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(g.releaseDate) ? g.releaseDate : undefined,
+      author: { '@type': 'Person', name: s.studio?.founder || 'Gad Ackah' },
+      publisher: { '@type': 'Organization', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/', address: { '@type': 'PostalAddress', addressCountry: 'GH' } } };
+    return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => renderGameForCrawler(g)(h.replace('<!--SEO-->', seoBlock({
+      title: g.title + ' | Chaos Games Ghana (' + ((g.genre || []).slice(0, 2).join(' / ') || 'game') + ')',
+      description: gameDescription, url: canonical, image, jsonld: gameJsonLd,
+    }))) });
   }
   if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
     s = await site();
     const p = s.posts.find((x) => x.id === m[1]); if (!p) return notFound(req, res);
-    return serveFile(req, res, path.join(PUBLIC, 'post.html'), { inject: (h) => h.replace('<!--SEO-->', seoBlock({
-      title: `${p.title} | Chaos Games Ghana devlog`, description: String(p.body).slice(0, 200), url: `${SITE_URL}/devlog/${p.id}`,
-      jsonld: { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, datePublished: p.date, author: { '@type': 'Person', name: p.author || s.studio.founder } },
-    })) });
+    const postUrl = SITE_URL + '/devlog/' + p.id;
+    const postImage = absoluteSiteAsset(p.cover || '/assets/og-image.jpg');
+    const postJsonLd = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title,
+      description: String(p.body || '').slice(0, 200), datePublished: p.date || undefined,
+      mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl }, image: postImage,
+      author: { '@type': 'Person', name: p.author || s.studio.founder || 'Chaos Games' },
+      publisher: { '@type': 'Organization', name: 'Chaos Games', url: SITE_URL + '/', logo: { '@type': 'ImageObject', url: absoluteSiteAsset('/assets/icon-512.png') } } };
+    return serveFile(req, res, path.join(PUBLIC, 'post.html'), { inject: (h) =>
+      h.replace('<!--SEO-->', seoBlock({ title: p.title + ' | Chaos Games Ghana devlog',
+        description: String(p.body || '').slice(0, 200), url: postUrl, image: postImage, jsonld: postJsonLd }))
+       .replace('<article id="post" aria-live="polite"><p class="fine" style="padding:40px 0">Loading…</p></article>', '<article id="post" aria-live="polite">' + renderPostForCrawler(p) + '</article>') });
   }
   if (pathname === '/sitemap.xml') {
     s = await site();
