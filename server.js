@@ -348,7 +348,7 @@ async function servePage(req, res, pathname) {
   }
   if (pathname === '/robots.txt') {
     res.writeHead(200, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=86400' });
-    return res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /account\nDisallow: /reset-password\nDisallow: /verify-email\nDisallow: /confirm-alert\nDisallow: /confirm-news\nDisallow: /unsubscribe\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+    return res.end(`User-agent: *\nAllow: /\nAllow: /api/site$\nAllow: /api/games/\nAllow: /api/events$\nAllow: /api/known-issues$\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
   }
   return null;
 }
