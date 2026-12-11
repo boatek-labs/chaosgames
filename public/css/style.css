@@ -1752,3 +1752,39 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 /* Admin store ledger */
 .bars { display: flex; align-items: flex-end; gap: 3px; height: 70px; margin: 10px 0 4px; }
 .bars i { flex: 1; min-width: 3px; background: linear-gradient(#7b5cff, #ff4fa3); border-radius: 3px 3px 0 0; }
+
+/* ---------- Game details: game page ---------- */
+.is-unknown { color: var(--text-d2, #9a9ab0); font-style: italic; }
+.tagrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.playgrid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.playbox { padding: 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--line-d); display: grid; gap: 10px; align-content: start; }
+.playbox ol, .playbox ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; color: var(--text-d2); }
+.reqwrap { display: grid; gap: 14px; }
+.reqcols { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.reqbox { padding: 18px; border-radius: 16px; background: rgba(255,255,255,.04); border: 1px solid var(--line-d); display: grid; gap: 10px; align-content: start; }
+.reqlist { margin: 0; display: grid; gap: 8px; }
+.reqlist > div { display: grid; grid-template-columns: minmax(96px, 36%) 1fr; gap: 10px; font-size: .92rem; }
+.reqlist dt { color: var(--text-d2); }
+.reqlist dd { margin: 0; overflow-wrap: anywhere; }
+.reqlist--tight { margin-top: 8px; }
+.evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line-d); font-size: .9rem; color: var(--text-d2); }
+.evidence__badge { padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: .76rem; letter-spacing: .04em; text-transform: uppercase; background: rgba(255,255,255,.12); color: #fff; }
+.evidence--qa-tested .evidence__badge, .evidence--developer-confirmed .evidence__badge { background: rgba(127,240,200,.2); color: #7ff0c8; }
+.evidence--unknown .evidence__badge, .evidence--readme .evidence__badge { background: rgba(255,200,87,.18); color: #ffd27a; }
+.draft-banner { margin: 14px 0 0; padding: 12px 16px; border-radius: 12px; background: rgba(255,200,87,.14); border: 1px solid rgba(255,200,87,.4); color: #ffe0a0; }
+
+/* ---------- Game details: admin form ---------- */
+.gd { display: grid; gap: 18px; }
+.gd-paste { display: grid; gap: 10px; padding: 16px; border-radius: 14px; border: 1px dashed var(--line); background: rgba(123,92,255,.05); }
+.gd-paste textarea { min-height: 170px; }
+.gd-result { font-size: .9rem; }
+.gd-result ul { margin: 6px 0 0; padding-left: 1.2em; }
+.gd-result.is-err { color: #b3261e; } .gd-result.is-warn { color: #8a5a00; } .gd-result.is-ok { color: #0a6b4a; }
+.gd-sec { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; margin: 0 0 14px; display: grid; gap: 10px; min-inline-size: 0; }
+.gd-sec > legend { padding: 0 8px; font-weight: 700; }
+.gd-plats { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-check { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: .88rem; }
+.chip-check:has(input:checked) { background: rgba(123,92,255,.12); border-color: rgba(123,92,255,.5); }
+.gd-build { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.03); }
+.gd-adv summary { cursor: pointer; }
+.msg--warn { color: #8a5a00; }

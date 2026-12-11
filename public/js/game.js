@@ -24,7 +24,8 @@
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
     }
     document.title = `${g.title} | Chaos Games Ghana (${(g.genre || []).slice(0, 2).join(' / ') || 'game'})`;
-    hero(); buyBar(); about(); gallery(); downloads(); requirements(); history(); alerts(); share(); community();
+    if (g.published === false) $('.wrap').insertAdjacentHTML('afterbegin', '<p class="draft-banner" role="status"><b>Draft.</b> Only studio admins can see this page. Publish the game from the dashboard to make it public.</p>');
+    hero(); buyBar(); about(); gallery(); downloads(); playInfo(); requirements(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
     if (purchaseConfirmed) C.toast('Purchase confirmed. This game is now in your library.');
@@ -123,10 +124,12 @@
       (g.characters?.length ? `<div class="chars chars--dark">${g.characters.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>` : '');
     const plats = Object.entries(g.builds || {}).map(([p, b]) => `${C.PLATFORM[p]?.label || p}${b.status === 'available' ? '' : ' (' + (C.BUILD[b.status] || b.status).toLowerCase() + ')'}`);
     const kv = [['Status', C.STATUS[g.status]?.label || g.status], ['Current version', C.verLabel(g.currentVersion)],
-      ['Release', C.isDate(g.releaseDate) ? C.fmtDate(g.releaseDate) : g.releaseDate || 'TBA'], ['Engine', g.engine],
+      ['Release', C.isDate(g.releaseDate) ? C.fmtDate(g.releaseDate) : g.releaseDate || 'TBA'], ['Engine', [g.engine, g.engineVersion].filter(Boolean).join(' ') || 'Not specified'],
       ['Rating', g.rating], ['Developer', C.state.site?.studio?.name || 'Chaos Games'], ['Platforms', plats.join(', ')]].filter(([, v]) => v);
-    $('#gpKv').innerHTML = kv.map(([k, v]) => `<div${k === 'Platforms' ? ' style="grid-column:1/-1"' : ''}><small>${k}</small><b>${esc(v)}</b></div>`).join('');
-    $('#gpFeatures').innerHTML = (g.features || []).map((f) => `<li>${icon('check')}<span>${esc(f)}</span></li>`).join('');
+    const chips = [...(g.genre || []), ...(g.tags || [])];
+    $('#gpKv').innerHTML = kv.map(([k, v]) => `<div${k === 'Platforms' ? ' style="grid-column:1/-1"' : ''}><small>${k}</small><b>${esc(v)}</b></div>`).join('') +
+      `<div style="grid-column:1/-1"><small>Genre and tags</small>${chips.length ? `<div class="tagrow">${chips.map((t) => `<span class="tag tag--dark">${esc(t)}</span>`).join('')}</div>` : '<b class="is-unknown">Not specified</b>'}</div>`;
+    $('#gpFeatures').innerHTML = (g.features || []).length ? g.features.map((f) => `<li>${icon('check')}<span>${esc(f)}</span></li>`).join('') : '<li class="is-unknown"><span>Features: Not specified</span></li>';
   }
 
   /* ---------- media ---------- */
@@ -230,9 +233,43 @@
 
   /* ---------- requirements ---------- */
   function requirements() {
-    const r = Object.entries(g.requirements || {});
-    $('#gpReq').innerHTML = r.length ? r.map(([p, txt]) => `<div><span class="detect__ic">${icon(p)}</span><div><b>${esc(C.PLATFORM[p]?.label || p)}</b><p>${esc(txt)}</p></div></div>`).join('')
-      : `<p class="muted" style="color:var(--text-d2)">Requirements will be published closer to release.</p>`;
+    const info = g.requirementsInfo; const legacy = g.requirements || {};
+    const STD = [['os', 'Operating system'], ['cpu', 'Processor'], ['ram', 'Memory'], ['gpu', 'Graphics'], ['storage', 'Storage']];
+    const nice = (k) => (STD.find(([x]) => x === k.toLowerCase())?.[1]) || k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+    const dl = (obj, std) => {
+      const o = {}; Object.entries(obj || {}).forEach(([k, v]) => { o[k.toLowerCase()] = [k, v]; });
+      const keys = [...(std ? STD.map(([k]) => k) : []), ...Object.keys(o).filter((k) => !std || !STD.some(([x]) => x === k))];
+      return `<dl class="reqlist">${keys.map((k) => { const v = o[k]?.[1]; return `<div><dt>${esc(nice(o[k]?.[0] || k))}</dt><dd class="${v ? '' : 'is-unknown'}">${v ? esc(v) : 'Not specified'}</dd></div>`; }).join('')}</dl>`;
+    };
+    const unknownRow = (label, v) => `<div><dt>${label}</dt><dd class="${v ? '' : 'is-unknown'}">${v ? esc(v) : 'Not specified'}</dd></div>`;
+    const plat = (p) => {
+      const b = (g.builds || {})[p] || {}; const i = b.info || {}; const l = legacy[p];
+      if (!l && !Object.keys(i).length) return '';
+      const rows = p === 'android'
+        ? [unknownRow('Package ID', i.packageId), unknownRow('Version code', i.versionCode), unknownRow('Minimum SDK', i.minSdk), unknownRow('Target SDK', i.targetSdk), unknownRow('Architectures', (i.architectures || []).join(', '))]
+        : [unknownRow('Architecture', i.architecture), ...Object.entries(i.requirements || {}).map(([k, v]) => unknownRow(esc(nice(k)), v))];
+      return `<div><span class="detect__ic">${icon(p)}</span><div><b>${esc(C.PLATFORM[p]?.label || p)}</b>${l ? `<p>${esc(l)}</p>` : ''}${Object.keys(i).length ? `<dl class="reqlist reqlist--tight">${rows.join('')}</dl>` : ''}</div></div>`;
+    };
+    const cards = [...new Set([...Object.keys(legacy), ...Object.keys(g.builds || {})])].map(plat).join('');
+    const hasMinRec = info && (Object.keys(info.minimum || {}).length || Object.keys(info.recommended || {}).length);
+    const ev = info?.evidence || 'unknown'; const evLabel = (window.GameDetails || {}).EVIDENCE_LABEL || {}; const evText = (window.GameDetails || {}).EVIDENCE_TEXT || {};
+    const t = g.testing; const tested = (t?.testedPlatforms || []).map((p) => C.PLATFORM[p]?.label || p);
+    $('#gpReq').className = 'reqwrap';
+    if (!cards && !hasMinRec) { $('#gpReq').innerHTML = `<p class="is-unknown">System requirements: Not specified</p>`; return; }
+    $('#gpReq').innerHTML = `<p class="evidence evidence--${esc(ev)}"><span class="evidence__badge">${esc(evLabel[ev] || ev)}</span><span>${esc(evText[ev] || '')}</span></p>
+      ${hasMinRec ? `<div class="reqcols"><div class="reqbox"><b>Minimum</b>${dl(info.minimum, true)}</div><div class="reqbox"><b>Recommended</b>${dl(info.recommended, true)}</div></div>` : ''}
+      ${cards ? `<div class="reqgrid">${cards}</div>` : ''}
+      <p class="fine testing">${tested.length ? `<b>Tested on:</b> ${esc(tested.join(', '))}.` : '<b>Tested on:</b> <span class="is-unknown">Not specified</span>'} ${(t?.notes || []).map((n) => esc(n)).join(' ')}</p>`;
+  }
+
+  /* ---------- install, controls, known issues ---------- */
+  function playInfo() {
+    const none = '<p class="is-unknown">Not specified</p>';
+    const controls = Object.entries(g.controls || {});
+    $('#gpPlay').innerHTML = `
+      <div class="playbox"><b>How to install</b>${(g.installation || []).length ? `<ol>${g.installation.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : none}</div>
+      <div class="playbox"><b>Controls</b>${controls.length ? `<dl class="reqlist">${controls.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v.map((x) => esc(x)).join('<br>')}</dd></div>`).join('')}</dl>` : none}</div>
+      <div class="playbox"><b>Known issues</b>${(g.knownIssues || []).length ? `<ul>${g.knownIssues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : none}</div>`;
   }
 
   /* ---------- update history: search + channel filter + highlight ---------- */
@@ -255,7 +292,7 @@
     $('#vhCount').textContent = q || chan !== 'all' ? `${list.length} of ${vs.length} releases` : `${vs.length} release${vs.length === 1 ? '' : 's'}`;
     $('#vhList').innerHTML = list.map((v) => `<li class="${v === vs[0] ? 'is-latest' : ''}"><div class="timeline__h"><b>${hl(C.verLabel(v.version))}</b>
         ${v === vs[0] ? '<span class="status status--ok">Latest</span>' : ''}${v.channel && v.channel !== 'stable' ? `<span class="tag tag--dark">${esc(v.channel)}</span>` : ''}
-        <time datetime="${esc(v.date)}">${C.fmtDate(v.date)}</time></div>
+        ${v.date ? `<time datetime="${esc(v.date)}">${C.fmtDate(v.date)}</time>` : '<span class="is-unknown">Date not specified</span>'}</div>
         <ul>${(v.notes || []).map((n) => `<li>${hl(n)}</li>`).join('')}</ul></li>`).join('') || `<li><b>No updates match “${esc(q)}”</b></li>`;
   }
 

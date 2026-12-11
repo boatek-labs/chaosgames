@@ -15,7 +15,8 @@
     return j;
   }
   const toastErr = (e) => C.toast(e.message || String(e));
-  const reloadSite = async () => { site = await C.api('site'); };
+  // The dashboard loads the site with its admin credentials so draft games (saved but not published) are included.
+  const reloadSite = async () => { site = await (await fetch('/api/site', { headers: { 'x-cg': '1', ...(KEY ? { 'x-admin-key': KEY } : {}) }, credentials: 'same-origin' })).json(); };
 
   /* ---------- gate ---------- */
   async function boot() {
@@ -357,7 +358,17 @@
       $('#upGame').addEventListener('change', () => { $('#upVer').value = currentVersion($('#upGame').value); $('#upVer').dataset.auto = 'true'; });
       $('#rlGame').addEventListener('change', () => { $('#rlVer').value = currentVersion($('#rlGame').value); $('#rlVer').dataset.auto = 'true'; });
       syncVersions();
-      $('#upFile').onchange = (e) => { const f = e.target.files[0]; $('#upName').textContent = f ? `${f.name} · ${C.fmtSize(f.size)}` : 'Choose the build file'; };
+      $('#upFile').onchange = (e) => {
+        const f = e.target.files[0]; $('#upName').textContent = f ? `${f.name} · ${C.fmtSize(f.size)}` : 'Choose the build file';
+        const form = $('#upForm'); if (!f || !window.GameDetails) return;
+        // <slug>-<version>-android.apk, -windows.exe or -linux.x86_64 picks the game, platform and version for you
+        const hit = window.GameDetails.matchBuildFilename(f.name, site.games.map((g) => g.slug));
+        if (!hit) return C.setMsg(form, 'This file name does not follow slug-version-platform (for example skyline-rush-1.2.0-android.apk), so choose the game, platform and version yourself.', 'warn');
+        if (hit.mismatch) return C.setMsg(form, hit.mismatch, 'err');
+        if (!hit.slug || !site.games.some((g) => g.slug === hit.slug)) return C.setMsg(form, `The file name says ${hit.platform}, but no game matches it. Choose the game yourself.`, 'warn');
+        form.elements.slug.value = hit.slug; form.elements.platform.value = hit.platform; form.elements.version.value = hit.version; form.elements.version.dataset.auto = 'false';
+        C.setMsg(form, `Matched from the file name: ${site.games.find((g) => g.slug === hit.slug).title}, ${C.PLATFORM[hit.platform].label}, version ${hit.version}. Other platforms are not touched.`, 'ok');
+      };
       $('#upForm').addEventListener('submit', async (e) => {
         e.preventDefault(); const f = e.currentTarget; const file = $('#upFile').files[0];
         if (!f.elements.version.value.trim()) return C.setErrors(f, { version: 'Enter the version number.' });
@@ -429,10 +440,14 @@
           return;
         }
         const list = kind === 'games' ? by('game') : by('role'); const idk = kind === 'games' ? 'slug' : 'id';
-        $('#ctBody').innerHTML = `<div class="ad-row"><div class="field"><label for="ctPick">${kind === 'games' ? 'Game' : 'Role'}</label><select id="ctPick">${list.map((x) => `<option value="${esc(x[idk])}">${esc(x.title)}</option>`).join('')}<option value="__new">+ New ${kind === 'games' ? 'game' : 'role'}</option></select></div>
+        $('#ctBody').innerHTML = `<div class="ad-row"><div class="field"><label for="ctPick">${kind === 'games' ? 'Game' : 'Role'}</label><select id="ctPick">${list.map((x) => `<option value="${esc(x[idk])}">${esc(x.title)}${kind === 'games' && x.published === false ? ' (draft)' : ''}</option>`).join('')}<option value="__new">+ New ${kind === 'games' ? 'game' : 'role'}</option></select></div>
           <button class="btn btn--outline btn--sm" id="ctDel">${icon('trash')}Delete</button></div><div id="ctEd"></div>`;
         const pick = () => { const v = $('#ctPick').value; const obj = v === '__new' ? tpl[kind] : list.find((x) => x[idk] === v); $('#ctDel').hidden = v === '__new';
-          $('#ctEd').innerHTML = editor(obj, kind === 'games' ? 'Game data' : 'Role data', kind === 'games'
+          const adv = kind === 'games' && window.AdminKit.gameForm;
+          if (adv) $('#ctEd').innerHTML = '<div id="gfHost"></div><details class="item gd-adv"><summary><b>Advanced: edit all game data as JSON</b></summary><div id="gfJson"></div></details>';
+          const target = adv ? $('#gfJson') : $('#ctEd');
+          if (adv) window.AdminKit.gameForm($('#gfHost'), { game: v === '__new' ? null : obj, onSaved: async (slug) => { await refresh(); const pk = $('#ctPick'); if (pk && [...pk.options].some((o) => o.value === slug)) { pk.value = slug; pick(); } } });
+          target.innerHTML = editor(obj, kind === 'games' ? 'Game data' : 'Role data', kind === 'games'
             ? 'status: announced · in-development · early-access · released. builds.<platform>.status: available · beta · coming-soon · planned. media: [{"type":"image","src":"https://…","caption":"…"}] or {"type":"video","src":"…","poster":"…"}. trailer: a YouTube link. Setting status to "released" emails everyone waiting.'
             : 'Set open to false to close a role without deleting it.'); };
         $('#ctPick').onchange = pick; pick();

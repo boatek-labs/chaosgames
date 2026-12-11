@@ -98,3 +98,22 @@ Record ELF architecture, required shared-library clues, package format and docum
 
 ## Release notes
 Only include changes that are explicitly recorded by the developer or supported by a trustworthy project diff. Do not infer gameplay changes from an opaque binary. The publishing AI may clean up wording, but it must not invent features or fixes.
+
+## Pasting game details into the admin
+
+The admin game page has a **Paste game details** box. Paste the metadata text (JSON, `schemaVersion` 1) and press **Fill form**. The text is parsed and validated, the form is filled, and you review, edit and save. Only the parsed fields are stored; the pasted text itself is not kept.
+
+- Invalid text shows the line and column of the problem and leaves the form unchanged.
+- Unknown extra fields are ignored. A newer `schemaVersion` is accepted with a warning.
+- `null`, empty lists and `"unknown"` are valid and stay as given. They show as "Not specified" on the game page.
+- `slug` is the unique game ID. Pasting the same slug with a new `version` updates the game and keeps earlier release history.
+- Per-platform data is stored under each platform (`android`, `windows`, `linux`). Pasting one platform never overwrites another.
+- Pasting never publishes. New games are saved as drafts and are hidden from the public site, sitemap and downloads until an admin presses **Publish**. The release channel defaults to `beta` unless chosen.
+- Images are https links or site paths, never embedded data.
+- Manual entry in the form works the same way.
+
+### Evidence labels
+`unknown`, `binary-metadata`, `project-config`, `readme`, `developer-confirmed`, `qa-tested`. The label is shown next to the system requirements.
+
+### Build filenames
+Uploads are matched to a platform by name: `<slug>-<version>-android.apk`, `<slug>-<version>-windows.exe`, `<slug>-<version>-linux.x86_64`. A name that follows this pattern must agree with the selected game, platform and version. Other names are still accepted. SHA-256 and size are always calculated by the backend.

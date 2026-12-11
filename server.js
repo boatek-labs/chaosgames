@@ -91,6 +91,16 @@ async function site(force = false) {
   return cache;
 }
 const invalidate = () => { cacheAt = 0; };
+const GD = require('./public/js/game-details.js');
+/** Builds named <slug>-<version>-<platform>.<ext> must agree with the game, platform and version chosen in the form. Other names still work. */
+function checkBuildName(filename, slug, platform, version) {
+  const hit = GD.matchBuildFilename(filename, [slug]); if (!hit) return;
+  if (hit.mismatch) throw bad(hit.mismatch);
+  if (hit.slug && hit.slug !== slug) throw bad(`The file name belongs to "${hit.slug}", but you chose "${slug}".`);
+  if (hit.platform !== platform) throw bad(`The file name says ${hit.platform}, but you chose ${platform}. Each build is saved under its own platform.`);
+  if (hit.version && hit.version !== version) throw bad(`The file name says version ${hit.version}, but you entered ${version}.`);
+}
+const isLive = (g) => g.published !== false; // games saved from pasted details stay drafts until an admin publishes them
 const findGame = async (slug) => (await site()).games.find((g) => g.slug === slug);
 async function putContent(kind, id, data, sort) {
   await db.query(`insert into content (kind, id, data, sort) values ($1,$2,$3,coalesce($4,0))
@@ -353,7 +363,7 @@ async function servePage(req, res, pathname) {
   }
   if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
     s = await site();
-    const g = s.games.find((x) => x.slug === m[1]); if (!g) return notFound(req, res);
+    const g = s.games.find((x) => x.slug === m[1]); if (!g || (!isLive(g) && !(await extras.staff(req)))) return notFound(req, res);
     const canonical = SITE_URL + '/games/' + g.slug;
     const image = absoluteSiteAsset(gameImage(g));
     const gameDescription = (g.title + ' by Chaos Games Ghana. ' + (g.tagline || '') + ' ' + (g.description || '')).replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -403,7 +413,7 @@ async function servePage(req, res, pathname) {
       { path: '/privacy' },
       { path: '/terms' },
       { path: '/cookies' },
-      ...s.games.map((g) => ({
+      ...s.games.filter(isLive).map((g) => ({
         path: `/games/${g.slug}`,
         lastmod: asDate(g.updatedAt) || (g.versions || []).map((v) => asDate(v.date)).filter(Boolean).sort().pop() || asDate(g.releaseDate),
       })),
@@ -530,7 +540,8 @@ async function api(req, res, url) {
         const filename = clean(meta.filename, 120).replace(/[^A-Za-z0-9._-]/g, '_').replace(/^\.+/, '');
         if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.+-]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
         extras.can(staff, 'builds', slug);
-        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
+        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm|x86_64)$/i.test(filename)) throw bad('Unsupported build file type');
+        checkBuildName(filename, slug, platform, version);
         return {
           addRandomSuffix: true,
           maximumSizeInBytes: MAX_UPLOAD,
@@ -588,7 +599,8 @@ async function api(req, res, url) {
         if (!slug || !PLATFORMS.includes(platform) || !/^[0-9A-Za-z.+-]{1,30}$/.test(version) || !filename) throw bad('Need a valid game, platform, version and file name');
         if (meta.channel !== 'paid') throw bad('Choose the private store-build upload option.');
         extras.can(staff, 'builds', slug);
-        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm)$/i.test(filename)) throw bad('Unsupported build file type');
+        if (!/\.(exe|zip|apk|appimage|dmg|msi|tar|gz|7z|deb|rpm|x86_64)$/i.test(filename)) throw bad('Unsupported build file type');
+        checkBuildName(filename, slug, platform, version);
         const prefix = `paid-game-builds/${slug}/${platform}/${version}/`;
         if (!String(pathname).startsWith(prefix)) throw bad('Invalid paid-build storage path.');
         const token = await issueSignedToken({
@@ -668,16 +680,18 @@ async function api(req, res, url) {
       wishlist = wl.rows.map((r) => r.slug);
       owned = mine;
     }
-    return send(res, 200, { ...s, games: s.games.map((g) => gamePublic(g, owned.has(g.slug))), me: publicUser(u), wishlist });
+    const showDrafts = s.games.some((g) => !isLive(g)) && Boolean(await extras.staff(req)); // admins see drafts; the public does not
+    return send(res, 200, { ...s, games: s.games.filter((g) => showDrafts || isLive(g)).map((g) => gamePublic(g, owned.has(g.slug))), me: publicUser(u), wishlist });
   }
   if (m === 'GET' && seg[0] === 'games' && seg[1]) {
-    const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
+    const g = await findGame(seg[1]); if (!g || (!isLive(g) && !(await extras.staff(req)))) return send(res, 404, { error: 'Unknown game' });
     const u = await auth.load(req);
     const owned = u ? await ownership.owns(u.id, g.slug) : false;
     return send(res, 200, gamePublic(g, owned));
   }
   if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) {
     const g = await rawGame(seg[1]);
+    if (g && !isLive(g) && !(await extras.staff(req))) return send(res, 404, { error: 'Unknown game' });
     if (g?.store?.enabled) {
       const u = await auth.load(req);
       if (!u) return send(res, 401, { error: 'Sign in to download your purchased game.' });
@@ -687,7 +701,7 @@ async function api(req, res, url) {
     return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
   }
   if (m === 'GET' && seg[0] === 'latest' && seg[1]) {
-    const g = await findGame(seg[1]); if (!g) return send(res, 404, { error: 'Unknown game' });
+    const g = await findGame(seg[1]); if (!g || !isLive(g)) return send(res, 404, { error: 'Unknown game' });
     const plat = url.searchParams.get('platform'); const cur = url.searchParams.get('current');
     const b = plat ? g.builds?.[plat] : null; const latest = b?.version || g.currentVersion;
     return send(res, 200, { game: g.slug, latest, current: cur, updateAvailable: cur ? cmpVer(latest, cur) > 0 : null,
@@ -984,7 +998,7 @@ async function account(req, res, m, seg, ok) {
 }
 async function mergeLocalWishlist(userId, slugs) {
   if (!Array.isArray(slugs) || !slugs.length) return;
-  const s = await site(); const valid = slugs.filter((x) => s.games.some((g) => g.slug === x)).slice(0, 50);
+  const s = await site(); const valid = slugs.filter((x) => s.games.some((g) => g.slug === x && isLive(g))).slice(0, 50);
   for (const slug of valid) await db.query('insert into wishlists (user_id, slug) values ($1,$2) on conflict do nothing', [userId, slug]);
   invalidate();
 }
@@ -1148,7 +1162,7 @@ async function admin(req, res, url, m, seg, ok) {
     g.versions.unshift({ version: clean(b.version, 30), date: new Date().toISOString().slice(0, 10), channel: clean(b.channel || 'stable', 20),
       notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
     if ((b.channel || 'stable') === 'stable') g.currentVersion = clean(b.version, 30);
-    await putContent('game', g.slug, g); const discord = await extras.onRelease(g, g.versions[0]); return ok({ game: g, discord });
+    await putContent('game', g.slug, g); const discord = isLive(g) ? await extras.onRelease(g, g.versions[0]) : { status: 'skipped', reason: 'game_not_published' }; return ok({ game: g, discord });
   }
   if (m === 'PUT' && seg[1] === 'upload') throw new HttpError(410, 'Build uploads now use Vercel Blob. Refresh the admin page and try again.');
   if (r === 'POST /game') {
@@ -1156,6 +1170,7 @@ async function admin(req, res, url, m, seg, ok) {
     const prev = await rawGame(slug);
     const next = { ...(prev || { versions: [], builds: {}, media: [] }), ...b, slug };
     delete next.wishlists; delete next.downloads;
+    if (prev && prev.published !== undefined) next.published = prev.published; else if (prev) delete next.published; else next.published = false; // publishing is a separate, deliberate action
     for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
     if (next.store !== undefined) { try { next.store = require('./lib/store').normalizeStore(next.store); } catch (error) { throw bad(error.message || 'Invalid store settings.'); } }
     if (next.store?.enabled) {
@@ -1169,8 +1184,31 @@ async function admin(req, res, url, m, seg, ok) {
     await putContent('game', slug, next, prev ? null : 99);
     let launch = null;
     let discord = null;
-    if (prev && prev.status !== 'released' && next.status === 'released' && b.autoNotify !== false) { launch = await notifyLaunch(slug); discord = await extras.onLaunch(next); }
+    if (prev && prev.status !== 'released' && next.status === 'released' && b.autoNotify !== false && isLive(next)) { launch = await notifyLaunch(slug); discord = await extras.onLaunch(next); }
     return ok({ game: next, launch, discord });
+  }
+  if (r === 'POST /game/details') { // fill-the-form save: only the parsed fields are stored, never the pasted text
+    if (!req.staff?.admin) throw new HttpError(403, 'Only the studio admin can do that.');
+    const b = await body(); const checked = GD.validate(b.details);
+    const problems = [...checked.errors, ...GD.saveProblems(checked.value)];
+    if (problems.length) throw bad(problems.map((x) => x.message).join(' '));
+    const v = checked.value; const prev = await rawGame(v.slug);
+    const channel = ['stable', 'beta', 'alpha', 'hotfix'].includes(b.channel) ? b.channel : 'beta';
+    const next = GD.applyToGame(prev, v, { channel });
+    if (prev && prev.published !== undefined) next.published = prev.published; else if (prev) delete next.published; else next.published = false;
+    for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
+    await putContent('game', v.slug, next, prev ? null : 99);
+    return ok({ game: next, created: !prev, published: isLive(next) });
+  }
+  let pub;
+  if ((pub = /^POST \/game\/([a-z0-9-]+)\/publish$/.exec(r))) {
+    if (!req.staff?.admin) throw new HttpError(403, 'Only the studio admin can do that.');
+    const g = await rawGame(pub[1]); if (!g) throw new HttpError(404, 'Unknown game');
+    const b = await body(); const want = b.published !== false;
+    if (want && (!clean(g.title) || !clean(g.description || g.longDescription))) throw bad('Add a title and a description before publishing.');
+    g.published = want; if (want) g.publishedAt = new Date().toISOString();
+    await putContent('game', g.slug, g);
+    return ok({ published: want });
   }
   if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { await db.query("delete from content where kind='game' and id=$1", [seg[2]]); invalidate(); return ok(); }
   if (r === 'POST /role') { const b = await body(); const id = slugify(b.id || b.title); await putContent('role', id, { open: true, skills: [], ...b, id }); return ok(); }
