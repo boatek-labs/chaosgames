@@ -571,6 +571,35 @@ async function api(req, res, url) {
     return send(res, 200, result);
   }
 
+  // Pictures and videos for the game page. Staff with the "media" permission only; files go straight to Blob.
+  if (m === 'POST' && p === '/api/blob/media-upload') {
+    const uploadBody = await readJson(req, 64 * 1024);
+    const { handleUpload } = require('@vercel/blob/client');
+    const result = await handleUpload({
+      body: uploadBody, request: req,
+      onBeforeGenerateToken: async (_pathname, clientPayload) => {
+        let meta; try { meta = JSON.parse(clientPayload || '{}'); } catch { throw bad('Invalid upload details'); }
+        let staff = await extras.staff(req);
+        if (!staff && ADMIN_KEY && meta.adminKey) {
+          const supplied = Buffer.from(String(meta.adminKey)); const expected = Buffer.from(ADMIN_KEY);
+          if (supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected)) staff = { admin: true };
+        }
+        if (!staff) throw new HttpError(401, 'Admin access required');
+        const slug = clean(meta.slug, 80); if (!/^[a-z0-9-]{1,60}$/.test(slug)) throw bad('Choose a valid game first');
+        extras.can(staff, 'media', slug);
+        const isVideo = meta.kind === 'video';
+        return {
+          addRandomSuffix: true,
+          allowedContentTypes: isVideo ? ['video/mp4', 'video/webm'] : ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+          maximumSizeInBytes: isVideo ? 200 * 1024 ** 2 : 12 * 1024 ** 2,
+          tokenPayload: JSON.stringify({ slug }),
+        };
+      },
+      onUploadCompleted: async () => {},
+    });
+    return send(res, 200, result);
+  }
+
   // Private Blob uploads are reserved for game-store builds. They remain inaccessible
   // without a short-lived signed URL issued after an account entitlement check.
   if (m === 'POST' && p === '/api/blob/paid-upload') {
@@ -662,7 +691,7 @@ async function api(req, res, url) {
 
   // CSRF: state-changing requests must come from our own pages.
   // Blob upload callbacks are authenticated by Vercel's signed callback verification.
-  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook' && p !== '/api/blob/upload' && p !== '/api/blob/paid-upload') {
+  if (m !== 'GET' && m !== 'HEAD' && p !== '/api/paystack/webhook' && p !== '/api/blob/upload' && p !== '/api/blob/media-upload' && p !== '/api/blob/paid-upload') {
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, 'Cross-site request blocked');
     if (req.headers['x-cg'] !== '1' && !req.headers['x-admin-key']) throw new HttpError(403, 'Missing request header');
@@ -1201,6 +1230,24 @@ async function admin(req, res, url, m, seg, ok) {
     return ok({ game: next, created: !prev, published: isLive(next) });
   }
   let pub;
+  if ((pub = /^POST \/game\/([a-z0-9-]+)\/media$/.exec(r))) { // edit cover, trailer and gallery of one game; nothing else is touched
+    extras.can(req.staff, 'media', pub[1]);
+    const g = await rawGame(pub[1]); if (!g) throw new HttpError(404, 'Unknown game');
+    const b = await body(); const okSrc = (v) => urlOk(v) || /^\/[A-Za-z0-9_\-./%]+$/.test(String(v || ''));
+    const one = (v, what) => { const t = clean(v, 500); if (!t) return ''; if (!okSrc(t)) throw bad(what + ' must be an https:// link or a path on this site.'); return t; };
+    if ('cover' in b) g.cover = one(b.cover, 'Cover image') || undefined;
+    if ('trailer' in b) g.trailer = one(b.trailer, 'Trailer') || undefined;
+    if (Array.isArray(b.media)) {
+      if (b.media.length > 40) throw bad('A game can have at most 40 pictures and videos.');
+      g.media = b.media.map((x) => {
+        const type = ['image', 'video'].includes(x?.type) ? x.type : 'image'; const src = one(x?.src, 'Each picture or video');
+        if (!src) throw bad('Every item needs a link or an uploaded file.');
+        return { type, src, caption: clean(x.caption, 140), ...(x.d ? { d: 1 } : {}) };
+      });
+    }
+    await putContent('game', g.slug, g);
+    return ok({ game: g });
+  }
   if ((pub = /^POST \/game\/([a-z0-9-]+)\/publish$/.exec(r))) {
     if (!req.staff?.admin) throw new HttpError(403, 'Only the studio admin can do that.');
     const g = await rawGame(pub[1]); if (!g) throw new HttpError(404, 'Unknown game');

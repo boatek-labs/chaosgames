@@ -117,3 +117,6 @@ The admin game page has a **Paste game details** box. Paste the metadata text (J
 
 ### Build filenames
 Uploads are matched to a platform by name: `<slug>-<version>-android.apk`, `<slug>-<version>-windows.exe`, `<slug>-<version>-linux.x86_64`. A name that follows this pattern must agree with the selected game, platform and version. Other names are still accepted. SHA-256 and size are always calculated by the backend.
+
+### Pictures, trailer and videos
+In the same game form, **Pictures and trailer** lets an admin upload or link a cover image, screenshots (JPEG, PNG, WebP or GIF, up to 12 MB each) and gallery videos (MP4 or WebM, up to 200 MB), add captions, reorder, set any screenshot as the cover, remove items, and set a YouTube trailer link. These changes are saved on their own with **Save pictures** and never touch builds, requirements or release history. Pasted details only replace screenshots that came from an earlier paste; pictures added by hand are kept.

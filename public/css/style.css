@@ -1788,3 +1788,18 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .gd-build { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.03); }
 .gd-adv summary { cursor: pointer; }
 .msg--warn { color: #8a5a00; }
+
+/* Admin: pictures and trailer manager */
+.gdm{display:grid;gap:14px}
+.gdm__box{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px}
+.gdm__row,.gdm__item{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.gdm__col{flex:1;min-width:200px;display:grid;gap:8px}
+.gdm__th{width:96px;height:60px;border-radius:10px;object-fit:cover;background:rgba(127,127,127,.15);display:grid;place-items:center;font-size:.8rem;flex:none}
+.gdm__th.is-broken{opacity:.35}
+.gdm__list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.gdm__item{padding:10px;border:1px solid var(--line);border-radius:12px}
+.gdm__btns,.gdm__add,.gdm__foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gdm__add input[type=text]{flex:1;min-width:180px}
+.gdm__src{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.gdm__bar{width:100%}
+@media (max-width:560px){.gdm__th{width:72px;height:46px}.gdm__btns .btn{flex:1}}
