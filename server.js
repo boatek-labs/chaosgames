@@ -272,7 +272,7 @@ function seoBlock({ title, description, url, image, jsonld, noindex }) {
   <meta name="geo.region" content="GH">
   <meta name="geo.placename" content="Ghana">
   <meta name="application-name" content="Chaos Games">
-  <link rel="icon" type="image/png" sizes="192x192" href="${SITE_URL}/favicon.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="${SITE_URL}/favicon.png">
   <link rel="shortcut icon" type="image/png" href="${SITE_URL}/favicon.ico">
   <link rel="apple-touch-icon" href="${SITE_URL}/favicon.png">
   <link rel="canonical" href="${esc(url)}">
@@ -465,7 +465,7 @@ async function serveStatic(req, res, pathname) {
   // Serve the studio's square brand mark at the conventional root favicon URLs.
   // Google commonly checks /favicon.ico directly; return the actual Chaos Games icon, not a platform fallback.
   if (pathname === '/favicon.ico' || pathname === '/favicon.png')
-    return serveFile(req, res, path.join(PUBLIC, 'assets', 'icon-192.png'), { cache: true });
+    return serveFile(req, res, path.join(PUBLIC, 'assets', 'icon-512.png'), { cache: true });
   const handled = await servePage(req, res, pathname);
   if (handled !== null) return;
   let rel = decodeURIComponent(pathname);
