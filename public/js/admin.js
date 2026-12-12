@@ -441,6 +441,7 @@
         }
         const list = kind === 'games' ? by('game') : by('role'); const idk = kind === 'games' ? 'slug' : 'id';
         $('#ctBody').innerHTML = `<div class="ad-row"><div class="field"><label for="ctPick">${kind === 'games' ? 'Game' : 'Role'}</label><select id="ctPick">${list.map((x) => `<option value="${esc(x[idk])}">${esc(x.title)}${kind === 'games' && x.published === false ? ' (draft)' : ''}</option>`).join('')}<option value="__new">+ New ${kind === 'games' ? 'game' : 'role'}</option></select></div>
+          ${kind === 'games' ? '<span class="filters ad-row__state" id="gdState"></span>' : ''}
           <button class="btn btn--outline btn--sm" id="ctDel">${icon('trash')}Delete</button></div><div id="ctEd"></div>`;
         const pick = () => { const v = $('#ctPick').value; const obj = v === '__new' ? tpl[kind] : list.find((x) => x[idk] === v); $('#ctDel').hidden = v === '__new';
           const adv = kind === 'games' && window.AdminKit.gameForm;

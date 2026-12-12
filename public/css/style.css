@@ -1879,3 +1879,19 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .gd-paste textarea.json { min-height: 0 !important; height: 150px; resize: vertical; }
 .gd-form [data-pane=platforms] > .gd-build { align-self: stretch; }
 .gd-form [data-pane=platforms] > .gd-build .gd-build__fill { margin-top: auto; }
+
+/* Game details: header row and paste tab */
+#view .ad-row:has(#gdState) { align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+#view .ad-row:has(#gdState) .btn { min-height: 46px; }
+#view .ad-row:has(#gdState) .field { flex: 1 1 240px; }
+.ad-row__state { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ad-row__state .status { white-space: nowrap; }
+.gd { padding-top: 20px; }
+.gd-paste { display: grid; gap: 14px; padding: 0; border: 0; background: none; grid-column: 1 / -1; }
+.gd-paste textarea.json { height: 240px; }
+.gd-result:empty { display: none; }
+.gd-result { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--paper); }
+.gd-result.is-err { border-color: #e7b4b0; background: #fdf1f0; }
+.gd-result.is-warn { border-color: #ecd08a; background: #fff8e6; }
+.gd-result.is-ok { border-color: #a9dcc6; background: #eefaf4; }
+@media (max-width: 760px) { #view .ad-row:has(#gdState) .btn, .ad-row__state { flex: 1 1 100%; } .ad-row__state .btn { flex: 1 1 auto; } }

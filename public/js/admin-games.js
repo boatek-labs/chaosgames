@@ -29,8 +29,8 @@
   }
 
   // Each section lives in one tab pane (see PANES); all panes stay in the form so saving reads every field.
-  const PANES = [['basics', 'Basics'], ['page', 'Game page'], ['platforms', 'Platforms'], ['reqs', 'Requirements'], ['media', 'Pictures'], ['release', 'Release and testing']];
-  const PANE_OF = { 'Basics': 'basics', 'What players see on the game page': 'page', 'Platforms and builds': 'platforms', 'System requirements': 'reqs', 'Pictures and trailer': 'media', 'This version’s release notes': 'release', 'Testing': 'release' };
+  const PANES = [['paste', 'Paste details'], ['basics', 'Basics'], ['page', 'Game page'], ['platforms', 'Platforms'], ['reqs', 'Requirements'], ['media', 'Pictures'], ['release', 'Release and testing']];
+  const PANE_OF = { 'Basics': 'basics', 'Paste game details': 'paste', 'What players see on the game page': 'page', 'Platforms and builds': 'platforms', 'System requirements': 'reqs', 'Pictures and trailer': 'media', 'This version’s release notes': 'release', 'Testing': 'release' };
   const sec = (title, hint, body) => `<fieldset class="gd-sec" data-pane="${PANE_OF[title]}"><legend>${title}</legend>${hint ? `<p class="fine">${hint}</p>` : ''}${body}</fieldset>`;
   const fld = (id, label, input, hint) => `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<small class="fine">${hint}</small>` : ''}</div>`;
   const inp = (id, ph = '', extra = '') => `<input id="${id}" name="${id}" placeholder="${esc(ph)}" autocomplete="off" ${extra}>`;
@@ -38,6 +38,10 @@
 
   function formHtml() {
     return `<form id="gdForm" class="form gd-form" novalidate>
+      <fieldset class="gd-sec" data-pane="paste"><legend>Paste game details</legend>
+        <p class="fine">Paste the details text from the game’s project (JSON as text). “Fill form” checks it and fills the other tabs. Nothing is saved until you review them and click Save. The pasted text itself is never stored.</p>
+        <div class="gd-paste"><textarea id="gdPaste" class="json" spellcheck="false" rows="8" aria-label="Game details text" placeholder="${esc(PLACEHOLDER)}"></textarea>
+          <div class="filters"><button class="btn btn--ink" type="button" id="gdFill">Fill form</button><button class="btn btn--outline" type="button" id="gdClear">Clear text</button></div></div></fieldset>
       ${sec('Basics', '', `
         <div class="row2">${fld('gd_title', 'Title', inp('gd_title', 'Skyline Rush', 'maxlength="120"'))}${fld('gd_slug', 'Slug (unique game ID)', inp('gd_slug', 'skyline-rush', 'maxlength="60"'), '<span id="gd_slugNote"></span>')}</div>
         ${fld('gd_tagline', 'Tagline', inp('gd_tagline', 'One line that sells the game', 'maxlength="200"'))}
@@ -76,24 +80,21 @@
   }
 
   function mount(host, { game, onSaved }) {
+    const hasSlot = !!$('#gdState');
     host.innerHTML = `<section class="item gd">
-      <div class="item__top"><b>Game details</b><span class="filters" id="gdState"></span></div>
-      <div class="gd-paste"><label for="gdPaste"><b>Paste game details</b></label>
-        <p class="fine">Paste the details text from the game’s project (JSON as text). “Fill form” checks it and fills the form below. Nothing is saved until you review the form and click Save. The pasted text itself is never stored.</p>
-        <textarea id="gdPaste" class="json" spellcheck="false" rows="6" placeholder="${esc(PLACEHOLDER)}"></textarea>
-        <div class="filters"><button class="btn btn--ink" type="button" id="gdFill">Fill form</button><button class="btn btn--outline" type="button" id="gdClear">Clear text</button></div>
-        <div class="gd-result" id="gdResult" role="status" aria-live="polite"></div></div>
+      ${hasSlot ? '' : '<div class="item__top"><b>Game details</b><span class="filters" id="gdState"></span></div>'}
+      <div class="gd-result" id="gdResult" role="status" aria-live="polite"></div>
       ${formHtml()}</section>`;
     const f = $('#gdForm'); const g = (id) => $('#' + id, f);
     // Tabs: one pane at a time instead of one very long page.
     const nav = document.createElement('div'); nav.className = 'tabs gd-tabs'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Game details sections');
-    nav.innerHTML = PANES.map(([k, label], i) => `<button type="button" role="tab" id="gdt_${k}" data-pane="${k}" aria-controls="gdp_${k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
+    nav.innerHTML = PANES.map(([k, label], i) => `<button type="button" role="tab" id="gdt_${k}" data-pane="${k}" aria-controls="gdp_${k}" aria-selected="false" tabindex="-1">${label}</button>`).join('');
     f.prepend(nav);
     PANES.forEach(([k]) => { const secs = $$(`.gd-sec[data-pane="${k}"]`, f); const pane = document.createElement('div'); pane.className = 'gd-pane'; pane.id = 'gdp_' + k; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', 'gdt_' + k); secs[0].before(pane); secs.forEach((x) => pane.append(x)); });
     const showPane = (k, focus) => { $$('.gd-pane', f).forEach((p) => { p.hidden = p.id !== 'gdp_' + k; }); $$('[role=tab]', nav).forEach((b) => { const on = b.dataset.pane === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }); };
     nav.onclick = (e) => { const b = e.target.closest('[role=tab]'); if (b) showPane(b.dataset.pane); };
     nav.onkeydown = (e) => { const tabs = $$('[role=tab]', nav); const i = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true'); const to = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1; if (to >= 0) { e.preventDefault(); showPane(tabs[to].dataset.pane, true); } };
-    showPane('basics');
+    showPane(game ? 'basics' : 'paste');
     const knownGame = (slug) => (K.site.games || []).find((x) => x.slug === slug);
 
     const upload = (p, slug) => {
@@ -234,8 +235,8 @@
         : m.slug ? `<b>Form filled.</b> No game uses the slug “${esc(m.slug)}”, so saving creates a new draft.` : '<b>Form filled.</b> Add the title and slug before saving.'];
       GD.DEVICES.forEach((p) => { const b = parsed.value?.builds?.[p]; if (b && b.available === true && knownGame(m.slug)?.builds?.[p]?.status !== 'available') checked.warnings.push(`${PLAT_LABEL[p]} is marked available, but no ${PLAT_LABEL[p]} build has been uploaded yet.`); });
       if (checked.warnings.length) bits.push(`<ul>${checked.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>`);
-      bits.push('<small>Review every section, then click Save. Nothing is public until you click Publish.</small>');
-      show(bits.join(''), checked.warnings.length ? 'warn' : 'ok'); f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      bits.push('<br><small>Review every section, then click Save. Nothing is public until you click Publish.</small>');
+      show(bits.join(''), checked.warnings.length ? 'warn' : 'ok'); showPane('basics'); $('#gdResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     };
     $('#gdClear').onclick = () => { $('#gdPaste').value = ''; show(''); };
     // New games: suggest the slug from the title until the admin edits the slug. Existing games keep their slug (it is the game's ID).
@@ -264,7 +265,7 @@
     const state = $('#gdState');
     if (game) {
       const live = game.published !== false;
-      state.innerHTML = `<span class="status ${live ? 'status--ok' : 'status--warn'}">${live ? 'Published' : 'Draft · not public'}</span><button class="btn ${live ? 'btn--outline' : 'btn--grad'} btn--sm" type="button" id="gdPub">${live ? 'Unpublish' : 'Publish game'}</button>`;
+      state.innerHTML = `<span class="status ${live ? 'status--ok' : 'status--warn'}">${live ? 'Published' : 'Draft · not public'}</span><button class="btn ${live ? 'btn--outline' : 'btn--ink'} btn--sm" type="button" id="gdPub">${live ? 'Unpublish' : 'Publish game'}</button>`;
       $('#gdPub').onclick = async () => {
         const ok = await C.confirm(live ? `Hide ${game.title} from the public site?` : `Make ${game.title} visible to everyone on the site?`, live ? 'Unpublish game' : 'Publish game', { confirmLabel: live ? 'Unpublish' : 'Publish' });
         if (!ok) return;
