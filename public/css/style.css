@@ -1789,6 +1789,38 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .gd-adv summary { cursor: pointer; }
 .msg--warn { color: #8a5a00; }
 
+/* Game details form: tabs and aligned grid */
+.gd-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px;margin:0 0 14px;border:1px solid var(--line);border-radius:999px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.gd-tabs::-webkit-scrollbar{display:none}
+.gd-tabs button{flex:none;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;font-size:.9rem;padding:9px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.gd-tabs button:hover{background:rgba(127,127,127,.12)}
+.gd-tabs button[aria-selected=true]{background:linear-gradient(135deg,#7b5cff,#ff2fd0);color:#fff}
+.gd-tabs button:focus-visible{outline:2px solid #7b5cff;outline-offset:2px}
+.gd-pane[hidden]{display:none}
+.gd-pane{display:grid;gap:16px;align-content:start}
+.gd-form .gd-sec{margin:0;padding:18px 20px 20px;gap:16px 20px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.gd-form .gd-sec > legend{grid-column:1/-1}
+.gd-form .gd-sec > *{min-width:0}
+.gd-form .gd-sec > .fine,.gd-form .gd-sec > .gd-plats,.gd-form .gd-sec > .gdm,.gd-form .gd-sec > .field:has(textarea[rows="6"]),.gd-form .gd-sec > .field:has(#gd_tagline),.gd-form .gd-sec > .field:has(#gd_evidence),.gd-form .gd-sec > .field:has(#gd_changes),.gd-form .gd-sec > .field:has(#gd_testNotes){grid-column:1/-1}
+.gd-form .row2{display:contents}
+.gd-form .field{display:grid;gap:6px;align-content:start;min-width:0;margin:0}
+.gd-form .field label{margin:0}
+.gd-form .field input,.gd-form .field select,.gd-form .field textarea{width:100%;box-sizing:border-box;min-height:44px}
+.gd-form .field textarea{min-height:0}
+.gd-form .field .fine{margin:0;line-height:1.4}
+.gd-form [data-pane=platforms]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gd-form [data-pane=platforms] > .gd-build{grid-column:auto;align-content:start;grid-template-columns:minmax(0,1fr);padding:16px}
+.gd-form [data-pane=platforms] > .gd-build .field{grid-column:auto}
+.gd-savebar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;position:sticky;bottom:0;z-index:5;margin-top:16px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--bg,#fff);box-shadow:0 -6px 18px rgba(0,0,0,.08)}
+.gd-savebar .msg{flex:1 1 100%;margin:0}
+.gd-savebar .msg:empty{display:none}
+@media (max-width:1100px){.gd-form [data-pane=platforms]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .gd-form .gd-sec,.gd-form [data-pane=platforms]{grid-template-columns:minmax(0,1fr);padding:14px}
+  .gd-savebar .btn{width:100%}
+  .gd-paste textarea{min-height:130px}
+}
+
 /* Admin: pictures and trailer manager */
 .gdm{display:grid;gap:16px}
 .gdm__box{display:grid;gap:14px;padding:18px;border:1px solid var(--line);border-radius:16px;min-width:0}

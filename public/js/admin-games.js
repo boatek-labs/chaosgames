@@ -28,7 +28,10 @@
     return over === null || over === undefined ? (base === undefined ? null : base) : over;
   }
 
-  const sec = (title, hint, body) => `<fieldset class="gd-sec"><legend>${title}</legend>${hint ? `<p class="fine">${hint}</p>` : ''}${body}</fieldset>`;
+  // Each section lives in one tab pane (see PANES); all panes stay in the form so saving reads every field.
+  const PANES = [['basics', 'Basics'], ['page', 'Game page'], ['platforms', 'Platforms'], ['reqs', 'Requirements'], ['media', 'Pictures'], ['release', 'Release and testing']];
+  const PANE_OF = { 'Basics': 'basics', 'What players see on the game page': 'page', 'Platforms and builds': 'platforms', 'System requirements': 'reqs', 'Pictures and trailer': 'media', 'This version’s release notes': 'release', 'Testing': 'release' };
+  const sec = (title, hint, body) => `<fieldset class="gd-sec" data-pane="${PANE_OF[title]}"><legend>${title}</legend>${hint ? `<p class="fine">${hint}</p>` : ''}${body}</fieldset>`;
   const fld = (id, label, input, hint) => `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<small class="fine">${hint}</small>` : ''}</div>`;
   const inp = (id, ph = '', extra = '') => `<input id="${id}" name="${id}" placeholder="${esc(ph)}" autocomplete="off" ${extra}>`;
   const area = (id, ph = '', rows = 4) => `<textarea id="${id}" name="${id}" rows="${rows}" placeholder="${esc(ph)}"></textarea>`;
@@ -47,7 +50,7 @@
         ${fld('gd_features', 'Features (one per line)', area('gd_features', 'Only features that exist in the build', 4))}
         ${fld('gd_controls', 'Controls (one per line, as Device: action)', area('gd_controls', 'Touch: Tap to jump\nKeyboard: Space to jump', 4))}
         ${fld('gd_installation', 'Installation steps (one per line)', area('gd_installation', 'Download the file\nOpen it and follow the prompts', 4))}
-        ${fld('gd_knownIssues', 'Known issues (one per line)', area('gd_knownIssues', 'Leave empty if none are recorded', 3))}`)}
+        ${fld('gd_knownIssues', 'Known issues (one per line)', area('gd_knownIssues', 'Leave empty if none are recorded', 4))}`)}
       ${sec('Platforms and builds', 'Details are saved separately for each platform. Uploading a build never overwrites another platform. Files are uploaded on the Releases tab and should be named <b>slug-version-android.apk</b>, <b>slug-version-windows.exe</b> or <b>slug-version-linux.x86_64</b>.', `
         <div class="gd-plats">${GD.KNOWN_PLATFORMS.map((p) => `<label class="chip-check"><input type="checkbox" name="gd_plat" value="${p}"><span>${PLAT_LABEL[p]}</span></label>`).join('')}</div>
         <div class="gd-build" data-plat="android"><b>Android</b><small class="fine" data-upload="android"></small>
@@ -68,8 +71,7 @@
       ${sec('Testing', '', `
         <div class="gd-plats">${GD.DEVICES.map((p) => `<label class="chip-check"><input type="checkbox" name="gd_tested" value="${p}"><span>Tested on ${PLAT_LABEL[p]}</span></label>`).join('')}</div>
         ${fld('gd_testNotes', 'Testing notes (one per line)', area('gd_testNotes', 'Device, OS and date of each test', 3))}`)}
-      <div class="filters"><button class="btn btn--grad" type="submit">Save game details</button><span class="fine">Saving does not publish the game.</span></div>
-      <div class="msg gd-msg" id="gdSaveMsg" role="status"></div>
+      <div class="gd-savebar"><button class="btn btn--grad" type="submit">Save game details</button><span class="fine">Saving does not publish the game.</span><div class="msg gd-msg" id="gdSaveMsg" role="status"></div></div>
     </form>`;
   }
 
@@ -83,6 +85,15 @@
         <div class="gd-result" id="gdResult" role="status" aria-live="polite"></div></div>
       ${formHtml()}</section>`;
     const f = $('#gdForm'); const g = (id) => $('#' + id, f);
+    // Tabs: one pane at a time instead of one very long page.
+    const nav = document.createElement('div'); nav.className = 'gd-tabs'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Game details sections');
+    nav.innerHTML = PANES.map(([k, label], i) => `<button type="button" role="tab" id="gdt_${k}" data-pane="${k}" aria-controls="gdp_${k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
+    f.prepend(nav);
+    PANES.forEach(([k]) => { const secs = $$(`.gd-sec[data-pane="${k}"]`, f); const pane = document.createElement('div'); pane.className = 'gd-pane'; pane.id = 'gdp_' + k; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', 'gdt_' + k); secs[0].before(pane); secs.forEach((x) => pane.append(x)); });
+    const showPane = (k, focus) => { $$('.gd-pane', f).forEach((p) => { p.hidden = p.id !== 'gdp_' + k; }); $$('[role=tab]', nav).forEach((b) => { const on = b.dataset.pane === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }); };
+    nav.onclick = (e) => { const b = e.target.closest('[role=tab]'); if (b) showPane(b.dataset.pane); };
+    nav.onkeydown = (e) => { const tabs = $$('[role=tab]', nav); const i = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true'); const to = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1; if (to >= 0) { e.preventDefault(); showPane(tabs[to].dataset.pane, true); } };
+    showPane('basics');
     const knownGame = (slug) => (K.site.games || []).find((x) => x.slug === slug);
 
     const upload = (p, slug) => {
@@ -238,7 +249,7 @@
     f.onsubmit = async (e) => {
       e.preventDefault(); const m = read(); const out = $('#gdSaveMsg'); out.className = 'msg gd-msg';
       const checked = GD.validate(m); const problems = [...checked.errors, ...GD.saveProblems(checked.value)];
-      if (problems.length) { out.className = 'msg gd-msg msg--err'; out.textContent = problems.map((p) => p.message).join(' '); return; }
+      if (problems.length) { showPane('basics'); out.className = 'msg gd-msg msg--err'; out.textContent = problems.map((p) => p.message).join(' '); return; }
       out.textContent = 'Saving…';
       try {
         if (game && ms.dirty) await saveMedia();
