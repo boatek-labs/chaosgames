@@ -100,6 +100,8 @@ function checkBuildName(filename, slug, platform, version) {
   if (hit.platform !== platform) throw bad(`The file name says ${hit.platform}, but you chose ${platform}. Each build is saved under its own platform.`);
   if (hit.version && hit.version !== version) throw bad(`The file name says version ${hit.version}, but you entered ${version}.`);
 }
+// Upload-library failures caused by a malformed request are the caller's problem (400), not a server fault.
+const guardUpload = (fn) => fn().catch((e) => { throw e instanceof HttpError ? e : bad('The upload request was not valid.'); });
 const isLive = (g) => g.published !== false; // games saved from pasted details stay drafts until an admin publishes them
 const findGame = async (slug) => (await site()).games.find((g) => g.slug === slug);
 async function putContent(kind, id, data, sort) {
@@ -522,7 +524,7 @@ async function api(req, res, url) {
   if (m === 'POST' && p === '/api/blob/upload') {
     const uploadBody = await readJson(req, 64 * 1024);
     const { handleUpload } = require('@vercel/blob/client'); // loaded on demand so the rest of the site never depends on it
-    const result = await handleUpload({
+    const result = await guardUpload(() => handleUpload({
       body: uploadBody,
       request: req,
       onBeforeGenerateToken: async (_pathname, clientPayload) => {
@@ -567,7 +569,7 @@ async function api(req, res, url) {
         delete g[key][meta.platform].file;
         await putContent('game', meta.slug, g);
       },
-    });
+    }));
     return send(res, 200, result);
   }
 
@@ -575,7 +577,7 @@ async function api(req, res, url) {
   if (m === 'POST' && p === '/api/blob/media-upload') {
     const uploadBody = await readJson(req, 64 * 1024);
     const { handleUpload } = require('@vercel/blob/client');
-    const result = await handleUpload({
+    const result = await guardUpload(() => handleUpload({
       body: uploadBody, request: req,
       onBeforeGenerateToken: async (_pathname, clientPayload) => {
         let meta; try { meta = JSON.parse(clientPayload || '{}'); } catch { throw bad('Invalid upload details'); }
@@ -596,7 +598,7 @@ async function api(req, res, url) {
         };
       },
       onUploadCompleted: async () => {},
-    });
+    }));
     return send(res, 200, result);
   }
 
@@ -609,7 +611,7 @@ async function api(req, res, url) {
     if (!privateToken || !webhookKey) throw new HttpError(503, 'Private game storage is not connected. Create a Private Blob store with the PAID_BLOB environment prefix.');
     const { handleUploadPresigned } = require('@vercel/blob/client');
     const { issueSignedToken, presignUrl } = require('@vercel/blob');
-    const result = await handleUploadPresigned({
+    const result = await guardUpload(() => handleUploadPresigned({
       body: uploadBody,
       request: req,
       webhookPublicKey: webhookKey,
@@ -685,7 +687,7 @@ async function api(req, res, url) {
         delete g.builds[platform].mirrors;
         await putContent('game', slug, g);
       },
-    });
+    }));
     return send(res, 200, result);
   }
 
