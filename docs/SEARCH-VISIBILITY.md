@@ -29,3 +29,20 @@ The repository includes a Google site-verification HTML file at /googlee17e6c0bc
 5. Request indexing for the homepage and the most important game pages after the live URL test succeeds.
 
 A sitemap and indexing request help discovery but do not guarantee indexing or a particular position in Search results. Use the Page indexing report to identify the exact exclusion reason when Google reports one.
+
+
+## Favicon and brand identity (December 2026)
+
+- The root paths `/favicon.ico` and `/favicon.png` are served from the actual square Chaos Games icon at `/assets/icon-512.png`; neither path returns a Vercel placeholder or an HTML 404.
+- Every server-rendered SEO page declares the root favicon and Apple touch icon.
+- Organization and publisher structured data use the same square Chaos Games icon as an ImageObject.
+- The homepage server-renders links and excerpts for the latest six public devlog posts as well as its game directory. Search crawlers can discover those article URLs without executing the client-side renderer.
+- Game and devlog pages include BreadcrumbList structured data.
+- The robots file blocks private admin and API endpoints only; it does not block public HTML pages. Account, creator and notification pages remain crawlable so their existing noindex directives can be read.
+- The production `SITE_URL` environment variable is confirmed as `https://chaos-games-two.vercel.app`.
+
+## Mobile search visibility
+
+Google generally uses mobile-first indexing: the mobile-rendered version is the primary version used for indexing. This application serves the same server-rendered HTML and metadata regardless of user-agent and includes a viewport meta tag. Search positions can still vary between desktop and mobile because of query context, location, personalization, ranking changes and Search Console's indexing state.
+
+After deploying favicon changes, inspect the homepage and priority game URLs in Search Console's URL Inspection. Check the Google-selected canonical, crawl status and mobile-rendered HTML, then request indexing where appropriate. A favicon refresh and a ranking change are controlled by Google and are not guaranteed by deployment.
