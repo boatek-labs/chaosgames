@@ -321,7 +321,7 @@ function homeGameDirectory(s) {
 function homePostDirectory(s) {
   return (s.posts || []).filter((p) => p.published !== false).slice(0, 6).map((p) => {
     const date = p.date ? '<time datetime="' + esc(p.date) + '">' + esc(p.date) + '</time>' : '';
-    const excerpt = String(p.body || '').replace(/\\s+/g, ' ').trim().slice(0, 260);
+    const excerpt = String(p.body || '').replace(/\s+/g, ' ').trim().slice(0, 260);
     const href = '/devlog/' + encodeURIComponent(p.id);
     return '<article class="post"><div class="post__body"><div class="post__meta"><span class="tag">' + esc(p.tag || 'Devlog') + '</span>' + date + '</div><h3><a href="' + href + '">' + esc(p.title) + '</a></h3><p>' + esc(excerpt) + '</p><a class="more" href="' + href + '">Read more</a></div></article>';
   }).join('') || '<p class="empty">No posts yet.</p>';
@@ -451,7 +451,7 @@ async function servePage(req, res, pathname) {
   }
   if (pathname === '/robots.txt') {
     res.writeHead(200, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=86400' });
-    return res.end(`User-agent: *\\nAllow: /\\nDisallow: /admin\\nDisallow: /api/\\n\\nSitemap: ${SITE_URL}/sitemap.xml\\n`);
+    return res.end(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${SITE_URL}/sitemap.xml\n`);
   }
   return null;
 }
