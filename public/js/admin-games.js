@@ -71,7 +71,7 @@
       ${sec('Testing', '', `
         <div class="gd-plats">${GD.DEVICES.map((p) => `<label class="chip-check"><input type="checkbox" name="gd_tested" value="${p}"><span>Tested on ${PLAT_LABEL[p]}</span></label>`).join('')}</div>
         ${fld('gd_testNotes', 'Testing notes (one per line)', area('gd_testNotes', 'Device, OS and date of each test', 3))}`)}
-      <div class="gd-savebar"><button class="btn btn--grad" type="submit">Save game details</button><span class="fine">Saving does not publish the game.</span><div class="msg gd-msg" id="gdSaveMsg" role="status"></div></div>
+      <div class="gd-savebar"><button class="btn btn--ink" type="submit">Save game details</button><span class="fine">Saving does not publish the game.</span><div class="msg gd-msg" id="gdSaveMsg" role="status"></div></div>
     </form>`;
   }
 
@@ -80,13 +80,13 @@
       <div class="item__top"><b>Game details</b><span class="filters" id="gdState"></span></div>
       <div class="gd-paste"><label for="gdPaste"><b>Paste game details</b></label>
         <p class="fine">Paste the details text from the game’s project (JSON as text). “Fill form” checks it and fills the form below. Nothing is saved until you review the form and click Save. The pasted text itself is never stored.</p>
-        <textarea id="gdPaste" class="json" spellcheck="false" rows="9" placeholder="${esc(PLACEHOLDER)}"></textarea>
+        <textarea id="gdPaste" class="json" spellcheck="false" rows="6" placeholder="${esc(PLACEHOLDER)}"></textarea>
         <div class="filters"><button class="btn btn--ink" type="button" id="gdFill">Fill form</button><button class="btn btn--outline" type="button" id="gdClear">Clear text</button></div>
         <div class="gd-result" id="gdResult" role="status" aria-live="polite"></div></div>
       ${formHtml()}</section>`;
     const f = $('#gdForm'); const g = (id) => $('#' + id, f);
     // Tabs: one pane at a time instead of one very long page.
-    const nav = document.createElement('div'); nav.className = 'gd-tabs'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Game details sections');
+    const nav = document.createElement('div'); nav.className = 'tabs gd-tabs'; nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', 'Game details sections');
     nav.innerHTML = PANES.map(([k, label], i) => `<button type="button" role="tab" id="gdt_${k}" data-pane="${k}" aria-controls="gdp_${k}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${label}</button>`).join('');
     f.prepend(nav);
     PANES.forEach(([k]) => { const secs = $$(`.gd-sec[data-pane="${k}"]`, f); const pane = document.createElement('div'); pane.className = 'gd-pane'; pane.id = 'gdp_' + k; pane.setAttribute('role', 'tabpanel'); pane.setAttribute('aria-labelledby', 'gdt_' + k); secs[0].before(pane); secs.forEach((x) => pane.append(x)); });
@@ -131,7 +131,7 @@
             ${game ? '<label class="btn btn--outline btn--sm">Upload video<input type="file" accept="video/mp4,video/webm" data-up="video" hidden></label>' : ''}</div><div class="gdm__link">
             <input id="gdm_link" type="text" placeholder="Or paste an image${game ? ' or video' : ''} link (https://…)" aria-label="Add by link"><button type="button" class="btn btn--ink btn--sm" data-act="addlink">Add link</button></div></div>
           <progress class="gdm__bar" max="100" value="0" hidden></progress></div>
-        <div class="gdm__foot">${game ? `<button type="button" class="btn btn--grad btn--sm" data-act="savemedia" ${ms.dirty ? '' : 'disabled'}>Save pictures</button>` : ''}<span class="gdm__msg msg" role="status">${ms.dirty ? (game ? 'Unsaved picture changes.' : '') : ''}</span></div>`;
+        <div class="gdm__foot">${game ? `<button type="button" class="btn btn--ink btn--sm" data-act="savemedia" ${ms.dirty ? '' : 'disabled'}>Save pictures</button>` : ''}<span class="gdm__msg msg" role="status">${ms.dirty ? (game ? 'Unsaved picture changes.' : '') : ''}</span></div>`;
       wireMedia();
     }
     const touch = () => { ms.dirty = true; const b = $('[data-act=savemedia]', mh); if (b) b.disabled = false; say(game ? 'Unsaved picture changes. Click “Save pictures” (or Save the form).' : '', 'warn'); };
