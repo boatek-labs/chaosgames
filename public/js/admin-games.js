@@ -176,7 +176,7 @@
     }
 
     function fill(m) {
-      g('gd_title').value = text(m.title); g('gd_slug').value = text(m.slug); g('gd_tagline').value = text(m.tagline); g('gd_description').value = text(m.description);
+      g('gd_title').value = text(m.title); g('gd_slug').value = text(m.slug); if (m.slug) slugEdited = true; g('gd_tagline').value = text(m.tagline); g('gd_description').value = text(m.description);
       g('gd_genre').value = m.genre.join(', '); g('gd_tags').value = m.tags.join(', ');
       const en = g('gd_engine'); const name = m.engine.name || '';
       if (name && ![...en.options].some((o) => o.value === name || o.text === name)) en.add(new Option(name, name)); en.value = name;
@@ -227,6 +227,12 @@
       show(bits.join(''), checked.warnings.length ? 'warn' : 'ok'); f.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     $('#gdClear').onclick = () => { $('#gdPaste').value = ''; show(''); };
+    // New games: suggest the slug from the title until the admin edits the slug. Existing games keep their slug (it is the game's ID).
+    const toSlug = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+    let slugEdited = !!game;
+    if (game) { g('gd_slug').readOnly = true; g('gd_slug').title = 'The slug is the game’s unique ID and cannot be changed here.'; }
+    g('gd_slug').addEventListener('input', () => { slugEdited = true; });
+    g('gd_title').addEventListener('input', () => { if (slugEdited) return; g('gd_slug').value = toSlug(g('gd_title').value); slugNote(); });
     g('gd_slug').addEventListener('input', slugNote); g('gd_evidence').addEventListener('change', evNote);
 
     f.onsubmit = async (e) => {
