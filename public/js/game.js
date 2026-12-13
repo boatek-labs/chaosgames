@@ -335,29 +335,46 @@
     const key = Object.keys(min).find((k) => /^(ram|memory)$/i.test(k));
     const need = key ? toMb(min[key]) : null;
     const wrap = document.createElement('section'); wrap.className = 'compat'; wrap.setAttribute('aria-label', 'Device compatibility check');
-    const mem = Number.isFinite(navigator.deviceMemory) ? navigator.deviceMemory : null;
-    const cores = Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null;
+
+    // Browser platform strings are not device types: Android browsers can report
+    // "Linux", and privacy modes may reduce or omit hardware hints entirely.
     const ua = navigator.userAgent || '';
-    const mobile = typeof navigator.userAgentData?.mobile === 'boolean'
-      ? navigator.userAgentData.mobile
-      : /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-    const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Unknown';
+    const uaData = navigator.userAgentData || null;
+    const platform = String(uaData?.platform || navigator.platform || '').toLowerCase();
+    const touchPoints = Number(navigator.maxTouchPoints) || 0;
+    const android = /Android/i.test(ua);
+    const iphoneOrIpod = /iPhone|iPod/i.test(ua);
+    const ipad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1);
+    const androidTablet = android && !/\\bMobile\\b/i.test(ua);
+    const touchMobile = touchPoints > 1 &&
+      (() => { try { return matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches; } catch { return false; } })();
+    const mobileHint = uaData?.mobile === true || android || iphoneOrIpod || ipad;
+    const device = mobileHint ? (ipad || androidTablet ? 'Tablet' : 'Phone')
+      : (touchMobile && !/Windows NT|Macintosh/i.test(ua) ? 'Phone / tablet' : 'Computer');
+    const os = android ? 'Android'
+      : iphoneOrIpod || ipad ? 'iOS / iPadOS'
+      : /Windows/i.test(ua) || /win/i.test(platform) ? 'Windows'
+      : /Mac OS|Macintosh/i.test(ua) || /mac/i.test(platform) ? 'macOS'
+      : /CrOS/i.test(ua) || /chrome.?os/i.test(platform) ? 'ChromeOS'
+      : mobileHint ? 'Mobile system (browser hides details)'
+      : /Linux/i.test(ua) || /linux/i.test(platform) ? 'Linux'
+      : 'Not identified by browser';
+
+    const mem = Number.isFinite(navigator.deviceMemory) && navigator.deviceMemory > 0 ? navigator.deviceMemory : null;
+    const cores = Number.isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0 ? navigator.hardwareConcurrency : null;
     const fmt = (bytes) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : bytes >= 1024 ** 2 ? `${Math.round(bytes / 1024 ** 2)} MB` : `${Math.round(bytes / 1024)} KB`;
     wrap.innerHTML = `<b>Check my device</b>
-      <p class="fine">We check only details your browser makes available. This check stays on this device; nothing from it is sent to Chaos Games.</p>
+      <p class="fine">We use browser-provided hints to estimate your device. Some browsers, including private browsing modes, hide hardware details. This check stays on this device; nothing from it is sent to Chaos Games.</p>
       <div class="compat__facts" aria-live="polite">
-        <div><span>Device</span><b id="cpDevice">Detecting…</b></div>
-        <div><span>System</span><b id="cpOs"></b></div>
-        <div><span>Processor threads</span><b id="cpCores">Checking…</b></div>
+        <div><span>Device</span><b id="cpDevice">${device}</b></div>
+        <div><span>System</span><b id="cpOs">${os}</b></div>
+        <div><span>Processor threads</span><b id="cpCores">${cores ? `About ${cores}` : 'Not provided by browser'}</b></div>
         <div><span>Browser storage allowance</span><b id="cpStorage">Checking…</b></div>
       </div>
-      <p class="fine" id="cpStorageNote">Browser storage is the space this website may use, not your phone's total storage or remaining free space.</p>
+      <p class="fine" id="cpStorageNote">Browser storage is the space this website may use, not your phone's total storage or remaining free space. Private browsing may report a temporary or restricted allowance.</p>
       <div class="compat__row"><label for="cpRam">Memory (GB)</label><input id="cpRam" type="number" min="0.5" max="1024" step="0.5" inputmode="decimal" value="${mem || ''}" placeholder="Enter RAM if unknown"><span class="compat__out" role="status" aria-live="polite"></span></div>
-      <p class="fine" id="cpRamNote">${mem ? 'Approximate browser estimate. Browsers may round or limit this value.' : 'Your browser does not reveal RAM. You can enter it manually for the comparison.'}</p>`;
+      <p class="fine" id="cpRamNote">${mem ? 'Approximate browser estimate. Browsers may round or limit this value.' : 'Your browser does not reveal RAM. Private browsing can limit this too; enter the device memory manually for a comparison.'}</p>`;
     const $in = wrap.querySelector('#cpRam'); const out = wrap.querySelector('.compat__out');
-    wrap.querySelector('#cpDevice').textContent = mobile ? 'Phone / tablet' : 'Computer';
-    wrap.querySelector('#cpOs').textContent = os;
-    wrap.querySelector('#cpCores').textContent = cores ? `About ${cores}` : 'Not provided by browser';
     const compare = () => {
       const gb = Number.parseFloat($in.value); out.className = 'compat__out';
       if (!Number.isFinite(gb) || gb <= 0) { out.textContent = "Enter memory to compare with the game's requirements."; return; }
