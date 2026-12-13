@@ -371,16 +371,32 @@ function renderPostForCrawler(p, siteData) {
   const platformStatus = game ? Object.entries(game.builds || {}).map(([platform, build]) => platform.toUpperCase() + ': ' + (build.status || 'planned')).join(' · ') : '';
   const progress = game ? Object.entries(game.progress || {}).map(([area, value]) => '<li>' + esc(area) + ': ' + esc(String(value)) + '%</li>').join('') : '';
   const stable = game && (game.versions || []).find((version) => (version.channel || 'stable') === 'stable');
+  const latestVersion = game && (game.versions || []).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
+  const developmentNotes = latestVersion && (latestVersion.notes || []).length
+    ? '<h3>Recorded development notes</h3><ul>' + latestVersion.notes.map((note) => '<li>' + esc(note) + '</li>').join('') + '</ul>'
+    : '';
   const gameContext = game
     ? '<section class="section" aria-labelledby="post-game-context"><h2 id="post-game-context">About ' + esc(game.title) + '</h2><p>' +
       esc(game.description || game.tagline || '') + '</p>' +
       ((game.features || []).length ? '<h3>Listed game features</h3><ul>' + game.features.map((feature) => '<li>' + esc(feature) + '</li>').join('') + '</ul>' : '') +
       (platformStatus ? '<p><b>Platform availability:</b> ' + esc(platformStatus) + '.</p>' : '') +
       (stable ? '<p><b>Latest listed stable version:</b> ' + esc(stable.version || '') + (stable.date ? ' (' + esc(stable.date) + ')' : '') + '.</p>' : '') +
+      (latestVersion && !stable ? '<p><b>Latest recorded development version:</b> ' + esc(latestVersion.version || '') + (latestVersion.date ? ' (' + esc(latestVersion.date) + ')' : '') + '.</p>' : '') +
+      developmentNotes +
       (progress ? '<h3>Published development progress</h3><ul>' + progress + '</ul>' : '') +
       '<p><a href="/games/' + encodeURIComponent(game.slug) + '">View the ' + esc(game.title) + ' game page</a> for current status, platform availability and release information.</p></section>'
     : p.id === 'p3'
-      ? '<section class="section" aria-labelledby="post-careers-context"><h2 id="post-careers-context">Work with Chaos Games</h2><p>Chaos Games is an early-stage independent studio based in Ghana. Current volunteer opportunities and application details are published on the careers section of the homepage.</p><p><a href="/#careers">Read about careers and current roles</a> or <a href="/team">view team and studio credits</a>.</p></section>'
+      ? (() => {
+          const roles = (siteData?.roles || []).filter((role) => role.open);
+          const roleList = roles.length
+            ? '<h3>Currently listed volunteer roles</h3><ul>' + roles.map((role) => '<li><b>' + esc(role.title) + ':</b> ' + esc(role.summary || '') + '</li>').join('') + '</ul>'
+            : '';
+          return '<section class="section" aria-labelledby="post-careers-context"><h2 id="post-careers-context">Work with Chaos Games</h2>' +
+            '<p>Chaos Games is an early-stage independent studio based in Ghana. The roles listed on the careers page are voluntary and unpaid; there is currently no salary, per-session or per-project payment, or revenue share. Applying is free and applicants can share a portfolio or showreel.</p>' +
+            roleList +
+            '<p>The application process starts with a portfolio review, followed by a conversation if there is a possible fit. Applicants are not asked to complete unpaid production work as a test. Expectations and time commitment are discussed before anyone decides to join.</p>' +
+            '<p><a href="/#careers">Read the careers information and apply</a> or <a href="/team">view team and studio credits</a>.</p></section>';
+        })()
       : '';
   return '<header><p class="eyebrow">' + esc(p.tag || 'Devlog') + '</p><h1>' + esc(p.title) + '</h1><p class="fine">By ' + esc(p.author || 'Chaos Games') + ' · <time datetime="' + esc(p.date || '') + '">' + esc(p.date || '') + '</time></p></header><div class="prose">' + paragraphsHtml(p.body) + '</div>' + gameContext;
 }
@@ -388,14 +404,17 @@ function renderPostForCrawler(p, siteData) {
 function gameMetaDescription(g) {
   const genres = (g.genre || []).slice(0, 2).join(' and ') || 'video';
   const kind = genres.toLowerCase() + ' game';
-  const stage = g.status === 'released' ? 'Play' : g.status === 'announced' ? 'Discover' : 'Follow development of';
-  const detail = g.status === 'released'
-    ? 'Explore features and available builds.'
-    : 'See its listed features and development progress.';
-  const text = stage + ' ' + g.title + ', a ' + kind + ' from Chaos Games Ghana. ' + (g.tagline || '') + ' ' + detail;
-  if (text.length <= 155) return text;
-  const cut = text.slice(0, 154);
-  return cut.slice(0, Math.max(0, cut.lastIndexOf(' '))).replace(/[.,;:!?-]+$/, '') + '…';
+  const article = /^[aeiou]/i.test(genres) ? 'an' : 'a';
+  if (g.status === 'released') {
+    return ('Play ' + g.title + ', ' + article + ' ' + kind + ' by Chaos Games Ghana. ' +
+      (g.tagline || '') + ' Explore available builds.').replace(/\s+/g, ' ').trim().slice(0, 155);
+  }
+  if (g.status === 'announced') {
+    return ('Discover ' + g.title + ', ' + article + ' announced ' + kind + ' by Chaos Games Ghana. ' +
+      (g.tagline || '') + ' Follow its development.').replace(/\s+/g, ' ').trim().slice(0, 155);
+  }
+  return ('Follow ' + g.title + ' development: ' + article + ' ' + kind + ' from Chaos Games Ghana. ' +
+    (g.tagline || '') + ' See current features and progress.').replace(/\s+/g, ' ').trim().slice(0, 155);
 }
 
 function seoDiscoveryLinks(pathname, games = [], posts = []) {
