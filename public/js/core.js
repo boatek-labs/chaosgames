@@ -86,16 +86,66 @@
   const fmtSize = (b) => !b ? '' : b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : b >= 1e3 ? Math.round(b / 1e3) + ' KB' : b + ' B';
   const fmtNum = (n) => n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
   const verLabel = (v) => (/^\d/.test(v || '') ? 'v' + v : v || '');
-  function detectOS() {
-    const ua = navigator.userAgent;
-    if (/android/i.test(ua)) return 'android';
-    if (/iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
-    if (/windows/i.test(ua)) return 'windows';
-    if (/mac os/i.test(ua)) return 'macos';
-    if (/linux|x11|cros/i.test(ua)) return 'linux';
+  // Android browsers can expose a Linux platform string, especially with
+  // desktop-site mode enabled. Prefer explicit platform hints, then use a
+  // conservative touch-only fallback for Linux-family browsers.
+  function coarseTouchDevice() {
+    try {
+      const coarse = matchMedia('(pointer: coarse)').matches;
+      const noHover = matchMedia('(hover: none)').matches;
+      const width = Number(window.screen?.width) || 0;
+      const height = Number(window.screen?.height) || 0;
+      const shortSide = width && height ? Math.min(width, height) : Infinity;
+      return Number(navigator.maxTouchPoints) >= 2 && coarse && noHover && shortSide <= 1100;
+    } catch { return false; }
+  }
+  function platformKey(value) {
+    const p = String(value || '').toLowerCase();
+    if (/android/.test(p)) return 'android';
+    if (/ios|iphone|ipad|ipod/.test(p)) return 'ios';
+    if (/windows/.test(p)) return 'windows';
+    if (/macos|mac os|macintosh/.test(p)) return 'macos';
+    if (/chrome.?os|cros|linux|x11/.test(p)) return 'linux';
     return null;
   }
-  const OS = detectOS();
+  function detectOS() {
+    const ua = String(navigator.userAgent || '');
+    const hints = navigator.userAgentData || null;
+    const hintedPlatform = String(hints?.platform || '');
+    const platform = String(navigator.platform || '');
+    const all = ua + ' ' + hintedPlatform + ' ' + platform;
+
+    // Client Hints remain useful when Chrome is requesting the desktop site
+    // and the user-agent string no longer contains "Android".
+    if (/android/i.test(all)) return 'android';
+    if (/iphone|ipad|ipod|ios/i.test(all) ||
+        (/MacIntel/i.test(platform) && Number(navigator.maxTouchPoints) > 1)) return 'ios';
+    if (/windows/i.test(all)) return 'windows';
+    if (/mac os|macintosh/i.test(ua) || /mac/i.test(hintedPlatform + ' ' + platform)) return 'macos';
+    if (/cros|chrome.?os/i.test(all)) return 'linux';
+
+    if (/linux|x11/i.test(all)) {
+      if (hints?.mobile === true || /\\bMobile\\b/i.test(ua) || coarseTouchDevice()) return 'android';
+      return 'linux';
+    }
+    return null;
+  }
+  let OS = detectOS();
+  const platformReady = (async () => {
+    const hints = navigator.userAgentData;
+    if (hints && typeof hints.getHighEntropyValues === 'function') {
+      try {
+        const detail = await hints.getHighEntropyValues(['platform']);
+        const resolved = platformKey(detail.platform);
+        // Do not let a reduced "Linux" hint undo a confident Android result.
+        if (resolved && !(OS === 'android' && resolved === 'linux') && resolved !== OS) {
+          OS = resolved;
+          window.dispatchEvent(new Event('cg:platform-change'));
+        }
+      } catch { /* Client Hints may be unavailable in private or restricted contexts. */ }
+    }
+    return OS;
+  })();
 
   /* ---------- API ---------- */
   async function api(path, { method = 'GET', body, raw } = {}) {
@@ -723,6 +773,6 @@
   if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
   window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
-    PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, OS, openModal, closeModal, lockScroll, alert: alertDialog, confirm: confirmDialog, prompt: promptDialog, wireForm, setErrors, setMsg,
+    PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, get OS() { return OS; }, platformReady, openModal, closeModal, lockScroll, alert: alertDialog, confirm: confirmDialog, prompt: promptDialog, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();
