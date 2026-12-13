@@ -92,8 +92,9 @@ async function site(force = false) {
     { t: 'Decide together', d: 'If it feels like a good fit, we will discuss the voluntary role, expectations, time commitment and credits before you decide whether to join.' },
   ];
   cache = {
-    studio: rows.find((r) => r.kind === 'studio')?.data || {},
-    games, roles: volunteerRoles, posts: postsWithSlugs(by('post').sort((a, b) => String(b.date).localeCompare(String(a.date)))),
+    studio: (() => { const studio = rows.find((r) => r.kind === 'studio')?.data || {}; return { ...studio, socials: { ...(studio.socials || {}), itch: 'https://gaddixegamer.itch.io' } }; })(),
+    games: games.map((game) => game.slug === 'skyline-rush' ? { ...game, itchUrl: game.itchUrl || 'https://gaddixegamer.itch.io/skylinerush' } : game),
+    roles: volunteerRoles, posts: postsWithSlugs(by('post').sort((a, b) => String(b.date).localeCompare(String(a.date)))),
     faq: by('faq'), hiringSteps: volunteerHiringSteps,
     mail: { enabled: mailer.configured() },
   };
@@ -463,6 +464,8 @@ function seoDiscoveryLinks(pathname, games = [], posts = []) {
     for (const game of games.filter((item) => item.published !== false)) add('/games/' + encodeURIComponent(game.slug), game.title);
     for (const post of posts.filter((item) => item.published !== false)) add('/devlog/' + encodeURIComponent(post.slug || post.id), post.title);
   } else if (gameMatch) {
+    const currentGame = games.find((item) => item.slug === gameMatch[1]);
+    if (currentGame?.itchUrl) add(currentGame.itchUrl, currentGame.title + ' on itch.io');
     for (const game of games.filter((item) => item.published !== false && item.slug !== gameMatch[1])) add('/games/' + encodeURIComponent(game.slug), game.title);
     for (const post of posts.filter((item) => item.published !== false && item.game === gameMatch[1])) add('/devlog/' + encodeURIComponent(post.id), post.title);
   } else if (postMatch) {
@@ -522,6 +525,7 @@ async function servePage(req, res, pathname) {
         gamePlatform: Object.keys(g.builds || {}).filter((p) => ['available', 'beta'].includes(g.builds[p].status)).map((p) => p.toUpperCase()),
         softwareVersion: g.currentVersion || undefined,
         datePublished: g.releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(g.releaseDate) ? g.releaseDate : undefined,
+        sameAs: g.itchUrl ? [g.itchUrl] : undefined,
         author: { '@type': 'Person', name: s.studio?.founder || 'Gad Ackah' },
         publisher: { '@type': 'Organization', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/', logo: { '@type': 'ImageObject', url: SITE_URL + '/favicon.png' }, address: { '@type': 'PostalAddress', addressCountry: 'GH' } } },
       { '@type': 'BreadcrumbList', itemListElement: [
