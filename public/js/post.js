@@ -1,10 +1,10 @@
 /* Devlog article: /devlog/:id */
 (() => {
   const C = window.Chaos; const { $, esc, icon } = C;
-  const id = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
+  const routeKey = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
   const mins = (t) => Math.max(1, Math.round(String(t).split(/\s+/).length / 200));
   C.ready.then(({ site }) => {
-    const p = site?.posts.find((x) => x.id === id);
+    const p = site?.posts.find((x) => x.slug === routeKey || x.id === routeKey);
     if (!p) { $('#comments').hidden = true; $('#post').innerHTML = `<div class="article__head"><h1>Post not found</h1><p class="muted">It may have been moved or removed.</p></div>`; return; }
     const g = site.games.find((x) => x.slug === p.game);
     document.title = `${p.title} | Chaos Games Ghana devlog`;
@@ -25,7 +25,7 @@
       </footer>`;
     const others = site.posts.filter((x) => x.id !== p.id).slice(0, 3);
     if (others.length) $('#more').innerHTML = `<h2 style="font-size:1.4rem;margin-bottom:14px">More from the devlog</h2><div style="display:grid;gap:10px">${others.map((o) =>
-      `<a class="session" href="/devlog/${esc(o.id)}" style="background:var(--card);border:1px solid var(--line)"><div style="flex:1;min-width:0"><b>${esc(o.title)}</b><small>${C.fmtDate(o.date)} · ${esc(o.tag)}</small></div>${icon('arrow')}</a>`).join('')}</div>`;
+      `<a class="session" href="/devlog/${esc(o.slug || o.id)}" style="background:var(--card);border:1px solid var(--line)"><div style="flex:1;min-width:0"><b>${esc(o.title)}</b><small>${C.fmtDate(o.date)} · ${esc(o.tag)}</small></div>${icon('arrow')}</a>`).join('')}</div>`;
     C.paintArt();
     window.ChaosCommunity?.comments($('#postComments'), 'post:' + p.id);
   });
