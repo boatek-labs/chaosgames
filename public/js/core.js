@@ -125,7 +125,7 @@
     if (/cros|chrome.?os/i.test(all)) return 'linux';
 
     if (/linux|x11/i.test(all)) {
-      if (hints?.mobile === true || /\\bMobile\\b/i.test(ua) || coarseTouchDevice()) return 'android';
+      if (hints?.mobile === true || /\bMobile\b/i.test(ua) || coarseTouchDevice()) return 'android';
       return 'linux';
     }
     return null;
