@@ -43,7 +43,8 @@
       games: '#gameGrid', downloads: '#dlList', upcoming: '#upcomingList',
       careers: '#roleList', devlog: '#postList', support: '#knownIssues'
     };
-    const target = $(targets[name] || '');
+    const selector = targets[name];
+    const target = selector ? $(selector) : null;
     if (target && !target.children.length) target.innerHTML = '<p class="empty" role="status">This section could not load. Please refresh the page.</p>';
     console.warn('[home] ' + name + ' section needs attention:', error);
   }
@@ -52,7 +53,7 @@
   function renderHero(s) {
     const plats = new Set(s.games.flatMap((g) => Object.keys(g.builds || {})));
     const stats = { games: s.games.length, platforms: plats.size, downloads: s.games.reduce((a, g) => a + (g.downloads || 0), 0), wishlists: s.games.reduce((a, g) => a + (g.wishlists || 0), 0) };
-    $$$('#heroStats [data-count]').forEach((el) => countUp(el, stats[el.dataset.count]));
+    $('#heroStats [data-count]').forEach((el) => countUp(el, stats[el.dataset.count]));
     const latest = s.games.filter(C.playable).sort((a, b) => String(b.versions?.[0]?.date).localeCompare(String(a.versions?.[0]?.date)))[0];
     if (latest) {
       const a = $('#heroLatest'); a.href = `/games/${latest.slug}`; a.hidden = false;
