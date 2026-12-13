@@ -149,15 +149,16 @@
       const plats = Object.keys(g.builds);
       const order = ['available', 'beta', 'soon', 'planned'];
       plats.sort((a, b) => order.indexOf(stateOf(g.builds[a])) - order.indexOf(stateOf(g.builds[b])));
-      // Keep the detected platform selected even when its build is planned;
-      // never silently preselect a different OS build for this device.
-      const pick = C.OS && g.builds?.[C.OS] ? C.OS : plats[0];
+      // Keep the device platform selected. If no build exists, show that
+      // clearly instead of silently offering a different operating system.
+      const tabPlats = C.OS ? [C.OS, ...plats.filter((p) => p !== C.OS)] : plats;
+      const pick = C.OS || plats[0];
       return `<article class="dlc reveal" data-game="${esc(g.slug)}">
         <div class="dlc__head"><a href="/games/${esc(g.slug)}" class="art art--clean dlc__thumb" tabindex="-1" aria-hidden="true">${C.cover(g)}</a>
           <div style="min-width:0"><b>${esc(g.title)}</b><div class="meta">${C.statusPill(g)}<span class="ver">${esc(C.verLabel(g.currentVersion))}</span>${g.store?.enabled ? '<span class="dl-store-pill">Paid</span>' : ''}</div></div>
           <a class="iconbtn go" href="/games/${esc(g.slug)}" aria-label="${esc(g.title)} page">${icon('arrow')}</a></div>
         <div class="hwrap on-dark" style="--fade: var(--ink-3)"><div class="dl-tabs" role="tablist" aria-label="${esc(g.title)} platforms">
-          ${plats.map((p) => `<button role="tab" class="dl-tab" data-plat="${p}" data-state="${stateOf(g.builds[p])}" aria-selected="${p === pick}">${icon(p)}${C.PLATFORM[p]?.label || p}<span class="mini" aria-hidden="true"></span></button>`).join('')}
+          ${tabPlats.map((p) => `<button role="tab" class="dl-tab" data-plat="${p}" data-state="${stateOf(g.builds[p])}" aria-selected="${p === pick}">${icon(p)}${C.PLATFORM[p]?.label || p}<span class="mini" aria-hidden="true"></span></button>`).join('')}
         </div></div>
         <div class="dl-panel" role="tabpanel">${panel(g, pick)}</div>
       </article>`;
@@ -180,7 +181,9 @@
     }
   }
   function panel(g, p) {
-    const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
+    const b = g.builds?.[p]; const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
+    if (!b) return `<div class="dl-state ${mine ? 'is-mine' : ''}"><div class="dl-state__row"><div class="dl-state__info"><b>${esc(label)} build not listed ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b><small>No ${esc(label)} download has been published for this game. Other platform builds are separate downloads and may not work on this device.</small></div></div></div>`;
+    const st = stateOf(b);
     if (st === 'available' || st === 'beta') {
       const href = `/api/download/${g.slug}/${p}`;
       const bits = [b.filename || C.PLATFORM[p]?.fmt, b.version && C.verLabel(b.version), C.fmtSize(b.size), b.uploadedAt && C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
