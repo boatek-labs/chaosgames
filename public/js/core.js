@@ -66,6 +66,7 @@
     ig: P('M8 3.5h8A4.5 4.5 0 0 1 20.5 8v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17.3 6.7v.01'),
     discord: '<path fill="currentColor" d="M19.3 5.3A16.5 16.5 0 0 0 15.2 4l-.5 1a15 15 0 0 0-5.4 0l-.5-1a16.5 16.5 0 0 0-4.1 1.3C2.1 9.2 1.4 13 1.7 16.7a16.6 16.6 0 0 0 5 2.6l1.1-1.7a10.7 10.7 0 0 1-1.7-.8l.4-.3a11.8 11.8 0 0 0 11 0l.4.3-1.7.8 1.1 1.7a16.6 16.6 0 0 0 5-2.6c.4-4.3-.7-8-2.9-11.4zM8.7 14.5c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/>',
     tiktok: '<path fill="currentColor" d="M16.6 3h-3.1v12.2a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.4a5.9 5.9 0 1 0 5 5.8V9a7.4 7.4 0 0 0 4.3 1.4V7.3A4.3 4.3 0 0 1 16.6 3z"/>',
+    itch: '<rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#fa5c5c"/><path fill="#fff" d="M7 8h10v2H7zm0 3.5h2v4.5H7zm3.2 0h2v4.5h-2zm3.2 0h2v4.5h-2z"/>',
   };
   document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(ICONS).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`).join('')}</svg>`);
 
@@ -263,7 +264,7 @@
   }
   function fillChrome() {
     const s = state.site; if (!s) return;
-    const soc = { x: 'xsocial', youtube: 'yt', instagram: 'ig', tiktok: 'tiktok', discord: 'discord', whatsapp: 'whatsapp' };
+    const soc = { x: 'xsocial', youtube: 'yt', instagram: 'ig', tiktok: 'tiktok', discord: 'discord', whatsapp: 'whatsapp', itch: 'itch' };
     const socials = Object.entries(s.studio.socials || {}).filter(([k, u]) => soc[k] && u).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="Chaos Games on ${k}">${icon(soc[k])}</a>`).join('');
     $$('[data-socials]').forEach((el) => (el.innerHTML = socials));
     $$('[data-footgames]').forEach((el) => (el.innerHTML = s.games.map((g) => `<li><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')));
@@ -290,8 +291,10 @@
     addEventListener('scroll', onScroll, { passive: true }); onScroll();
     // active link (home only)
     const links = $$('.nav__links a');
-    const spy = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '/#' + en.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
-    $$('main section[id]').forEach((s) => spy.observe(s));
+    if ('IntersectionObserver' in window) {
+      const spy = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '/#' + en.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
+      $('main section[id]').forEach((s) => spy.observe(s));
+    }
     // mobile menu
     const burger = $('[data-burger]'); const menu = $('#mmenu');
     const setMenu = (open) => {
@@ -303,7 +306,9 @@
     burger?.addEventListener('click', () => setMenu(!document.documentElement.classList.contains('menu-open')));
     menu?.addEventListener('click', (e) => { if (e.target.closest('a,button')) setMenu(false); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.documentElement.classList.contains('menu-open')) { setMenu(false); burger.focus(); } });
-    matchMedia('(min-width: 1080px)').addEventListener('change', (e) => e.matches && setMenu(false));
+    const desktopQuery = window.matchMedia ? window.matchMedia('(min-width: 1080px)') : null;
+    if (desktopQuery?.addEventListener) desktopQuery.addEventListener('change', (e) => e.matches && setMenu(false));
+    else if (desktopQuery?.addListener) desktopQuery.addListener((e) => e.matches && setMenu(false));
   }
 
   /* ---------- scroll lock that keeps position (iOS-safe) ---------- */
@@ -410,7 +415,7 @@
     input.addEventListener('input', () => renderSearch(input.value));
     input.addEventListener('keydown', (e) => {
       const items = $$('#searchResults a'); let i = items.findIndex((a) => a.classList.contains('is-hl'));
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((a, k) => { a.classList.toggle('is-hl', k === i); a.setAttribute('aria-selected', k === i); }); items[i]?.scrollIntoView({ block: 'nearest' }); }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; items.forEach((a, k) => { a.classList.toggle('is-hl', k === i); a.setAttribute('aria-selected', k === i); }); items[i]?.scrollIntoView({ block: 'nearest' }); }
       if (e.key === 'Enter' && items[i]) { e.preventDefault(); items[i].click(); }
     });
     $('#searchResults').addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a) return; const recent = store.get('cg-recent', []).filter((x) => x !== input.value.trim()); if (input.value.trim()) store.set('cg-recent', [input.value.trim(), ...recent].slice(0, 5)); closeSearch(); });
@@ -418,7 +423,8 @@
   function searchIndex() {
     const s = state.site; if (!s) return [];
     return [
-      ...s.games.map((g) => ({ t: g.title, s: `${STATUS[g.status]?.label} · ${(g.genre || []).join(', ')}`, h: '/games/' + g.slug, k: 'Game', x: g.tagline + ' ' + g.description })),
+      ...s.games.map((g) => ({ t: g.title, s: `${STATUS[g.status]?.label} · ${(g.genre || []).join(', ')}`, h: '/games/' + g.slug, k: 'Game', x: g.tagline + ' ' + g.description + ' ' + (g.itchUrl || '') })),
+      ...s.games.filter((g) => g.itchUrl).map((g) => ({ t: `${g.title} on itch.io`, s: 'Official itch.io game page', h: g.itchUrl, k: 'itch.io', x: `itch ${g.title} ${g.slug} GaddixeGamer` })),
       ...s.games.flatMap((g) => (g.versions || []).map((v) => ({ t: `${g.title} ${verLabel(v.version)}`, s: `Patch notes · ${fmtDate(v.date)}`, h: `/games/${g.slug}#history`, k: 'Update', x: v.notes.join(' ') }))),
       ...s.roles.filter((r) => r.open).map((r) => ({ t: r.title, s: r.type, h: '/#careers', k: 'Job', x: (r.skills || []).join(' ') + ' ' + r.summary })),
       ...s.posts.map((p) => ({ t: p.title, s: 'Devlog · ' + fmtDate(p.date), h: '/devlog/' + (p.slug || p.id), k: 'Devlog', x: p.body })),
