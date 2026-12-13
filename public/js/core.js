@@ -267,7 +267,7 @@
     const soc = { x: 'xsocial', youtube: 'yt', instagram: 'ig', tiktok: 'tiktok', discord: 'discord', whatsapp: 'whatsapp', itch: 'itch' };
     const socials = Object.entries(s.studio.socials || {}).filter(([k, u]) => soc[k] && u).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="Chaos Games on ${k}">${icon(soc[k])}</a>`).join('');
     $$('[data-socials]').forEach((el) => (el.innerHTML = socials));
-    $('[data-footgames]').forEach((el) => (el.innerHTML = s.games.map((g) => `<li><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')));
+    $$('[data-footgames]').forEach((el) => (el.innerHTML = s.games.map((g) => `<li><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')));
     const itchItem = $('[data-itch-item]'); const itchLink = $('[data-itch-link]'); const itchUrl = s.studio?.socials?.itch; if (itchItem && itchLink) { itchItem.hidden = !itchUrl; if (itchUrl) itchLink.href = itchUrl; }
     const roles = s.roles.filter((r) => r.open).length;
     $$('[data-roles]').forEach((el) => { el.textContent = roles; el.hidden = !roles; });
@@ -294,7 +294,7 @@
     const links = $$('.nav__links a');
     if ('IntersectionObserver' in window) {
       const spy = new IntersectionObserver((ens) => ens.forEach((en) => { if (en.isIntersecting) links.forEach((l) => l.classList.toggle('is-active', l.getAttribute('href') === '/#' + en.target.id)); }), { rootMargin: '-45% 0px -50% 0px' });
-      $('main section[id]').forEach((s) => spy.observe(s));
+      $$('main section[id]').forEach((s) => spy.observe(s));
     }
     // mobile menu
     const burger = $('[data-burger]'); const menu = $('#mmenu');
