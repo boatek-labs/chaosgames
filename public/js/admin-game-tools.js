@@ -1,7 +1,7 @@
 /* Studio dashboard: checklist, preview, update emails, saved versions and slug rename for one game ("Tools" tab),
  * plus the "Downloads & play" statistics view. */
 (() => {
-  const C = window.Chaos; const { $, $$, esc } = C;
+  const C = window.Chaos; const { $, $$, esc, icon } = C;
   const K = window.AdminKit; const GD = window.GameDetails; if (!K || !GD) return;
   const { A, toastErr } = K;
   const TAB_NAME = { basics: 'Basics', page: 'Game page', platforms: 'Platforms', reqs: 'Requirements', media: 'Pictures', release: 'Release and testing' };
