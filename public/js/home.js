@@ -2,6 +2,8 @@
 (() => {
   const C = window.Chaos; const { $, $$, esc, icon } = C;
   let filter = 'all';
+  let homeSite = null;
+  let renderedPlatform = C.OS;
 
   // Decorative canvas effects must never prevent real page content from rendering.
   try { window.ChaosArt?.plexus?.($('#plexus')); } catch (error) { console.warn('[home] Hero artwork unavailable:', error); }
@@ -11,6 +13,7 @@
       showHomeLoadError('The studio information could not be loaded. Check your connection and refresh.');
       return;
     }
+    homeSite = site;
     const sections = [
       ['hero', renderHero], ['spotlight', renderSpotlight], ['games', renderGames],
       ['downloads', renderDownloads], ['upcoming', renderUpcoming], ['studio', renderStudio],
@@ -31,6 +34,12 @@
     console.error('[home] Page initialisation failed:', error);
     showHomeLoadError('Chaos Games could not load right now. Please refresh in a moment.');
   });
+
+  C.platformReady.then((platform) => {
+    if (!homeSite || !platform || platform === renderedPlatform) return;
+    renderedPlatform = platform;
+    renderDownloads(homeSite);
+  }).catch(() => {});
 
   function showHomeLoadError(message) {
     const target = $('#gameGrid');
@@ -140,7 +149,9 @@
       const plats = Object.keys(g.builds);
       const order = ['available', 'beta', 'soon', 'planned'];
       plats.sort((a, b) => order.indexOf(stateOf(g.builds[a])) - order.indexOf(stateOf(g.builds[b])));
-      const pick = ['available', 'beta'].includes(stateOf(g.builds[C.OS])) ? C.OS : plats[0];
+      // Keep the detected platform selected even when its build is planned;
+      // never silently preselect a different OS build for this device.
+      const pick = C.OS && g.builds?.[C.OS] ? C.OS : plats[0];
       return `<article class="dlc reveal" data-game="${esc(g.slug)}">
         <div class="dlc__head"><a href="/games/${esc(g.slug)}" class="art art--clean dlc__thumb" tabindex="-1" aria-hidden="true">${C.cover(g)}</a>
           <div style="min-width:0"><b>${esc(g.title)}</b><div class="meta">${C.statusPill(g)}<span class="ver">${esc(C.verLabel(g.currentVersion))}</span>${g.store?.enabled ? '<span class="dl-store-pill">Paid</span>' : ''}</div></div>
@@ -152,17 +163,21 @@
       </article>`;
     }).join('');
     C.paintArt($('#dlList'));
-    $('#dlList').addEventListener('click', (e) => {
-      const t = e.target.closest('.dl-tab'); if (!t) return;
-      const card = t.closest('.dlc'); const g = C.state.site.games.find((x) => x.slug === card.dataset.game);
-      $$('.dl-tab', card).forEach((b) => b.setAttribute('aria-selected', b === t));
-      $('.dl-panel', card).innerHTML = panel(g, t.dataset.plat);
-    });
-    $('#dlList').addEventListener('keydown', (e) => { // arrow keys between platform tabs
-      const t = e.target.closest('.dl-tab'); if (!t || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-      const tabs = $$('.dl-tab', t.parentElement); const i = tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1);
-      const n = tabs[(i + tabs.length) % tabs.length]; n.focus(); n.click();
-    });
+    const list = $('#dlList');
+    if (list && !list.dataset.platformEventsBound) {
+      list.dataset.platformEventsBound = '1';
+      list.addEventListener('click', (e) => {
+        const t = e.target.closest('.dl-tab'); if (!t) return;
+        const card = t.closest('.dlc'); const game = C.state.site.games.find((x) => x.slug === card.dataset.game);
+        $$('.dl-tab', card).forEach((b) => b.setAttribute('aria-selected', b === t));
+        $('.dl-panel', card).innerHTML = panel(game, t.dataset.plat);
+      });
+      list.addEventListener('keydown', (e) => { // arrow keys between platform tabs
+        const t = e.target.closest('.dl-tab'); if (!t || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        const tabs = $$('.dl-tab', t.parentElement); const i = tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1);
+        const n = tabs[(i + tabs.length) % tabs.length]; n.focus(); n.click();
+      });
+    }
   }
   function panel(g, p) {
     const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
