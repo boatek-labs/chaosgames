@@ -56,6 +56,16 @@ const SEC_HEADERS = {
    Content (games, roles, posts, FAQ, studio) — cached in memory
    ===================================================================== */
 let cache = null; let cacheAt = 0;
+function postsWithSlugs(posts) {
+  const used = new Set();
+  return posts.map((post) => {
+    const base = slugify(post.slug || post.title).slice(0, 60) || ('devlog-' + (slugify(post.id).slice(0, 20) || 'post'));
+    let slug = base; let suffix = 2;
+    while (used.has(slug)) slug = base.slice(0, 54) + '-' + suffix++;
+    used.add(slug);
+    return { ...post, slug };
+  });
+}
 async function site(force = false) {
   if (!force && cache && Date.now() - cacheAt < 15_000) return cache;
   const [{ rows }, anon, wl, dl] = await Promise.all([
@@ -83,7 +93,7 @@ async function site(force = false) {
   ];
   cache = {
     studio: rows.find((r) => r.kind === 'studio')?.data || {},
-    games, roles: volunteerRoles, posts: by('post').sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    games, roles: volunteerRoles, posts: postsWithSlugs(by('post').sort((a, b) => String(b.date).localeCompare(String(a.date)))),
     faq: by('faq'), hiringSteps: volunteerHiringSteps,
     mail: { enabled: mailer.configured() },
   };
@@ -322,7 +332,7 @@ function homePostDirectory(s) {
   return (s.posts || []).filter((p) => p.published !== false).slice(0, 6).map((p) => {
     const date = p.date ? '<time datetime="' + esc(p.date) + '">' + esc(p.date) + '</time>' : '';
     const excerpt = String(p.body || '').replace(/\s+/g, ' ').trim().slice(0, 260);
-    const href = '/devlog/' + encodeURIComponent(p.id);
+    const href = '/devlog/' + encodeURIComponent(p.slug || p.id);
     return '<article class="post"><div class="post__body"><div class="post__meta"><span class="tag">' + esc(p.tag || 'Devlog') + '</span>' + date + '</div><h3><a href="' + href + '">' + esc(p.title) + '</a></h3><p>' + esc(excerpt) + '</p><a class="more" href="' + href + '">Read more</a></div></article>';
   }).join('') || '<p class="empty">No posts yet.</p>';
 }
@@ -435,15 +445,15 @@ function seoDiscoveryLinks(pathname, games = [], posts = []) {
   const postMatch = /^\/devlog\/([A-Za-z0-9_-]+)$/.exec(current);
   if (current === '/') {
     for (const game of games.filter((item) => item.published !== false)) add('/games/' + encodeURIComponent(game.slug), game.title);
-    for (const post of posts.filter((item) => item.published !== false)) add('/devlog/' + encodeURIComponent(post.id), post.title);
+    for (const post of posts.filter((item) => item.published !== false)) add('/devlog/' + encodeURIComponent(post.slug || post.id), post.title);
   } else if (gameMatch) {
     for (const game of games.filter((item) => item.published !== false && item.slug !== gameMatch[1])) add('/games/' + encodeURIComponent(game.slug), game.title);
     for (const post of posts.filter((item) => item.published !== false && item.game === gameMatch[1])) add('/devlog/' + encodeURIComponent(post.id), post.title);
   } else if (postMatch) {
-    const post = posts.find((item) => item.id === postMatch[1]);
+    const post = posts.find((item) => item.slug === postMatch[1] || item.id === postMatch[1]);
     const game = post && games.find((item) => item.slug === post.game);
     if (game && game.published !== false) add('/games/' + encodeURIComponent(game.slug), game.title);
-    for (const related of posts.filter((item) => item.published !== false && item.id !== postMatch[1])) add('/devlog/' + encodeURIComponent(related.id), related.title);
+    for (const related of posts.filter((item) => item.published !== false && item.id !== post.id)) add('/devlog/' + encodeURIComponent(related.slug || related.id), related.title);
   }
   const items = [...links].slice(0, 18).map(([href, label]) => '<a href="' + esc(href) + '">' + esc(label) + '</a>').join('');
   return '<aside class="seo-discovery wrap" aria-label="Explore Chaos Games" style="padding:22px 0 30px;border-top:1px solid var(--line,#ddd)"><p class="eyebrow">Explore Chaos Games</p><nav aria-label="Related pages" style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.94rem">' + items + '</nav></aside>';
@@ -510,8 +520,12 @@ async function servePage(req, res, pathname) {
   }
   if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
     s = await site();
-    const p = s.posts.find((x) => x.id === m[1]); if (!p) return notFound(req, res);
-    const postUrl = SITE_URL + '/devlog/' + p.id;
+    const p = s.posts.find((x) => x.slug === m[1] || x.id === m[1]); if (!p) return notFound(req, res);
+    const canonicalPath = '/devlog/' + (p.slug || slugify(p.title));
+    if (m[1] !== (p.slug || slugify(p.title)) || pathname.endsWith('/')) {
+      res.writeHead(301, { Location: canonicalPath }); return res.end();
+    }
+    const postUrl = SITE_URL + canonicalPath;
     const postImage = absoluteSiteAsset(p.cover || '/assets/og-image.jpg');
     const postJsonLd = { '@context': 'https://schema.org', '@graph': [
       { '@type': 'BlogPosting', headline: p.title, description: String(p.body || '').slice(0, 200), datePublished: p.date || undefined,
@@ -553,7 +567,7 @@ async function servePage(req, res, pathname) {
         path: `/games/${g.slug}`,
         lastmod: asDate(g.updatedAt) || (g.versions || []).map((v) => asDate(v.date)).filter(Boolean).sort().pop() || asDate(g.releaseDate),
       })),
-      ...s.posts.map((p) => ({ path: `/devlog/${p.id}`, lastmod: asDate(p.updatedAt || p.date) })),
+      ...s.posts.map((p) => ({ path: `/devlog/${p.slug || p.id}`, lastmod: asDate(p.updatedAt || p.date) })),
     ];
     const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('');
     res.writeHead(200, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=3600' });
@@ -1403,14 +1417,21 @@ async function admin(req, res, url, m, seg, ok) {
   if (r === 'POST /post') {
     const b = await body(); extras.can(req.staff, 'devlog', b.game); if (!clean(b.title) || !clean(b.body)) throw bad('Title and body are required');
     const id = b.id ? slugify(b.id) : slugify(b.title).slice(0, 60) || token(6);
-    const previousPost = (await site()).posts.find((x) => x.id === id);
+    const allPosts = (await site()).posts;
+    const previousPost = allPosts.find((x) => x.id === id);
     const isNew = !previousPost;
-    const post = { id, date: b.date || new Date().toISOString().slice(0, 10), title: clean(b.title, 160), tag: clean(b.tag, 30),
+    const baseSlug = slugify(b.slug || b.title).slice(0, 60) || token(6);
+    let slug = previousPost?.slug || baseSlug;
+    if (!previousPost) {
+      let suffix = 2;
+      while (allPosts.some((x) => x.slug === slug)) slug = baseSlug.slice(0, 54) + '-' + suffix++;
+    }
+    const post = { id, slug, date: b.date || new Date().toISOString().slice(0, 10), title: clean(b.title, 160), tag: clean(b.tag, 30),
       game: clean(b.game, 80), body: clean(b.body, 20000), author: clean(b.author || req.staff?.user?.name || 'Gad Ackah', 80), cover: clean(b.cover, 300),
       createdByUserId: previousPost?.createdByUserId || req.staff?.user?.id || null };
     await putContent('post', id, post);
     const discord = isNew ? await extras.onPost(post) : { status: 'skipped', reason: 'existing_post_updated' };
-    return ok({ id, discord });
+    return ok({ id, slug, discord });
   }
   if (m === 'DELETE' && seg[1] === 'post' && seg[2]) { await db.query("delete from content where kind='post' and id=$1", [seg[2]]); invalidate(); return ok(); }
   if (r === 'POST /studio') { const b = await body(); const s = await site(); await putContent('studio', 'main', { ...s.studio, ...b }); return ok(); }
