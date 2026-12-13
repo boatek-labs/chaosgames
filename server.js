@@ -328,21 +328,43 @@ function homePostDirectory(s) {
 }
 function renderGameForCrawler(g) {
   const description = g.longDescription || g.description || '';
-  const platformLabels = Object.entries(g.builds || {}).map(([platform, build]) => platform.toUpperCase() + ': ' + (build.status || 'planned')).join(' · ');
+  const platformEntries = Object.entries(g.builds || {});
+  const platformLabels = platformEntries.map(([platform, build]) => platform.toUpperCase() + ': ' + (build.status || 'planned')).join(' · ');
   const facts = [['Status', g.status], ['Version', g.currentVersion], ['Release', g.releaseDate], ['Engine', g.engine], ['Platforms', platformLabels], ['Rating', g.rating]].filter(([, value]) => value);
   const features = (g.features || []).map((feature) => '<li>' + esc(feature) + '</li>').join('');
   const requirements = Object.entries(g.requirements || {}).map(([platform, requirement]) => '<div><b>' + esc(platform.toUpperCase()) + '</b><p>' + esc(requirement) + '</p></div>').join('');
   const versions = (g.versions || []).map((version) => '<li><b>' + esc(version.version || '') + '</b><time datetime="' + esc(version.date || '') + '">' + esc(version.date || '') + '</time><ul>' + (version.notes || []).map((note) => '<li>' + esc(note) + '</li>').join('') + '</ul></li>').join('');
+  const genre = (g.genre || []).join(' and ') || 'video game';
+  const stage = g.status === 'released' ? 'This game is released.' : g.status === 'announced' ? 'This project has been announced and is not presented as a released game.' : 'This project is in development; planned platforms are not the same as released builds.';
+  const projectContext = '<p>' + esc(g.title + ' is a ' + genre.toLowerCase() + ' game from Chaos Games, an independent game studio based in Ghana. ' + stage + ' The details on this page bring together the studio’s published features, platform status, system requirements and release notes.') + '</p>';
+  const progress = Object.entries(g.progress || {}).map(([area, value]) => '<li><b>' + esc(area) + ':</b> ' + esc(String(value)) + '%</li>').join('');
+  const progressHtml = progress
+    ? '<section class="section" id="development-progress" aria-labelledby="h-development-progress"><h2 id="h-development-progress">Development progress</h2><p>Current progress indicators published by the studio:</p><ul>' + progress + '</ul></section>'
+    : '';
+  const mediaItems = (g.media || []).filter((item) => item && item.type === 'image' && item.src);
+  if (g.cover) mediaItems.unshift({ src: g.cover, alt: g.title + ' game artwork' });
+  const mediaHtml = mediaItems.length
+    ? mediaItems.slice(0, 8).map((item) => '<figure><img src="' + esc(absoluteSiteAsset(item.src)) + '" alt="' + esc(item.alt || (g.title + ' screenshot')) + '" loading="lazy"><figcaption>' + esc(item.caption || item.alt || g.title) + '</figcaption></figure>').join('')
+    : '<p>No screenshots or trailer have been published for this game yet.</p>';
+  const listValue = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => '<li>' + esc(item) + '</li>').join('');
+  const playSections = [
+    ['Installation', g.installation],
+    ['Controls', g.controls],
+    ['Known issues', g.knownIssues || g.known_issues],
+  ].filter(([, value]) => value);
+  const playHtml = playSections.map(([heading, value]) => '<section><h3>' + heading + '</h3>' + (Array.isArray(value) ? '<ul>' + listValue(value) + '</ul>' : '<p>' + esc(value) + '</p>') + '</section>').join('');
   return (html) => html
     .replace('<h1 id="gpTitle">Loading…</h1>', '<h1 id="gpTitle">' + esc(g.title) + '</h1>')
     .replace('<p class="gp-hero__tag" id="gpTag"></p>', '<p class="gp-hero__tag" id="gpTag">' + esc(g.tagline || '') + '</p>')
-    .replace('<div class="about__text" id="gpAbout"></div>', '<div class="about__text" id="gpAbout">' + paragraphsHtml(description) + '</div>')
+    .replace('<div class="about__text" id="gpAbout"></div>', '<div class="about__text" id="gpAbout">' + paragraphsHtml(description) + projectContext + '</div>')
     .replace('<div class="kv" id="gpKv"></div>', '<div class="kv" id="gpKv">' + facts.map(([key, value]) => '<div><small>' + esc(key) + '</small><b>' + esc(value) + '</b></div>').join('') + '</div>')
     .replace('<ul class="ticks" id="gpFeatures"></ul>', '<ul class="ticks" id="gpFeatures">' + features + '</ul>')
-    .replace('<div id="gpMedia"></div>', '<div id="gpMedia"><p>' + esc((g.media || []).length ? (g.media || []).length + ' media items are available.' : 'Media for ' + g.title + ' will be added as development progresses.') + '</p></div>')
+    .replace('<div id="gpMedia"></div>', '<div id="gpMedia">' + mediaHtml + '</div>')
     .replace('<div id="gpDownloads" class="dl-list"></div>', '<div id="gpDownloads" class="dl-list"><p>' + esc(g.title + ' build availability: ' + (platformLabels || 'No public builds yet.')) + '</p></div>')
     .replace('<div class="reqgrid" id="gpReq"></div>', '<div class="reqgrid" id="gpReq">' + (requirements || '<p>System requirements will be published when verified.</p>') + '</div>')
-    .replace('<ol class="timeline" id="vhList"></ol>', '<ol class="timeline" id="vhList">' + (versions || '<li><b>No public release notes yet.</b></li>') + '</ol>');
+    .replace('<div class="playgrid" id="gpPlay"></div>', '<div class="playgrid" id="gpPlay">' + (playHtml || '<p>Installation instructions, controls and known issues will be added when confirmed for a public build.</p>') + '</div>')
+    .replace('<ol class="timeline" id="vhList"></ol>', '<ol class="timeline" id="vhList">' + (versions || '<li><b>No public release notes yet.</b></li>') + '</ol>')
+    .replace('<section class="section" id="media"', progressHtml + '<section class="section" id="media"');
 }
 function renderPostForCrawler(p, siteData) {
   const game = (siteData?.games || []).find((item) => item.slug === p.game);
