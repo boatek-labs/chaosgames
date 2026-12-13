@@ -342,20 +342,33 @@
     const uaData = navigator.userAgentData || null;
     const platform = String(uaData?.platform || navigator.platform || '').toLowerCase();
     const touchPoints = Number(navigator.maxTouchPoints) || 0;
-    const android = /Android/i.test(ua);
+    const android = /Android/i.test(ua) || /android/i.test(platform);
     const iphoneOrIpod = /iPhone|iPod/i.test(ua);
     const ipad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1);
     const androidTablet = android && !/\bMobile\b/i.test(ua);
-    const touchMobile = touchPoints > 1 &&
-      (() => { try { return matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches; } catch { return false; } })();
-    const mobileHint = uaData?.mobile === true || android || iphoneOrIpod || ipad;
-    const device = mobileHint ? (ipad || androidTablet ? 'Tablet' : 'Phone')
-      : (touchMobile && !/Windows NT|Macintosh/i.test(ua) ? 'Phone / tablet' : 'Computer');
-    const os = android ? 'Android'
+    const coarseTouch = (() => {
+      try { return matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches; }
+      catch { return false; }
+    })();
+    const smallTouchScreen = touchPoints > 0 && coarseTouch &&
+      Math.min(screen.width || 9999, screen.height || 9999) <= 900;
+    // Some Android browsers in desktop-site/privacy modes expose only "Linux".
+    // Treat Linux as Android only when independent mobile/touch signals agree.
+    const chromeLike = /Chrome|Chromium|CriOS/i.test(ua);
+    const androidLikely = !android && /linux/i.test(platform) &&
+      (uaData?.mobile === true || (chromeLike && smallTouchScreen));
+    const mobileHint = uaData?.mobile === true || android || iphoneOrIpod || ipad ||
+      /\bMobile\b/i.test(ua) || androidLikely;
+    const tabletHint = ipad || androidTablet ||
+      (androidLikely && Math.min(screen.width || 9999, screen.height || 9999) >= 600);
+    const device = mobileHint ? (tabletHint ? 'Tablet' : 'Phone')
+      : (smallTouchScreen && !/Windows NT|Macintosh/i.test(ua) ? 'Phone / tablet' : 'Computer');
+    let os = android ? 'Android'
       : iphoneOrIpod || ipad ? 'iOS / iPadOS'
       : /Windows/i.test(ua) || /win/i.test(platform) ? 'Windows'
       : /Mac OS|Macintosh/i.test(ua) || /mac/i.test(platform) ? 'macOS'
       : /CrOS/i.test(ua) || /chrome.?os/i.test(platform) ? 'ChromeOS'
+      : androidLikely ? 'Android (estimated from mobile signals)'
       : mobileHint ? 'Mobile system (browser hides details)'
       : /Linux/i.test(ua) || /linux/i.test(platform) ? 'Linux'
       : 'Not identified by browser';
@@ -393,6 +406,28 @@
         wrap.querySelector('#cpStorage').textContent = label;
       }).catch(() => { wrap.querySelector('#cpStorage').textContent = 'Not available'; });
     } else wrap.querySelector('#cpStorage').textContent = 'Not supported by browser';
+    // Chromium's high-entropy client hints can reveal the real platform when
+    // the low-entropy UA/platform value is reduced to Linux.
+    if (uaData && typeof uaData.getHighEntropyValues === 'function') {
+      uaData.getHighEntropyValues(['platform', 'platformVersion', 'model']).then((hints) => {
+        const actualPlatform = String(hints.platform || '').toLowerCase();
+        const osNode = wrap.querySelector('#cpOs');
+        const deviceNode = wrap.querySelector('#cpDevice');
+        if (!osNode || !deviceNode) return;
+        if (/android/.test(actualPlatform)) {
+          osNode.textContent = 'Android';
+          if (!mobileHint) deviceNode.textContent = hints.model ? 'Phone / tablet' : 'Mobile device';
+        } else if (/chrome.?os/.test(actualPlatform)) {
+          osNode.textContent = 'ChromeOS';
+        } else if (/windows/.test(actualPlatform)) {
+          osNode.textContent = 'Windows';
+        } else if (/mac/.test(actualPlatform)) {
+          osNode.textContent = 'macOS';
+        } else if (/linux/.test(actualPlatform) && !androidLikely) {
+          osNode.textContent = 'Linux';
+        }
+      }).catch(() => {});
+    }
     host.append(wrap);
   }
 
