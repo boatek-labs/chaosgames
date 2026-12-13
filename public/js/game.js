@@ -161,36 +161,8 @@
     ${media.some((m) => m.caption && m.type === 'image') ? '' : ''}`;
     const row = $('.shots__row', box); const navs = $$('.shots__nav', box);
     $$('.shot img', box).forEach((im) => { const fit = () => { if (im.naturalWidth && im.closest('.shot:not(.shot--vid)')) im.closest('.shot').style.aspectRatio = `${im.naturalWidth} / ${im.naturalHeight}`; edges(); }; im.complete ? fit() : im.addEventListener('load', fit, { once: true }); im.addEventListener('error', () => im.closest('.shot').classList.add('is-broken'), { once: true }); });
-    let focusFrame = 0;
-    function focusShot() {
-      focusFrame = 0;
-      const center = row.getBoundingClientRect().left + row.clientWidth / 2;
-      let nearest = null, distance = Infinity;
-      $$('.shot', row).forEach((shot) => {
-        const r = shot.getBoundingClientRect();
-        const d = Math.abs((r.left + r.width / 2) - center);
-        if (d < distance) { distance = d; nearest = shot; }
-      });
-      $$('.shot', row).forEach((shot) => {
-        const active = shot === nearest;
-        shot.classList.toggle('is-active', active);
-        if (active) shot.setAttribute('aria-current', 'true'); else shot.removeAttribute('aria-current');
-      });
-    }
-    function onScroll() {
-      const max = row.scrollWidth - row.clientWidth - 2;
-      navs[0].hidden = row.scrollLeft < 8; navs[1].hidden = row.scrollLeft >= max;
-      if (!focusFrame) focusFrame = requestAnimationFrame(focusShot);
-    }
-    row.addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('resize', onScroll); onScroll();
-    const mediaSection = box.closest('#media');
-    if (mediaSection && 'IntersectionObserver' in window) {
-      const reveal = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) { mediaSection.classList.add('media-is-visible'); reveal.disconnect(); }
-      }, { threshold: 0.12 });
-      reveal.observe(mediaSection);
-    } else mediaSection?.classList.add('media-is-visible');
+    function edges() { const max = row.scrollWidth - row.clientWidth - 2; navs[0].hidden = row.scrollLeft < 8; navs[1].hidden = row.scrollLeft >= max; }
+    row.addEventListener('scroll', edges, { passive: true }); addEventListener('resize', edges); edges();
     box.addEventListener('click', (e) => {
       const n = e.target.closest('[data-shots]'); if (n) {
         const shots = $$('.shot', row); const current = Math.max(0, shots.findIndex((shot) => shot.classList.contains('is-active')));
