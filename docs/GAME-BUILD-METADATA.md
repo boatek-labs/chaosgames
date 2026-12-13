@@ -141,3 +141,7 @@ A game may report anonymous launches and crashes: `POST /api/telemetry` with `{ 
 ## Player page
 
 Screenshots and trailers show as one compact scrolling row; selecting an item opens a viewer with thumbnails, zoom, swipe and keyboard controls. "New since you last downloaded" appears when this browser downloaded an older stable version. "Check my device" compares typed memory against the published minimum and says it cannot tell when no minimum is published.
+
+## Deleting a game or upcoming project
+
+Content → Games → Checklist and tools → "Delete this game". The panel first lists what would be removed; the admin must type the slug to confirm. Removed: the game record and redirects, devlog posts tagged to it, wishlists, download records and counts, scores, comments, beta requests, event rewards, access codes, collaborator links, and uploaded files (storage failures are reported so they can be removed manually). A game with successful purchases or grants cannot be deleted because payment records are kept; unpublish it instead. New live games appear automatically in the sitemap, the footer Games list and the page-link band above the footer.

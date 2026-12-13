@@ -29,7 +29,12 @@
       <div class="gd-tool"><h4>Change the slug</h4>
         <p class="fine">Moves this game and its wishlists, purchases, downloads and scores to the new slug. The old page address redirects. Current slug: <b>${esc(game.slug)}</b>.</p>
         <div class="field"><label for="gtSlug">New slug</label><input id="gtSlug" maxlength="60" placeholder="new-slug" autocomplete="off"></div>
-        <div class="gd-tool__act"><button type="button" class="btn btn--outline" id="gtRename">Change slug</button></div></div>`;
+        <div class="gd-tool__act"><button type="button" class="btn btn--outline" id="gtRename">Change slug</button></div></div>
+      <div class="gd-tool gd-tool--wide gd-tool--danger"><h4>Delete this ${game.status === 'announced' || game.status === 'in-development' ? 'project' : 'game'}</h4>
+        <p class="fine">Removes the game page, its pictures, builds, release history, wishlists, scores, comments, beta requests, download counts and its devlog posts, and takes it out of the sitemap and footer. Old links to it will show “not found”. This cannot be undone, so use Backup content first. To hide it without deleting, unpublish it.</p>
+        <div id="gtDelPlan" class="fine">Checking what would be removed…</div>
+        <div class="field"><label for="gtDelConfirm">Type <b>${esc(game.slug)}</b> to confirm</label><input id="gtDelConfirm" autocomplete="off" placeholder="${esc(game.slug)}"></div>
+        <div class="gd-tool__act"><button type="button" class="btn btn--outline" id="gtDelete" disabled>${icon('trash')}Delete everything</button></div></div>`;
 
     $$('[data-go]', host).forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
     $('#gtPreview', host).onclick = async () => {
@@ -59,6 +64,24 @@
         try { await A(`game-tools/${encodeURIComponent(game.slug)}/restore`, { method: 'POST', body: { at: b.dataset.restore } }); C.toast('Details restored'); await onSaved(game.slug); } catch (e) { toastErr(e); }
       }));
     }).catch((e) => { $('#gtHist', host).textContent = e.message; });
+    let blocked = false;
+    A(`game-tools/${encodeURIComponent(game.slug)}/delete-plan`).then((r) => {
+      const c = r.counts; blocked = r.sold > 0;
+      $('#gtDelPlan', host).innerHTML = blocked
+        ? `<b>This game cannot be deleted:</b> ${r.sold} purchase or grant record${r.sold === 1 ? '' : 's'} exist and payment records are kept. Unpublish it instead.`
+        : `Would remove: ${c.wishlists} wishlist entr${c.wishlists === 1 ? 'y' : 'ies'}, ${c.downloads} download record${c.downloads === 1 ? '' : 's'}, ${c.scores} score${c.scores === 1 ? '' : 's'}, ${c.comments} comment${c.comments === 1 ? '' : 's'}, ${c.devlogPosts} devlog post${c.devlogPosts === 1 ? '' : 's'}, ${c.betaRequests} beta request${c.betaRequests === 1 ? '' : 's'} and ${r.files} uploaded file${r.files === 1 ? '' : 's'}.`;
+      sync();
+    }).catch((e) => { $('#gtDelPlan', host).textContent = e.message; });
+    const sync = () => { $('#gtDelete', host).disabled = blocked || $('#gtDelConfirm', host).value.trim() !== game.slug; };
+    $('#gtDelConfirm', host).oninput = sync;
+    $('#gtDelete', host).onclick = async () => {
+      if (!(await C.confirm(`Delete ${game.title} and everything about it? This cannot be undone.`, 'Delete permanently', { confirmLabel: 'Delete everything', danger: true }))) return;
+      try {
+        const r = await A(`game-tools/${encodeURIComponent(game.slug)}/delete`, { method: 'POST', body: { confirm: game.slug } });
+        C.toast(r.filesLeft ? `Deleted. ${r.filesLeft} uploaded file(s) could not be removed from storage and need deleting there.` : 'Deleted');
+        setTimeout(() => location.reload(), r.filesLeft ? 2500 : 700);
+      } catch (e) { toastErr(e); }
+    };
     $('#gtRename', host).onclick = async () => {
       const to = $('#gtSlug', host).value.trim().toLowerCase(); if (!to) return;
       if (!(await C.confirm(`Change the slug from “${game.slug}” to “${to}”? Everything attached to this game moves with it.`, 'Change slug', { confirmLabel: 'Change slug' }))) return;

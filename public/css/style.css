@@ -2013,3 +2013,11 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .compat__out.is-ok { color: #6fe3a8; } .compat__out.is-low { color: #ffc46b; }
 .dlask { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: -2px 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); font-size: .92rem; }
 .dlask span { margin-right: auto; }
+.gd-tool--danger { border-color: #e7b4b0; background: #fdf6f5; }
+.gd-tool--danger .btn:not(:disabled) { color: #a3231a; border-color: #a3231a; }
+/* Crawlable page links, shown as the top band of the footer */
+.seo-discovery { background: var(--ink); color: #d6d6e2; padding: 26px 0 0; }
+.seo-discovery nav { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line-d); font-size: .9rem; }
+.seo-discovery a { color: #d6d6e2; min-height: 32px; display: inline-flex; align-items: center; }
+.seo-discovery a:hover { color: #fff; }
+.seo-discovery + .footer { padding-top: 28px; }

@@ -458,6 +458,7 @@ function seoDiscoveryLinks(pathname, games = [], posts = []) {
   add('/roadmap', 'Public roadmap');
   add('/support', 'Support the studio');
 
+  if (current !== '/') for (const game of games.filter((item) => item.published !== false)) add('/games/' + encodeURIComponent(game.slug), game.title);
   const gameMatch = /^\/games\/([a-z0-9-]+)$/.exec(current);
   const postMatch = /^\/devlog\/([A-Za-z0-9_-]+)$/.exec(current);
   if (current === '/') {
@@ -475,7 +476,7 @@ function seoDiscoveryLinks(pathname, games = [], posts = []) {
     for (const related of posts.filter((item) => item.published !== false && item.id !== post.id)) add('/devlog/' + encodeURIComponent(related.slug || related.id), related.title);
   }
   const items = [...links].slice(0, 18).map(([href, label]) => '<a href="' + esc(href) + '">' + esc(label) + '</a>').join('');
-  return '<aside class="seo-discovery wrap" aria-label="Explore Chaos Games" style="padding:22px 0 30px;border-top:1px solid var(--line,#ddd)"><p class="eyebrow">Explore Chaos Games</p><nav aria-label="Related pages" style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.94rem">' + items + '</nav></aside>';
+  return '<aside class="seo-discovery" aria-label="Explore Chaos Games"><div class="wrap"><nav aria-label="Related pages">' + items + '</nav></div></aside>';
 }
 
 function addSeoDiscoveryLinks(html, pathname, games = [], posts = []) {
@@ -1442,7 +1443,10 @@ async function admin(req, res, url, m, seg, ok) {
     await putContent('game', g.slug, g);
     return ok({ published: want });
   }
-  if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { await db.query("delete from content where kind='game' and id=$1", [seg[2]]); invalidate(); return ok(); }
+  if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { // removes the game and everything attached to it (see lib/game-tools.js)
+    if (!req.staff?.admin) throw new HttpError(403, 'Only the studio admin can do that.');
+    return ok(await extras.deleteGame(seg[2]));
+  }
   if (r === 'POST /role') { const b = await body(); const id = slugify(b.id || b.title); await putContent('role', id, { open: true, skills: [], ...b, id }); return ok(); }
   if (m === 'DELETE' && seg[1] === 'role' && seg[2]) { await db.query("delete from content where kind='role' and id=$1", [seg[2]]); invalidate(); return ok(); }
   if (r === 'POST /post') {
