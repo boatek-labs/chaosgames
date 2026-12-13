@@ -421,7 +421,7 @@
       ...s.games.map((g) => ({ t: g.title, s: `${STATUS[g.status]?.label} · ${(g.genre || []).join(', ')}`, h: '/games/' + g.slug, k: 'Game', x: g.tagline + ' ' + g.description })),
       ...s.games.flatMap((g) => (g.versions || []).map((v) => ({ t: `${g.title} ${verLabel(v.version)}`, s: `Patch notes · ${fmtDate(v.date)}`, h: `/games/${g.slug}#history`, k: 'Update', x: v.notes.join(' ') }))),
       ...s.roles.filter((r) => r.open).map((r) => ({ t: r.title, s: r.type, h: '/#careers', k: 'Job', x: (r.skills || []).join(' ') + ' ' + r.summary })),
-      ...s.posts.map((p) => ({ t: p.title, s: 'Devlog · ' + fmtDate(p.date), h: '/devlog/' + p.id, k: 'Devlog', x: p.body })),
+      ...s.posts.map((p) => ({ t: p.title, s: 'Devlog · ' + fmtDate(p.date), h: '/devlog/' + (p.slug || p.id), k: 'Devlog', x: p.body })),
       ...s.faq.map((f) => ({ t: f.q, s: 'Help', h: '/#faq', k: 'FAQ', x: f.a })),
       { t: 'Report a bug or crash', s: 'Support', h: '/#report', k: 'Help', x: 'bug crash ticket problem error' },
       { t: 'Your account', s: 'Sign in, password, wishlist, email settings', h: '/account', k: 'Account', x: 'login signup password' },
