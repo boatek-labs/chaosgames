@@ -272,7 +272,7 @@
       const g = s.games.find((x) => x.slug === p.game); const d = new Date(p.date);
       const date = isNaN(d) ? '' : `<span class="post__date"><b>${d.getDate()}</b><small>${d.toLocaleDateString(undefined, { month: 'short' })}</small></span>`;
       return `<article class="post reveal">
-        <a href="/devlog/${esc(p.id)}" class="art ${g ? '' : 'post__art--studio'} post__art" tabindex="-1" aria-hidden="true">${g ? C.cover(g, '', p.id) : '<img src="/assets/logo-full-light.png" alt="">'}${date}</a>
+        <a href="/devlog/${esc(p.slug || p.id)}" class="art ${g ? '' : 'post__art--studio'} post__art" tabindex="-1" aria-hidden="true">${g ? C.cover(g, '', p.id) : '<img src="/assets/logo-full-light.png" alt="">'}${date}</a>
         <div class="post__body"><div class="post__meta"><span class="tag">${esc(p.tag)}</span><time datetime="${esc(p.date)}">${C.fmtDate(p.date)}</time><span>${mins(p.body)} min read</span></div>
           <h3><a href="/devlog/${esc(p.id)}">${esc(p.title)}</a></h3><p>${esc(p.body)}</p>
           <a class="more" href="/devlog/${esc(p.id)}" aria-label="Read: ${esc(p.title)}">Read more ${icon('arrow')}</a></div>
