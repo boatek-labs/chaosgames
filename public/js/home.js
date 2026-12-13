@@ -36,7 +36,7 @@
     const target = $('#gameGrid');
     if (target && !target.children.length) target.innerHTML = '<p class="empty" role="status">' + esc(message) + '</p>';
     const next = $('#floatNext small'); if (next && next.textContent.trim() === 'Loading…') next.textContent = 'Updates coming soon';
-    $('#heroStats [data-count]').forEach((el) => { if (el.textContent.trim() === '–') el.textContent = '—'; });
+    $$('#heroStats [data-count]').forEach((el) => { if (el.textContent.trim() === '–') el.textContent = '—'; });
   }
   function showSectionError(name, error) {
     const targets = {
@@ -52,7 +52,7 @@
   function renderHero(s) {
     const plats = new Set(s.games.flatMap((g) => Object.keys(g.builds || {})));
     const stats = { games: s.games.length, platforms: plats.size, downloads: s.games.reduce((a, g) => a + (g.downloads || 0), 0), wishlists: s.games.reduce((a, g) => a + (g.wishlists || 0), 0) };
-    $$('#heroStats [data-count]').forEach((el) => countUp(el, stats[el.dataset.count]));
+    $$$('#heroStats [data-count]').forEach((el) => countUp(el, stats[el.dataset.count]));
     const latest = s.games.filter(C.playable).sort((a, b) => String(b.versions?.[0]?.date).localeCompare(String(a.versions?.[0]?.date)))[0];
     if (latest) {
       const a = $('#heroLatest'); a.href = `/games/${latest.slug}`; a.hidden = false;
