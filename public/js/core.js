@@ -96,7 +96,7 @@
       const width = Number(window.screen?.width) || 0;
       const height = Number(window.screen?.height) || 0;
       const shortSide = width && height ? Math.min(width, height) : Infinity;
-      return Number(navigator.maxTouchPoints) >= 2 && coarse && noHover && shortSide <= 1100;
+      return Number(navigator.maxTouchPoints) > 0 && coarse && noHover && shortSide <= 1100;
     } catch { return false; }
   }
   function platformKey(value) {
