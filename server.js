@@ -368,10 +368,16 @@ function renderGameForCrawler(g) {
 }
 function renderPostForCrawler(p, siteData) {
   const game = (siteData?.games || []).find((item) => item.slug === p.game);
+  const platformStatus = game ? Object.entries(game.builds || {}).map(([platform, build]) => platform.toUpperCase() + ': ' + (build.status || 'planned')).join(' · ') : '';
+  const progress = game ? Object.entries(game.progress || {}).map(([area, value]) => '<li>' + esc(area) + ': ' + esc(String(value)) + '%</li>').join('') : '';
+  const stable = game && (game.versions || []).find((version) => (version.channel || 'stable') === 'stable');
   const gameContext = game
     ? '<section class="section" aria-labelledby="post-game-context"><h2 id="post-game-context">About ' + esc(game.title) + '</h2><p>' +
       esc(game.description || game.tagline || '') + '</p>' +
       ((game.features || []).length ? '<h3>Listed game features</h3><ul>' + game.features.map((feature) => '<li>' + esc(feature) + '</li>').join('') + '</ul>' : '') +
+      (platformStatus ? '<p><b>Platform availability:</b> ' + esc(platformStatus) + '.</p>' : '') +
+      (stable ? '<p><b>Latest listed stable version:</b> ' + esc(stable.version || '') + (stable.date ? ' (' + esc(stable.date) + ')' : '') + '.</p>' : '') +
+      (progress ? '<h3>Published development progress</h3><ul>' + progress + '</ul>' : '') +
       '<p><a href="/games/' + encodeURIComponent(game.slug) + '">View the ' + esc(game.title) + ' game page</a> for current status, platform availability and release information.</p></section>'
     : p.id === 'p3'
       ? '<section class="section" aria-labelledby="post-careers-context"><h2 id="post-careers-context">Work with Chaos Games</h2><p>Chaos Games is an early-stage independent studio based in Ghana. Current volunteer opportunities and application details are published on the careers section of the homepage.</p><p><a href="/#careers">Read about careers and current roles</a> or <a href="/team">view team and studio credits</a>.</p></section>'
