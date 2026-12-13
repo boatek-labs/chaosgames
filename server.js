@@ -146,6 +146,22 @@ async function init() {
     });
     console.log('  Seeded database with starter content.');
   }
+
+  // Give every existing devlog a stable, title-based public slug while retaining its internal ID
+  // for comments, ownership and legacy links.
+  const storedPosts = await db.query("select id, data from content where kind='post' order by sort, id");
+  const usedPostSlugs = new Set();
+  for (const row of storedPosts.rows) {
+    const data = row.data || {};
+    const base = slugify(data.slug || data.title).slice(0, 60) || ('devlog-' + (slugify(row.id).slice(0, 20) || 'post'));
+    let slug = base; let suffix = 2;
+    while (usedPostSlugs.has(slug)) slug = base.slice(0, 54) + '-' + suffix++;
+    usedPostSlugs.add(slug);
+    if (data.slug !== slug) {
+      await db.query("update content set data=jsonb_set(data, '{slug}', to_jsonb($2::text), true), updated_at=now() where kind='post' and id=$1", [row.id, slug]);
+    }
+  }
+
 }
 let SALT = null;
 async function salt() {
