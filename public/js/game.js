@@ -29,6 +29,9 @@
     hero(); buyBar(); about(); gallery(); downloads(); whatsNew(); playInfo(); requirements(); compat(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
+    C.platformReady.then(() => {
+      if (g) { heroActions(); downloads(); }
+    }).catch(() => {});
     if (purchaseConfirmed) C.toast('Purchase confirmed. This game is now in your library.');
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 60);
   });
@@ -236,7 +239,8 @@
     const betaNote = g.hasBeta ? `<div class="beta-cta">${icon('spark')}<div><b>${C.t('Want to try builds before everyone else?')}</b><small>${C.t('Join the beta program for early test builds.')}</small></div><a class="btn btn--line on-dark btn--sm" href="/account?beta=${esc(g.slug)}#beta">${C.t('Apply for beta')}</a></div>` : '';
     if (!plats.length) { $('#gpDownloads').innerHTML = storePanel + `<p class="muted" style="color:var(--text-d2)">No builds yet. ${esc(g.title)} is still in development.</p>` + betaNote; return; }
     const order = ['available', 'beta', 'soon', 'planned'];
-    plats.sort((a, b) => order.indexOf(stateOf(g.builds[a])) - order.indexOf(stateOf(g.builds[b])) || (b === C.OS) - (a === C.OS));
+    plats.sort((a, b) => (Number(b === C.OS) - Number(a === C.OS)) ||
+      (order.indexOf(stateOf(g.builds[a])) - order.indexOf(stateOf(g.builds[b]))));
     $('#gpDownloads').innerHTML = storePanel + plats.map((p) => {
       const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
       const live = st === 'available' || st === 'beta';
@@ -342,10 +346,11 @@
     const uaData = navigator.userAgentData || null;
     const platform = String(uaData?.platform || navigator.platform || '').toLowerCase();
     const touchPoints = Number(navigator.maxTouchPoints) || 0;
-    const android = /Android/i.test(ua) || /android/i.test(platform);
+    const android = C.OS === 'android' || /Android/i.test(ua) || /android/i.test(platform);
     const iphoneOrIpod = /iPhone|iPod/i.test(ua);
     const ipad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1);
-    const androidTablet = android && !/\bMobile\b/i.test(ua);
+    const screenShortSide = Math.min(Number(screen.width) || 9999, Number(screen.height) || 9999);
+    const androidTablet = android && !/\bMobile\b/i.test(ua) && screenShortSide >= 600;
     const coarseTouch = (() => {
       try { return matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches; }
       catch { return false; }
@@ -355,15 +360,15 @@
     // Some Android browsers in desktop-site/privacy modes expose only "Linux".
     // Treat Linux as Android only when independent mobile/touch signals agree.
     const chromeLike = /Chrome|Chromium|CriOS/i.test(ua);
-    const androidLikely = !android && /linux/i.test(platform) &&
-      (uaData?.mobile === true || (chromeLike && smallTouchScreen));
-    const mobileHint = uaData?.mobile === true || android || iphoneOrIpod || ipad ||
+    const androidLikely = C.OS === 'android' || (!android && /linux/i.test(platform) &&
+      (uaData?.mobile === true || (chromeLike && smallTouchScreen)));
+    const mobileHint = C.OS === 'android' || uaData?.mobile === true || android || iphoneOrIpod || ipad ||
       /\bMobile\b/i.test(ua) || androidLikely;
     const tabletHint = ipad || androidTablet ||
       (androidLikely && Math.min(screen.width || 9999, screen.height || 9999) >= 600);
     const device = mobileHint ? (tabletHint ? 'Tablet' : 'Phone')
       : (smallTouchScreen && !/Windows NT|Macintosh/i.test(ua) ? 'Phone / tablet' : 'Computer');
-    let os = android ? 'Android'
+    let os = android || androidLikely ? 'Android'
       : iphoneOrIpod || ipad ? 'iOS / iPadOS'
       : /Windows/i.test(ua) || /win/i.test(platform) ? 'Windows'
       : /Mac OS|Macintosh/i.test(ua) || /mac/i.test(platform) ? 'macOS'
