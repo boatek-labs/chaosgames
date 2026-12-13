@@ -255,7 +255,7 @@
           <div class="footer__brand"><img src="/assets/logo-full-light.png" alt="Chaos Games" class="footer__logo" width="975" height="390">
             <p class="muted" style="color:var(--text-d2)">Dream / Create / Play. Independent games by Gad Ackah.</p><div class="socials" data-socials></div></div>
           <div><h4>Games</h4><ul data-footgames></ul></div>
-          <div><h4>Studio</h4><ul><li><a href="/#studio">About</a></li><li><a href="/team">Team &amp; credits</a></li><li><a href="/#careers">Careers</a></li><li><a href="/#devlog">Devlog</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/press">Press kit</a></li><li><a href="#" data-open-contact>Contact</a></li></ul></div>
+          <div><h4>Studio</h4><ul><li><a href="/#studio">About</a></li><li><a href="/team">Team &amp; credits</a></li><li><a href="/#careers">Careers</a></li><li data-itch-item hidden><a data-itch-link href="https://gaddixegamer.itch.io" target="_blank" rel="noopener noreferrer">Creator page on itch.io</a></li><li><a href="/#devlog">Devlog</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/press">Press kit</a></li><li><a href="#" data-open-contact>Contact</a></li></ul></div>
           <div><h4>Support</h4><ul><li><a href="/#report">Report a bug or crash</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/#downloads">Downloads</a></li><li><a href="/account#beta">Beta program</a></li><li><a href="/support">Support the studio</a></li><li><a href="/account">Your account</a></li></ul></div>
           <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms of use</a></li><li><a href="/cookies">Cookies</a></li></ul></div>
         </div>
@@ -267,7 +267,8 @@
     const soc = { x: 'xsocial', youtube: 'yt', instagram: 'ig', tiktok: 'tiktok', discord: 'discord', whatsapp: 'whatsapp', itch: 'itch' };
     const socials = Object.entries(s.studio.socials || {}).filter(([k, u]) => soc[k] && u).map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="Chaos Games on ${k}">${icon(soc[k])}</a>`).join('');
     $$('[data-socials]').forEach((el) => (el.innerHTML = socials));
-    $$('[data-footgames]').forEach((el) => (el.innerHTML = s.games.map((g) => `<li><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')));
+    $('[data-footgames]').forEach((el) => (el.innerHTML = s.games.map((g) => `<li><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')));
+    const itchItem = $('[data-itch-item]'); const itchLink = $('[data-itch-link]'); const itchUrl = s.studio?.socials?.itch; if (itchItem && itchLink) { itchItem.hidden = !itchUrl; if (itchUrl) itchLink.href = itchUrl; }
     const roles = s.roles.filter((r) => r.open).length;
     $$('[data-roles]').forEach((el) => { el.textContent = roles; el.hidden = !roles; });
     renderAccountChip(); updateWishBadge();
