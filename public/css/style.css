@@ -2013,3 +2013,50 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .compat__out.is-ok { color: #6fe3a8; } .compat__out.is-low { color: #ffc46b; }
 .dlask { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: -2px 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); font-size: .92rem; }
 .dlask span { margin-right: auto; }
+
+
+/* iOS-inspired media rail: centered focus, compact neighbouring previews */
+#media .shots { --shot-h: clamp(190px, 27vw, 310px); padding: 8px 0 18px; }
+#media .shots__row {
+  gap: clamp(12px, 2vw, 20px);
+  padding: 20px max(8vw, calc((100% - 76vw) / 2)) 26px;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 50%;
+  overscroll-behavior-inline: contain;
+}
+#media .shot {
+  flex-basis: clamp(250px, 66vw, 760px);
+  max-width: 78vw;
+  height: var(--shot-h);
+  border-radius: 22px;
+  opacity: .52;
+  transform: scale(.86);
+  filter: saturate(.78);
+  box-shadow: 0 12px 34px rgba(0,0,0,.16);
+  transition: transform .48s cubic-bezier(.2,.75,.25,1), opacity .38s ease, filter .38s ease, box-shadow .48s ease;
+  scroll-snap-align: center;
+  will-change: transform, opacity;
+}
+#media .shot.is-active {
+  opacity: 1;
+  transform: scale(1);
+  filter: none;
+  box-shadow: 0 22px 54px rgba(0,0,0,.28), 0 0 0 1px rgba(255,255,255,.12) inset;
+  z-index: 1;
+}
+#media .shot:not(.is-active) { cursor: pointer; }
+#media .shots__nav { top: calc(var(--shot-h) / 2 - 20px); backdrop-filter: blur(18px); }
+#media .shots__row { scrollbar-width: none; }
+#media .shots__row::-webkit-scrollbar { display: none; }
+#media:not(.media-is-visible) .shots__row { opacity: .35; transform: translateY(18px); }
+#media.media-is-visible .shots__row { opacity: 1; transform: translateY(0); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.75,.25,1); }
+@media (max-width: 700px) {
+  #media .shots { --shot-h: clamp(185px, 58vw, 270px); }
+  #media .shots__row { gap: 10px; padding: 16px 10vw 22px; }
+  #media .shot { flex-basis: 82vw; max-width: 82vw; border-radius: 19px; transform: scale(.84); }
+  #media .shot.is-active { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #media .shots__row, #media .shot, #media .shot.is-active { transition: none !important; scroll-behavior: auto !important; }
+  #media:not(.media-is-visible) .shots__row { opacity: 1; transform: none; }
+}
