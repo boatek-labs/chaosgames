@@ -241,3 +241,23 @@ create table if not exists game_promos (
   active      boolean not null default true,
   created_at  timestamptz not null default now()
 );
+
+-- Update emails already sent per player, game and version (never email the same release twice)
+create table if not exists update_sent (
+  email   text not null,
+  slug    text not null,
+  version text not null,
+  sent_at timestamptz not null default now(),
+  primary key (email, slug, version)
+);
+
+-- Anonymous, consent-only play counts. One row per day/game/version/platform/event; no player or device identifiers.
+create table if not exists telemetry_daily (
+  day      date not null,
+  slug     text not null,
+  version  text not null,
+  platform text not null,
+  event    text not null,
+  n        int  not null default 0,
+  primary key (day, slug, version, platform, event)
+);

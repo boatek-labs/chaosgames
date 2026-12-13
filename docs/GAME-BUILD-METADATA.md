@@ -120,3 +120,24 @@ Uploads are matched to a platform by name: `<slug>-<version>-android.apk`, `<slu
 
 ### Pictures, trailer and videos
 In the same game form, **Pictures and trailer** lets an admin upload or link a cover image, screenshots (JPEG, PNG, WebP or GIF, up to 12 MB each) and gallery videos (MP4 or WebM, up to 200 MB), add captions, reorder, set any screenshot as the cover, remove items, and set a YouTube trailer link. These changes are saved on their own with **Save pictures** and never touch builds, requirements or release history. Pasted details only replace screenshots that came from an earlier paste; pictures added by hand are kept.
+
+## Game tools (admin, Content → Games → Checklist and tools)
+
+- **Checklist before publishing.** Lists what is missing (title, description, cover, a screenshot, a build for every platform marked available, installation, controls, requirements with evidence, release date and notes). Items marked *must fix* are blockers; the rest are suggestions. Publishing is never automatic.
+- **Preview as a player.** Creates a link that shows a draft game exactly as players would see it. The link works for 30 minutes and anyone holding it can view that draft.
+- **Saved versions.** The last 10 versions of the game details are kept. Restoring does not change release history, builds or pictures, and the restore itself can be undone.
+- **Change the slug.** Moves the game, its wishlists, purchases, grants, downloads, scores, beta requests and comments to the new slug. The old page address redirects (301) to the new one. Build metadata and download records are not rewritten except for the slug.
+- **Email players about an update.** Only sends when an admin clicks send. Recipients are verified accounts that allow update emails and own or wishlisted the game; nobody receives the same version twice. The version must exist in the release history.
+- **Unsaved changes warning.** Switching game or leaving the page asks first when the form has unsaved edits.
+
+## Android build details from the APK
+
+When an `.apk` is chosen in Releases, the browser reads `AndroidManifest.xml` (never runs the file) and shows package ID, version name and code, minimum and target API and the CPU folders found in `lib/`. "Save these" stores them as the game's Android details with source `apk-manifest`. RAM, GPU and storage requirements cannot come from an APK and are left unchanged. If the version in the file name differs from the APK's version name, a warning is shown.
+
+## Play counts (optional, consent only)
+
+A game may report anonymous launches and crashes: `POST /api/telemetry` with `{ "slug": "skyline-rush", "version": "1.2.0", "platform": "android", "event": "launch", "consent": true }` (`event` is `launch` or `crash`). Requests without `consent: true` are rejected. Only daily totals per game, version, platform and event are stored; no player, device or IP identifier. Download counts record download starts only, so failed or abandoned downloads cannot be told apart.
+
+## Player page
+
+Screenshots and trailers show as one compact scrolling row; selecting an item opens a viewer with thumbnails, zoom, swipe and keyboard controls. "New since you last downloaded" appears when this browser downloaded an older stable version. "Check my device" compares typed memory against the published minimum and says it cannot tell when no minimum is published.

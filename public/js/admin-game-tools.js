@@ -1,0 +1,93 @@
+/* Studio dashboard: checklist, preview, update emails, saved versions and slug rename for one game ("Tools" tab),
+ * plus the "Downloads & play" statistics view. */
+(() => {
+  const C = window.Chaos; const { $, $$, esc } = C;
+  const K = window.AdminKit; const GD = window.GameDetails; if (!K || !GD) return;
+  const { A, toastErr } = K;
+  const TAB_NAME = { basics: 'Basics', page: 'Game page', platforms: 'Platforms', reqs: 'Requirements', media: 'Pictures', release: 'Release and testing' };
+
+  K.gameTools = (host, { game, onSaved, goTab }) => {
+    if (!game) { host.innerHTML = '<p class="fine">Save the game once, then the checklist, preview, update emails and saved versions appear here.</p>'; return { count: 0 }; }
+    const live = game.published !== false; const items = GD.readiness(game);
+    const blocks = items.filter((x) => x.level === 'block'); const warns = items.filter((x) => x.level === 'warn');
+    const versions = (game.versions || []).filter((v) => v.version);
+    host.innerHTML = `
+      <div class="gd-tool gd-tool--wide"><h4>Before you publish</h4>
+        ${items.length ? `<p class="fine">${blocks.length ? `${blocks.length} thing${blocks.length === 1 ? '' : 's'} must be fixed. ` : ''}${warns.length} suggestion${warns.length === 1 ? '' : 's'}. Missing facts are shown to players as “Not specified”, so none of these invent anything.</p>
+          <ul class="gd-check">${items.map((x) => `<li class="gd-check__${x.level}"><span>${esc(x.text)}</span>${x.tab ? `<button type="button" class="btn btn--outline btn--sm" data-go="${x.tab}">Open ${esc(TAB_NAME[x.tab] || x.tab)}</button>` : ''}</li>`).join('')}</ul>`
+          : '<p class="gd-ok">Everything on the checklist is filled in.</p>'}</div>
+      <div class="gd-tool"><h4>Preview as a player</h4><p class="fine">Opens the page exactly as the public would see it, even while it is a draft. The link works for 30 minutes and anyone who has it can view the draft.</p>
+        <div class="gd-tool__act"><button type="button" class="btn btn--outline" id="gtPreview">Open preview</button></div></div>
+      <div class="gd-tool"><h4>Email players about an update</h4>
+        ${!live ? '<p class="fine">Publish the game first. Updates are only emailed for public games.</p>' : !versions.length ? '<p class="fine">No release has been recorded yet.</p>' : `
+        <p class="fine">Sends to people who own or wishlisted this game and allow update emails. Nobody gets the same version twice.</p>
+        <div class="field"><label for="gtVer">Version</label><select id="gtVer">${versions.map((v) => `<option value="${esc(v.version)}">${esc(v.version)}${v.channel ? ' · ' + esc(v.channel) : ''}</option>`).join('')}</select></div>
+        <div class="gd-tool__act"><span class="fine" id="gtAud">Counting…</span><button type="button" class="btn btn--ink" id="gtSend" disabled>Send update email</button></div>`}</div>
+      <div class="gd-tool"><h4>Saved versions</h4>
+        <p class="fine">The last 10 versions of these details are kept, so a wrong paste can be undone. Restoring does not change release history, builds or pictures.</p>
+        <div id="gtHist" class="gd-hist"><span class="fine">Loading…</span></div></div>
+      <div class="gd-tool"><h4>Change the slug</h4>
+        <p class="fine">Moves this game and its wishlists, purchases, downloads and scores to the new slug. The old page address redirects. Current slug: <b>${esc(game.slug)}</b>.</p>
+        <div class="field"><label for="gtSlug">New slug</label><input id="gtSlug" maxlength="60" placeholder="new-slug" autocomplete="off"></div>
+        <div class="gd-tool__act"><button type="button" class="btn btn--outline" id="gtRename">Change slug</button></div></div>`;
+
+    $$('[data-go]', host).forEach((b) => (b.onclick = () => goTab(b.dataset.go)));
+    $('#gtPreview', host).onclick = async () => {
+      const w = window.open('', '_blank'); // opened first so the browser allows it
+      try { const r = await A(`game-tools/${encodeURIComponent(game.slug)}/preview`, { method: 'POST', body: {} }); if (w) w.location.href = r.url; else location.href = r.url; }
+      catch (e) { if (w) w.close(); toastErr(e); }
+    };
+    const ver = $('#gtVer', host);
+    if (ver) {
+      const audience = async () => {
+        $('#gtSend', host).disabled = true; $('#gtAud', host).textContent = 'Counting…';
+        try { const r = await A(`game-tools/${encodeURIComponent(game.slug)}/update-audience?version=${encodeURIComponent(ver.value)}`);
+          $('#gtAud', host).textContent = r.recipients ? `${r.recipients} player${r.recipients === 1 ? '' : 's'} will get it${r.delivery ? '' : ' (email is not configured, so messages are held)'}.` : 'Nobody left to email for this version.';
+          $('#gtSend', host).disabled = !r.recipients;
+        } catch (e) { $('#gtAud', host).textContent = e.message; }
+      };
+      ver.onchange = audience; audience();
+      $('#gtSend', host).onclick = async () => {
+        if (!(await C.confirm(`Email players that ${game.title} ${ver.value} is out? This cannot be undone.`, 'Send update email', { confirmLabel: 'Send' }))) return;
+        try { const r = await A(`game-tools/${encodeURIComponent(game.slug)}/notify-update`, { method: 'POST', body: { version: ver.value } }); C.toast(`${r.queued} email${r.queued === 1 ? '' : 's'} queued`); audience(); } catch (e) { toastErr(e); }
+      };
+    }
+    A(`game-tools/${encodeURIComponent(game.slug)}/history`).then((r) => {
+      $('#gtHist', host).innerHTML = r.history.length ? `<ul class="gd-hist__list">${r.history.map((h) => `<li><span><b>${esc(h.title || game.title)}</b> · ${h.version ? 'v' + esc(h.version) + ' · ' : ''}${esc(C.fmtDate ? C.fmtDate(h.at) : new Date(h.at).toLocaleString())}</span><button type="button" class="btn btn--outline btn--sm" data-restore="${esc(h.at)}">Restore</button></li>`).join('')}</ul>` : '<span class="fine">No earlier versions yet. One is saved each time you save changed details.</span>';
+      $$('[data-restore]', host).forEach((b) => (b.onclick = async () => {
+        if (!(await C.confirm('Put the game details back to this saved version? Your current details are kept as a saved version too.', 'Restore details', { confirmLabel: 'Restore' }))) return;
+        try { await A(`game-tools/${encodeURIComponent(game.slug)}/restore`, { method: 'POST', body: { at: b.dataset.restore } }); C.toast('Details restored'); await onSaved(game.slug); } catch (e) { toastErr(e); }
+      }));
+    }).catch((e) => { $('#gtHist', host).textContent = e.message; });
+    $('#gtRename', host).onclick = async () => {
+      const to = $('#gtSlug', host).value.trim().toLowerCase(); if (!to) return;
+      if (!(await C.confirm(`Change the slug from “${game.slug}” to “${to}”? Everything attached to this game moves with it.`, 'Change slug', { confirmLabel: 'Change slug' }))) return;
+      try { const r = await A(`game-tools/${encodeURIComponent(game.slug)}/rename`, { method: 'POST', body: { to } }); C.toast('Slug changed'); await onSaved(r.slug); } catch (e) { toastErr(e); }
+    };
+    return { count: blocks.length + warns.length };
+  };
+
+  /* ---------- Downloads & play statistics ---------- */
+  K.VIEWS.gamestats = async () => {
+    let days = 30;
+    const paint = async () => {
+      const d = await A(`game-tools/stats?days=${days}`);
+      const total = d.daily.reduce((n, x) => n + x.downloads, 0); const max = Math.max(1, ...d.daily.map((x) => x.downloads));
+      const titleOf = (slug) => K.gameName ? K.gameName(slug) : slug;
+      const play = {}; d.play.forEach((r) => { const k = `${r.slug}|${r.version}|${r.platform}`; (play[k] = play[k] || { slug: r.slug, version: r.version, platform: r.platform, launch: 0, crash: 0 })[r.event] = r.n; });
+      $('#view').innerHTML = `<div class="ad-sec"><div class="filters">${[7, 30, 90].map((n) => `<button class="chip ${n === days ? 'is-on' : ''}" data-days="${n}" aria-pressed="${n === days}">Last ${n} days</button>`).join('')}</div>
+        <div class="gs-cards"><div class="stat"><small>Downloads started</small><b>${total.toLocaleString()}</b></div><div class="stat"><small>Builds downloaded</small><b>${d.perBuild.length}</b></div><div class="stat"><small>Reported launches</small><b>${Object.values(play).reduce((n, x) => n + x.launch, 0).toLocaleString()}</b></div></div>
+        <h3>Downloads per day</h3>
+        ${d.daily.length ? `<div class="gs-bars" role="img" aria-label="Downloads per day">${d.daily.map((x) => `<span title="${esc(x.day)}: ${x.downloads}" style="height:${Math.max(4, Math.round((x.downloads / max) * 100))}%"></span>`).join('')}</div><p class="fine">${esc(d.daily[0].day)} to ${esc(d.daily[d.daily.length - 1].day)}</p>` : '<p class="fine">No downloads in this period.</p>'}
+        <h3>By game, platform and version</h3>
+        ${d.perBuild.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Game</th><th>Platform</th><th>Version</th><th>Downloads</th><th>Last</th></tr></thead><tbody>${d.perBuild.map((r) => `<tr><td>${esc(titleOf(r.slug))}</td><td>${esc(r.platform)}</td><td>${esc(r.version || 'Not specified')}</td><td>${r.downloads}</td><td>${esc(r.last_day)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="fine">Nothing to show yet.</p>'}
+        <h3>Play counts reported by games</h3>
+        ${Object.keys(play).length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Game</th><th>Version</th><th>Platform</th><th>Launches</th><th>Crashes</th><th>Crash share</th></tr></thead><tbody>${Object.values(play).map((r) => `<tr><td>${esc(titleOf(r.slug))}</td><td>${esc(r.version)}</td><td>${esc(r.platform)}</td><td>${r.launch}</td><td>${r.crash}</td><td>${r.launch ? (100 * r.crash / r.launch).toFixed(1) + '%' : 'Not specified'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="fine">No games are reporting yet.</p>'}
+        <p class="fine">Download counts are recorded when a download starts, so failed or abandoned downloads cannot be told apart here. Play counts are anonymous totals per day and only arrive when a game sends them with the player’s consent. No player, device or IP address is stored. See the integration notes in <b>docs/GAME-BUILD-METADATA.md</b> for how a game reports them.</p></div>`;
+      $$('[data-days]').forEach((b) => (b.onclick = () => { days = Number(b.dataset.days); paint(); }));
+    };
+    await paint();
+  };
+  const at = K.TABS.findIndex(([k]) => k === 'analytics');
+  if (!K.TABS.some(([k]) => k === 'gamestats')) K.TABS.splice(at >= 0 ? at + 1 : 1, 0, ['gamestats', 'Downloads & play']);
+})();

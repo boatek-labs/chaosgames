@@ -29,8 +29,8 @@
   }
 
   // Each section lives in one tab pane (see PANES); all panes stay in the form so saving reads every field.
-  const PANES = [['paste', 'Paste details'], ['basics', 'Basics'], ['page', 'Game page'], ['platforms', 'Platforms'], ['reqs', 'Requirements'], ['media', 'Pictures'], ['release', 'Release and testing']];
-  const PANE_OF = { 'Basics': 'basics', 'Paste game details': 'paste', 'What players see on the game page': 'page', 'Platforms and builds': 'platforms', 'System requirements': 'reqs', 'Pictures and trailer': 'media', 'This version’s release notes': 'release', 'Testing': 'release' };
+  const PANES = [['paste', 'Paste details'], ['basics', 'Basics'], ['page', 'Game page'], ['platforms', 'Platforms'], ['reqs', 'Requirements'], ['media', 'Pictures'], ['release', 'Release and testing'], ['tools', 'Tools']];
+  const PANE_OF = { 'Basics': 'basics', 'Paste game details': 'paste', 'What players see on the game page': 'page', 'Platforms and builds': 'platforms', 'System requirements': 'reqs', 'Pictures and trailer': 'media', 'This version’s release notes': 'release', 'Testing': 'release', 'Checklist and tools': 'tools' };
   const sec = (title, hint, body) => `<fieldset class="gd-sec" data-pane="${PANE_OF[title]}"><legend>${title}</legend>${hint ? `<p class="fine">${hint}</p>` : ''}${body}</fieldset>`;
   const fld = (id, label, input, hint) => `<div class="field"><label for="${id}">${label}</label>${input}${hint ? `<small class="fine">${hint}</small>` : ''}</div>`;
   const inp = (id, ph = '', extra = '') => `<input id="${id}" name="${id}" placeholder="${esc(ph)}" autocomplete="off" ${extra}>`;
@@ -41,7 +41,7 @@
       <fieldset class="gd-sec" data-pane="paste"><legend>Paste game details</legend>
         <p class="fine">Paste the details text from the game’s project (JSON as text). “Fill form” checks it and fills the other tabs. Nothing is saved until you review them and click Save. The pasted text itself is never stored.</p>
         <div class="gd-paste"><textarea id="gdPaste" class="json" spellcheck="false" rows="8" aria-label="Game details text" placeholder="${esc(PLACEHOLDER)}"></textarea>
-          <div class="filters"><button class="btn btn--ink" type="button" id="gdFill">Fill form</button><button class="btn btn--outline" type="button" id="gdClear">Clear text</button></div></div></fieldset>
+          <div class="filters"><button class="btn btn--ink" type="button" id="gdFill">Fill form</button><button class="btn btn--outline" type="button" id="gdClear">Clear text</button><span class="gd-sp"></span><button class="btn btn--outline btn--sm" type="button" id="gdCopyJson">Copy example JSON</button><button class="btn btn--outline btn--sm" type="button" id="gdCopyPrompt">Copy prompt for the game project</button></div></div></fieldset>
       ${sec('Basics', '', `
         <div class="row2">${fld('gd_title', 'Title', inp('gd_title', 'Skyline Rush', 'maxlength="120"'))}${fld('gd_slug', 'Slug (unique game ID)', inp('gd_slug', 'skyline-rush', 'maxlength="60"'), '<span id="gd_slugNote"></span>')}</div>
         ${fld('gd_tagline', 'Tagline', inp('gd_tagline', 'One line that sells the game', 'maxlength="200"'))}
@@ -75,6 +75,7 @@
       ${sec('Testing', '', `
         <div class="gd-plats">${GD.DEVICES.map((p) => `<label class="chip-check"><input type="checkbox" name="gd_tested" value="${p}"><span>Tested on ${PLAT_LABEL[p]}</span></label>`).join('')}</div>
         ${fld('gd_testNotes', 'Testing notes (one per line)', area('gd_testNotes', 'Device, OS and date of each test', 3))}`)}
+      ${sec('Checklist and tools', '', '<div id="gdTools" class="gd-tools"></div>')}
       <div class="gd-savebar"><button class="btn btn--ink" type="submit">Save game details</button><span class="fine">Saving does not publish the game.</span><div class="msg gd-msg" id="gdSaveMsg" role="status"></div></div>
     </form>`;
   }
@@ -95,6 +96,17 @@
     nav.onclick = (e) => { const b = e.target.closest('[role=tab]'); if (b) showPane(b.dataset.pane); };
     nav.onkeydown = (e) => { const tabs = $$('[role=tab]', nav); const i = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true'); const to = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1; if (to >= 0) { e.preventDefault(); showPane(tabs[to].dataset.pane, true); } };
     showPane(game ? 'basics' : 'paste');
+    // dirty tracking: warn before leaving with unsaved changes
+    let dirty = false; const markDirty = (e) => { if (e.target.closest('#gdTools, #gdMedia, #gdPaste')) return; dirty = true; };
+    f.addEventListener('input', markDirty); f.addEventListener('change', markDirty);
+    K.gdDirty = () => dirty && document.body.contains(f);
+    if (!K.gdUnload) { K.gdUnload = true; window.addEventListener('beforeunload', (ev) => { if (K.gdDirty && K.gdDirty()) { ev.preventDefault(); ev.returnValue = ''; } }); }
+    // tools tab (checklist, preview, update emails, saved versions, slug change)
+    const tools = K.gameTools ? K.gameTools($('#gdTools'), { game, onSaved, goTab: (k) => showPane(k) }) : { count: 0 };
+    if (tools.count) $('#gdt_tools').innerHTML = `Tools <span class="n">${tools.count}</span>`;
+    const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove(); } C.toast(`${what} copied`); };
+    $('#gdCopyJson').onclick = () => copy(GD.exampleText(), 'Example JSON');
+    $('#gdCopyPrompt').onclick = () => copy(GD.promptText(), 'Prompt');
     const knownGame = (slug) => (K.site.games || []).find((x) => x.slug === slug);
 
     const upload = (p, slug) => {
@@ -257,7 +269,7 @@
         if (game) { const mm = read(); mm.media = { cover: ms.cover || null, screenshots: ms.items.filter((x) => x.type === 'image' && x.d).map((x) => x.src), trailer: ms.trailer || null }; checked.value.media = mm.media; }
         const r = await A('game/details', { method: 'POST', body: { details: checked.value, channel: g('gd_channel').value } });
         C.toast(r.created ? 'Saved as a new draft' : 'Game details saved'); out.textContent = r.published ? 'Saved. The game is published, so the page is already updated.' : 'Saved as a draft. It is not public until you publish it.';
-        out.className = 'msg gd-msg msg--ok'; K.gdFlash = out.textContent; await onSaved(r.game.slug);
+        out.className = 'msg gd-msg msg--ok'; K.gdFlash = out.textContent; dirty = false; await onSaved(r.game.slug);
       } catch (err) { out.className = 'msg gd-msg msg--err'; out.textContent = err.message; }
     };
 
@@ -267,7 +279,8 @@
       const live = game.published !== false;
       state.innerHTML = `<span class="status ${live ? 'status--ok' : 'status--warn'}">${live ? 'Published' : 'Draft · not public'}</span><button class="btn ${live ? 'btn--outline' : 'btn--ink'} btn--sm" type="button" id="gdPub">${live ? 'Unpublish' : 'Publish game'}</button>`;
       $('#gdPub').onclick = async () => {
-        const ok = await C.confirm(live ? `Hide ${game.title} from the public site?` : `Make ${game.title} visible to everyone on the site?`, live ? 'Unpublish game' : 'Publish game', { confirmLabel: live ? 'Unpublish' : 'Publish' });
+        const left = live ? [] : GD.readiness(game).filter((x) => x.level === 'warn').map((x) => x.text);
+        const ok = await C.confirm(live ? `Hide ${game.title} from the public site?` : `Make ${game.title} visible to everyone on the site?${left.length ? ' Still open: ' + left.slice(0, 5).join(' ') + (left.length > 5 ? ` (+${left.length - 5} more)` : '') : ''}`, live ? 'Unpublish game' : 'Publish game', { confirmLabel: live ? 'Unpublish' : 'Publish' });
         if (!ok) return;
         try { await A(`game/${encodeURIComponent(game.slug)}/publish`, { method: 'POST', body: { published: !live } }); C.toast(live ? 'Game hidden' : 'Game published'); await onSaved(game.slug); } catch (err) { toastErr(err); }
       };

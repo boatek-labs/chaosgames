@@ -333,6 +333,7 @@
           <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div></div>
           <div class="field"><label for="upCh">Build access</label><select id="upCh" name="channel"><option value="stable">Free download · public</option><option value="paid">Game store · private build</option><option value="beta">Approved beta testers only</option></select><small class="fine">Private store builds are required before enabling a price for a game.</small></div>
           <label class="drop"><input type="file" id="upFile" name="file"><span id="upName">Choose the build file (.exe, .zip, .apk, .AppImage…)</span></label>
+          <div id="apkInfo" class="gd-ok" hidden></div>
           <progress id="upProg" max="100" value="0" hidden style="width:100%"></progress>
           <button class="btn btn--ink" type="submit">${icon('download')}Upload build</button><div class="msg" role="status"></div></form>
         <form class="item form" id="relForm" novalidate><b>2 · Publish release notes</b><p class="fine">Adds an entry to the game's update history. Stable releases also become the current version.</p>
@@ -358,9 +359,27 @@
       $('#upGame').addEventListener('change', () => { $('#upVer').value = currentVersion($('#upGame').value); $('#upVer').dataset.auto = 'true'; });
       $('#rlGame').addEventListener('change', () => { $('#rlVer').value = currentVersion($('#rlGame').value); $('#rlVer').dataset.auto = 'true'; });
       syncVersions();
+      // Static read of the APK's manifest in the browser; the file is never run.
+      const readApkInto = async (f, box, form) => {
+        try {
+          const i = await window.ApkInfo.readApk(f);
+          const rows = [['Package ID', i.packageId], ['Version name', i.versionName], ['Version code', i.versionCode], ['Min Android API', i.minSdk], ['Target API', i.targetSdk], ['Architectures', (i.architectures || []).join(', ')]].filter((r) => r[1] !== undefined && r[1] !== '' && r[1] !== null);
+          const fnVer = window.GameDetails?.matchBuildFilename(f.name, site.games.map((g) => g.slug))?.version;
+          const warn = fnVer && i.versionName && fnVer !== i.versionName ? `<p class="fine" style="color:#a15c00">The file name says ${esc(fnVer)} but the APK says ${esc(i.versionName)}. Check the version before uploading.</p>` : '';
+          box.hidden = false;
+          box.innerHTML = `<b>Read from the APK manifest</b><ul class="fine">${rows.map((r) => `<li>${esc(r[0])}: <b>${esc(r[1])}</b></li>`).join('')}</ul>${warn}<button type="button" class="btn btn--outline btn--sm" id="apkSave">Save these as the game's Android details</button>`;
+          $('#apkSave').onclick = async () => {
+            const slug = form.elements.slug.value;
+            try { await A(`game-tools/${slug}/build-info`, { method: 'POST', body: { ...i, platform: 'android' } }); C.setMsg(form, 'Saved to the game\'s Android details (source: APK manifest). Requirements such as RAM and GPU are not in an APK and stay as they were.', 'ok'); }
+            catch (err) { toastErr(err); }
+          };
+        } catch { box.hidden = false; box.innerHTML = '<span class="fine">Could not read this APK\'s manifest here. You can still upload it.</span>'; }
+      };
       $('#upFile').onchange = (e) => {
         const f = e.target.files[0]; $('#upName').textContent = f ? `${f.name} · ${C.fmtSize(f.size)}` : 'Choose the build file';
-        const form = $('#upForm'); if (!f || !window.GameDetails) return;
+        const form = $('#upForm'); const box = $('#apkInfo'); box.hidden = true; box.innerHTML = '';
+        if (f && /\.apk$/i.test(f.name) && window.ApkInfo) readApkInto(f, box, form);
+        if (!f || !window.GameDetails) return;
         // <slug>-<version>-android.apk, -windows.exe or -linux.x86_64 picks the game, platform and version for you
         const hit = window.GameDetails.matchBuildFilename(f.name, site.games.map((g) => g.slug));
         if (!hit) return C.setMsg(form, 'This file name does not follow slug-version-platform (for example skyline-rush-1.2.0-android.apk), so choose the game, platform and version yourself.', 'warn');
@@ -451,7 +470,12 @@
           target.innerHTML = editor(obj, kind === 'games' ? 'Game data' : 'Role data', kind === 'games'
             ? 'status: announced · in-development · early-access · released. builds.<platform>.status: available · beta · coming-soon · planned. media: [{"type":"image","src":"https://…","caption":"…"}] or {"type":"video","src":"…","poster":"…"}. trailer: a YouTube link. Setting status to "released" emails everyone waiting.'
             : 'Set open to false to close a role without deleting it.'); };
-        $('#ctPick').onchange = pick; pick();
+        let shown = $('#ctPick').value;
+        $('#ctPick').onchange = () => {
+          if (window.AdminKit.gdDirty?.() && !confirm('You have unsaved changes to this game. Leave without saving?')) { $('#ctPick').value = shown; return; }
+          shown = $('#ctPick').value; pick();
+        };
+        pick();
       };
       const editor = (obj, title, help) => `<form class="item form" id="jsonForm" novalidate><b>${title}</b><p class="fine">${help}</p>
         ${title === 'Studio profile' ? `<div class="field"><label for="studioWhatsApp">WhatsApp channel URL</label><input id="studioWhatsApp" name="whatsapp" type="url" inputmode="url" placeholder="https://whatsapp.com/channel/…" value="${esc(obj.socials?.whatsapp || '')}"><small class="fine">Shown as a WhatsApp icon in the site footer when saved.</small></div>` : ''}

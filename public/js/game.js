@@ -6,7 +6,8 @@
 
   C.ready.then(async ({ site }) => {
     g = site?.games.find((x) => x.slug === slug);
-    if (!g) { try { g = await C.api('games/' + encodeURIComponent(slug)); } catch { return notFound(); } }
+    const previewTok = new URLSearchParams(location.search).get('preview');
+    if (!g) { try { g = await C.api('games/' + encodeURIComponent(slug) + (previewTok ? '?preview=' + encodeURIComponent(previewTok) : '')); } catch { return notFound(); } }
     if (!g) return notFound();
     let purchaseConfirmed = false;
     const params = new URLSearchParams(location.search);
@@ -24,8 +25,8 @@
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
     }
     document.title = `${g.title} | Chaos Games Ghana (${(g.genre || []).slice(0, 2).join(' / ') || 'game'})`;
-    if (g.published === false) $('.wrap').insertAdjacentHTML('afterbegin', '<p class="draft-banner" role="status"><b>Draft.</b> Only studio admins can see this page. Publish the game from the dashboard to make it public.</p>');
-    hero(); buyBar(); about(); gallery(); downloads(); playInfo(); requirements(); history(); alerts(); share(); community();
+    if (g.published === false) $('.wrap').insertAdjacentHTML('afterbegin', `<p class="draft-banner" role="status"><b>Draft preview.</b> ${previewTok ? 'You are viewing this through a temporary preview link.' : 'Only studio admins can see this page.'} Publish the game from the dashboard to make it public.</p>`);
+    hero(); buyBar(); about(); gallery(); downloads(); whatsNew(); playInfo(); requirements(); compat(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
     if (purchaseConfirmed) C.toast('Purchase confirmed. This game is now in your library.');
@@ -59,7 +60,7 @@
       ${g.itchUrl ? `<a class="btn btn--line on-dark" href="${esc(g.itchUrl)}" target="_blank" rel="noopener noreferrer">${icon('itch')}View on itch.io</a>` : ''}`;
   }
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-play-trailer]')) setTimeout(() => $('#gMain [data-yt]')?.click(), 400);
+    if (e.target.closest('[data-play-trailer]')) { e.preventDefault(); if (media[0]?.type === 'youtube') openLb(0); else $('#media')?.scrollIntoView({ behavior: 'smooth' }); }
   });
   let promoCode = '';
   document.addEventListener('submit', async (e) => {
@@ -135,6 +136,8 @@
 
   /* ---------- media ---------- */
   const ytId = (u) => (String(u).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/) || [])[1];
+  /* ---------- screenshots and trailer: one scrolling row (like an app store listing); tapping opens the viewer ---------- */
+  const thumbOf = (m) => m.type === 'youtube' ? `https://i.ytimg.com/vi/${m.id}/hqdefault.jpg` : m.poster || m.src;
   function gallery() {
     media = [...(g.trailer && ytId(g.trailer) ? [{ type: 'youtube', id: ytId(g.trailer), caption: `${g.title} trailer` }] : []), ...(g.media || [])];
     const box = $('#gpMedia');
@@ -143,46 +146,72 @@
         <p class="fine soon-note" style="color:var(--text-d2)">Screenshots and a trailer are on the way. Wishlist ${esc(g.title)} to see them first.</p>`;
       return;
     }
-    const thumb = (m) => m.type === 'youtube' ? `https://i.ytimg.com/vi/${m.id}/hqdefault.jpg` : m.poster || m.src;
-    box.innerHTML = `<div class="gallery">
-      <div class="gallery__main" id="gMain"></div>
-      ${media.length > 1 ? `<div class="hwrap on-dark" style="--fade: var(--ink)"><div class="gallery__strip" role="tablist" aria-label="Media">${media.map((m, i) => `
-        <button class="gallery__thumb" role="tab" data-i="${i}" aria-label="${esc(m.caption || (m.type === 'image' ? 'Screenshot' : 'Video') + ' ' + (i + 1))}"><img src="${esc(thumb(m))}" alt="" loading="lazy">${m.type !== 'image' ? '<span class="vid">VIDEO</span>' : ''}</button>`).join('')}</div></div>` : ''}
-    </div>`;
-    show(0);
+    box.innerHTML = `<div class="shots">
+      <button class="shots__nav shots__nav--l" type="button" data-shots="-1" aria-label="Scroll left" hidden><svg width="20" height="20"><use href="#i-arrow"/></svg></button>
+      <div class="shots__row" tabindex="0" role="list" aria-label="Screenshots and trailer">${media.map((m, i) => `
+        <button class="shot ${m.type !== 'image' ? 'shot--vid' : ''}" type="button" role="listitem" data-i="${i}" aria-label="${esc(m.type === 'youtube' ? 'Play trailer' : m.type === 'video' ? 'Play video: ' + (m.caption || '') : (m.caption || 'Screenshot ' + (i + 1)) + ', open full size')}">
+          ${m.type === 'video' && !m.poster ? '<span class="shot__ph" aria-hidden="true"></span>' : `<img src="${esc(thumbOf(m))}" alt="" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async">`}
+          ${m.type !== 'image' ? `<span class="shot__play" aria-hidden="true">${icon('play')}</span>${m.type === 'youtube' ? '<span class="shot__tag">Trailer</span>' : '<span class="shot__tag">Video</span>'}` : ''}
+        </button>`).join('')}</div>
+      <button class="shots__nav shots__nav--r" type="button" data-shots="1" aria-label="Scroll right" hidden><svg width="20" height="20"><use href="#i-arrow"/></svg></button>
+    </div>
+    ${media.some((m) => m.caption && m.type === 'image') ? '' : ''}`;
+    const row = $('.shots__row', box); const navs = $$('.shots__nav', box);
+    $$('.shot img', box).forEach((im) => { const fit = () => { if (im.naturalWidth && im.closest('.shot:not(.shot--vid)')) im.closest('.shot').style.aspectRatio = `${im.naturalWidth} / ${im.naturalHeight}`; edges(); }; im.complete ? fit() : im.addEventListener('load', fit, { once: true }); im.addEventListener('error', () => im.closest('.shot').classList.add('is-broken'), { once: true }); });
+    function edges() { const max = row.scrollWidth - row.clientWidth - 2; navs[0].hidden = row.scrollLeft < 8; navs[1].hidden = row.scrollLeft >= max; }
+    row.addEventListener('scroll', edges, { passive: true }); addEventListener('resize', edges); edges();
     box.addEventListener('click', (e) => {
-      const t = e.target.closest('.gallery__thumb'); if (t) return show(+t.dataset.i);
-      const yt = e.target.closest('[data-yt]');
-      if (yt && !C.consent()?.media) { C.openConsentPrefs(); C.toast(C.t('Turn on “Embedded media” to play YouTube trailers.')); return; }
-      if (yt) { yt.outerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt.dataset.yt}?autoplay=1&rel=0" title="${esc(g.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>`; return; }
-      if (e.target.closest('#gMain img')) openLb(lbIndex);
+      const n = e.target.closest('[data-shots]'); if (n) { row.scrollBy({ left: Number(n.dataset.shots) * row.clientWidth * 0.85, behavior: 'smooth' }); return; }
+      const t = e.target.closest('.shot'); if (t) openLb(+t.dataset.i, t);
     });
   }
-  function show(i) {
-    lbIndex = i; const m = media[i];
-    $$('.gallery__thumb').forEach((t) => t.setAttribute('aria-current', +t.dataset.i === i));
-    $('#gMain').innerHTML = m.type === 'youtube'
-      ? `<img src="https://i.ytimg.com/vi/${m.id}/maxresdefault.jpg" onerror="this.src='https://i.ytimg.com/vi/${m.id}/hqdefault.jpg'" alt=""><button class="play" data-yt="${m.id}" aria-label="Play trailer (loads YouTube)"><span>${icon('play')}</span></button>`
-      : m.type === 'video' ? `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} controls playsinline preload="metadata"></video>`
-      : `<img src="${esc(m.src)}" alt="${esc(m.caption || g.title + ' screenshot')}">`;
-    $('.gallery__thumb[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }
 
-  // lightbox: images only, swipe + arrow keys
-  const lb = $('#lightbox'); const imgs = () => media.map((m, i) => ({ ...m, i })).filter((m) => m.type === 'image');
-  function openLb(i) { const list = imgs(); if (!list.length) return; lbIndex = i; lb.hidden = false; requestAnimationFrame(() => lb.classList.add('is-open')); C.lockScroll(true); paintLb(); $('[data-lb=close]', lb).focus(); }
-  function closeLb() { lb.classList.remove('is-open'); setTimeout(() => (lb.hidden = true), 250); C.lockScroll(false); }
-  function step(d) { const list = imgs(); let k = list.findIndex((m) => m.i === lbIndex); k = (k + d + list.length) % list.length; lbIndex = list[k].i; paintLb(); }
-  function paintLb() {
-    const list = imgs(); const k = list.findIndex((m) => m.i === lbIndex); const m = list[k] || list[0];
-    $('#lbStage').innerHTML = `<img src="${esc(m.src)}" alt="${esc(m.caption || '')}">`;
-    $('#lbCap').textContent = m.caption || ''; $('#lbCount').textContent = `${k + 1} / ${list.length}`;
-    $$('.lightbox__nav', lb).forEach((b) => (b.hidden = list.length < 2));
+  /* ---------- viewer: every picture and video, swipe/arrow keys, thumbnails, zoom, swipe down to close ---------- */
+  const lb = $('#lightbox'); let lbOpener = null; let zoomed = false;
+  const lbStage = () => $('#lbStage');
+  function openLb(i, opener) {
+    if (!media.length) return; lbOpener = opener || document.activeElement; lbIndex = Math.max(0, Math.min(i, media.length - 1));
+    lb.hidden = false; requestAnimationFrame(() => lb.classList.add('is-open')); C.lockScroll(true);
+    $('#lbStrip').innerHTML = media.map((m, k) => `<button type="button" class="lb-thumb" data-k="${k}" aria-label="${esc(m.caption || (m.type === 'image' ? 'Screenshot ' + (k + 1) : m.type === 'youtube' ? 'Trailer' : 'Video'))}"><img src="${esc(thumbOf(m))}" alt="" loading="lazy">${m.type !== 'image' ? `<span class="lb-thumb__play">${icon('play')}</span>` : ''}</button>`).join('');
+    paintLb(); $('[data-lb=close]', lb).focus();
   }
-  lb.addEventListener('click', (e) => { const a = e.target.closest('[data-lb]')?.dataset.lb; if (a === 'close' || e.target === $('#lbStage')) closeLb(); if (a === 'prev') step(-1); if (a === 'next') step(1); });
-  addEventListener('keydown', (e) => { if (lb.hidden) return; if (e.key === 'Escape') closeLb(); if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
-  let sx = null; lb.addEventListener('touchstart', (e) => (sx = e.touches[0].clientX), { passive: true });
-  lb.addEventListener('touchend', (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); sx = null; });
+  function closeLb() { if (lb.hidden) return; lb.classList.remove('is-open'); lbStage().innerHTML = ''; setTimeout(() => (lb.hidden = true), 220); C.lockScroll(false); lbOpener?.focus?.(); }
+  function step(d) { zoomed = false; lbIndex = (lbIndex + d + media.length) % media.length; paintLb(); }
+  function paintLb() {
+    const m = media[lbIndex]; zoomed = false; const st = lbStage(); st.classList.remove('is-zoomed');
+    if (m.type === 'image') {
+      st.innerHTML = `<div class="lb-wait" aria-hidden="true"></div><img class="lb-img" src="${esc(m.src)}" alt="${esc(m.caption || g.title + ' screenshot')}" draggable="false">`;
+      const im = $('.lb-img', st); im.addEventListener('load', () => $('.lb-wait', st)?.remove(), { once: true }); im.addEventListener('error', () => { st.innerHTML = '<p class="lb-err">This picture could not be loaded.</p>'; }, { once: true });
+    } else if (m.type === 'video') st.innerHTML = `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} controls autoplay playsinline></video>`;
+    else st.innerHTML = `<div class="lb-yt"><img src="https://i.ytimg.com/vi/${m.id}/hqdefault.jpg" alt=""><button class="play" type="button" data-yt="${m.id}" aria-label="Play trailer (loads YouTube)"><span>${icon('play')}</span></button></div>`;
+    $('#lbCap').textContent = m.caption || ''; $('#lbCount').textContent = `${lbIndex + 1} / ${media.length}`;
+    $$('.lightbox__nav', lb).forEach((b) => (b.hidden = media.length < 2)); $('#lbStrip').hidden = media.length < 2;
+    $$('.lb-thumb', lb).forEach((t) => t.setAttribute('aria-current', +t.dataset.k === lbIndex)); $('.lb-thumb[aria-current=true]', lb)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    [lbIndex - 1, lbIndex + 1].forEach((k) => { const n = media[(k + media.length) % media.length]; if (n?.type === 'image') new Image().src = n.src; }); // warm the neighbours
+  }
+  function setZoom(on, ev) {
+    const im = $('.lb-img', lbStage()); if (!im) return; zoomed = on; lbStage().classList.toggle('is-zoomed', on);
+    if (on && ev) { const r = im.getBoundingClientRect(); im.style.transformOrigin = `${((ev.clientX - r.left) / r.width) * 100}% ${((ev.clientY - r.top) / r.height) * 100}%`; }
+  }
+  lb.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-lb]')?.dataset.lb; if (a === 'close') return closeLb(); if (a === 'prev') return step(-1); if (a === 'next') return step(1);
+    const th = e.target.closest('.lb-thumb'); if (th) { lbIndex = +th.dataset.k; return paintLb(); }
+    const yt = e.target.closest('[data-yt]');
+    if (yt) { if (!C.consent()?.media) { C.openConsentPrefs(); C.toast(C.t('Turn on “Embedded media” to play YouTube trailers.')); return; } $('.lb-yt', lb).innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt.dataset.yt}?autoplay=1&rel=0" title="${esc(g.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`; return; }
+    if (e.target.classList.contains('lb-img')) return setZoom(!zoomed, e);
+    if (e.target === lbStage() || e.target.classList.contains('lightbox__stage')) closeLb();
+  });
+  lb.addEventListener('pointermove', (e) => { if (zoomed && e.pointerType === 'mouse') { const im = $('.lb-img', lbStage()); if (im) { const r = im.parentElement.getBoundingClientRect(); im.style.transformOrigin = `${Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))}% ${Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100))}%`; } } });
+  addEventListener('keydown', (e) => {
+    if (lb.hidden) return;
+    if (e.key === 'Escape') closeLb(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'Home') { lbIndex = 0; paintLb(); } else if (e.key === 'End') { lbIndex = media.length - 1; paintLb(); }
+    else if (e.key === 'Tab') { const f = $$('button, [href]', lb).filter((x) => !x.hidden && x.offsetParent !== null); if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
+  });
+  let t0 = null; lb.addEventListener('touchstart', (e) => { t0 = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+  lb.addEventListener('touchend', (e) => {
+    if (!t0 || zoomed) { t0 = null; return; } const dx = e.changedTouches[0].clientX - t0.x, dy = e.changedTouches[0].clientY - t0.y; t0 = null;
+    if (dy > 90 && dy > Math.abs(dx) * 1.5) closeLb(); else if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  });
 
   /* ---------- downloads ---------- */
   const stateOf = (b) => !b ? 'none' : b.status === 'available' ? 'available' : b.status === 'beta' ? 'beta' : b.status === 'coming-soon' ? 'soon' : 'planned';
@@ -261,6 +290,44 @@
       ${hasMinRec ? `<div class="reqcols"><div class="reqbox"><b>Minimum</b>${dl(info.minimum, true)}</div><div class="reqbox"><b>Recommended</b>${dl(info.recommended, true)}</div></div>` : ''}
       ${cards ? `<div class="reqgrid">${cards}</div>` : ''}
       <p class="fine testing">${tested.length ? `<b>Tested on:</b> ${esc(tested.join(', '))}.` : '<b>Tested on:</b> <span class="is-unknown">Not specified</span>'} ${(t?.notes || []).map((n) => esc(n)).join(' ')}</p>`;
+  }
+
+
+  /* ---------- what's new since this device last downloaded, and a device check ---------- */
+  const seenKey = () => 'cg-seen-' + g.slug;
+  const getSeen = () => { try { return localStorage.getItem(seenKey()) || ''; } catch { return ''; } };
+  const setSeen = (v) => { try { localStorage.setItem(seenKey(), v); } catch { /* storage unavailable */ } };
+  function whatsNew() {
+    const host = $('#gpDownloads'); if (!host) return;
+    const vs = (g.versions || []).filter((v) => (v.channel || 'stable') === 'stable');
+    host.addEventListener('click', (e) => { const a = e.target.closest('a[href^="/api/download/"]'); if (a && vs[0]) setSeen(vs[0].version); });
+    const seen = getSeen(); if (!seen || !vs.length) return;
+    const all = g.versions || []; const at = all.findIndex((v) => v.version === seen); if (at <= 0) return;
+    const fresh = all.slice(0, at).filter((v) => (v.channel || 'stable') === 'stable'); if (!fresh.length) return;
+    const box = document.createElement('div'); box.className = 'whatsnew';
+    box.innerHTML = `<div><b>New since you last downloaded (${esc(C.verLabel(seen))})</b><button type="button" class="linkbtn" data-wn-x aria-label="Dismiss">Dismiss</button></div>
+      <ul>${fresh.slice(0, 3).map((v) => `<li><b>${esc(C.verLabel(v.version))}</b>${v.date ? ` · ${esc(C.fmtDate(v.date))}` : ''}<ul>${(v.notes || []).slice(0, 4).map((n) => `<li>${esc(n)}</li>`).join('')}</ul></li>`).join('')}</ul>
+      ${fresh.length > 3 ? `<a href="#updates">See all ${fresh.length} updates</a>` : ''}`;
+    box.querySelector('[data-wn-x]').onclick = () => { setSeen(vs[0].version); box.remove(); };
+    host.prepend(box);
+  }
+  const toMb = (txt) => { const m = /(\d+(?:\.\d+)?)\s*(gb|gib|mb|mib)/i.exec(String(txt || '')); return m ? Math.round(parseFloat(m[1]) * (/^g/i.test(m[2]) ? 1024 : 1)) : null; };
+  function compat() {
+    const host = $('#gpReq'); const min = g.requirementsInfo?.minimum || {};
+    const key = Object.keys(min).find((k) => k.toLowerCase() === 'ram'); const need = key ? toMb(min[key]) : null;
+    const wrap = document.createElement('div'); wrap.className = 'compat';
+    const mem = navigator.deviceMemory; // browsers cap this at 8 and round it, so it is only a hint
+    wrap.innerHTML = `<b>Check my device</b><p class="fine">Type your device's memory. Nothing is sent anywhere.</p>
+      <div class="compat__row"><label for="cpRam">Memory (GB)</label><input id="cpRam" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="${mem ? `Browser hint: about ${mem}` : 'For example 8'}"><span class="compat__out" role="status" aria-live="polite"></span></div>`;
+    const out = wrap.querySelector('.compat__out');
+    wrap.querySelector('#cpRam').addEventListener('input', (e) => {
+      const gb = parseFloat(e.target.value); out.className = 'compat__out';
+      if (!gb) { out.textContent = ''; return; }
+      if (need === null) { out.textContent = "Can't tell: the studio hasn't published a minimum memory for this game."; return; }
+      const ok = gb * 1024 >= need; out.classList.add(ok ? 'is-ok' : 'is-low');
+      out.textContent = ok ? `Meets the published minimum memory (${min[key]}).` : `Below the published minimum memory (${min[key]}).`;
+    });
+    host.append(wrap);
   }
 
   /* ---------- install, controls, known issues ---------- */

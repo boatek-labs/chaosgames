@@ -277,5 +277,77 @@
     return next;
   }
 
-  return { STATUSES, DEVICES, KNOWN_PLATFORMS, EVIDENCE, EVIDENCE_TEXT, EVIDENCE_LABEL, VERSION_RE, SLUG_RE, parseText, validate, saveProblems, emptyModel, modelFromGame, applyToGame, matchBuildFilename, kvToText, textToKv, controlsToText, textToControls, linesToList, csvToList };
+
+  /* ---------- saved versions of the details (last 10), so a bad paste can be undone ---------- */
+  const SNAP_KEYS = ['title', 'tagline', 'description', 'longDescription', 'genre', 'tags', 'features', 'controls', 'installation', 'knownIssues', 'engine', 'engineVersion', 'status', 'requirementsInfo', 'testing', 'cover', 'trailer'];
+  function snapshotOf(g) {
+    const fields = {}; SNAP_KEYS.forEach((k) => { if (g[k] !== undefined) fields[k] = JSON.parse(JSON.stringify(g[k])); });
+    fields.infos = {}; DEVICES.forEach((p) => { if (g.builds?.[p]?.info) fields.infos[p] = JSON.parse(JSON.stringify(g.builds[p].info)); });
+    return { at: new Date().toISOString(), version: g.versions?.[0]?.version || null, fields };
+  }
+  /** Add a snapshot of `prev` to the history carried by `next`, skipping it when nothing changed since the last one. */
+  function pushHistory(prev, next) {
+    const list = (prev.detailsHistory || []).slice(); const snap = snapshotOf(prev);
+    if (!list.length || JSON.stringify(list[0].fields) !== JSON.stringify(snap.fields)) list.unshift(snap);
+    next.detailsHistory = list.slice(0, 10); return next;
+  }
+  function restoreSnapshot(g, f) {
+    const next = { ...g, builds: { ...(g.builds || {}) } };
+    SNAP_KEYS.forEach((k) => { if (f[k] === undefined) delete next[k]; else next[k] = JSON.parse(JSON.stringify(f[k])); });
+    DEVICES.forEach((p) => {
+      if (!next.builds[p]) { if (f.infos?.[p]) next.builds[p] = { status: 'planned', info: JSON.parse(JSON.stringify(f.infos[p])) }; return; }
+      const { info: _drop, ...rest } = next.builds[p]; next.builds[p] = f.infos?.[p] ? { ...rest, info: JSON.parse(JSON.stringify(f.infos[p])) } : rest;
+    });
+    return next;
+  }
+
+  /* ---------- checklist before publishing. level "block" = the server will refuse; "warn" = worth fixing ---------- */
+  function readiness(g) {
+    const out = []; const add = (level, text, tab) => out.push({ level, text, tab });
+    const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+    if (empty(g.title)) add('block', 'Add a title.', 'basics');
+    if (empty(g.description) && empty(g.longDescription)) add('block', 'Add a description. The server will not publish without one.', 'basics');
+    if (empty(g.tagline)) add('warn', 'Add a one-line tagline.', 'basics');
+    if (empty(g.genre)) add('warn', 'Add at least one genre.', 'basics');
+    if (!g.version && empty(g.versions)) add('warn', 'No version recorded yet.', 'basics');
+    if (empty(g.cover)) add('warn', 'Add a cover image.', 'media');
+    if (!(g.media || []).some((x) => x.type === 'image')) add('warn', 'Add at least one screenshot.', 'media');
+    const builds = g.builds || {};
+    const live = DEVICES.filter((p) => builds[p]?.status === 'available' || builds[p]?.status === 'beta');
+    DEVICES.forEach((p) => { if (builds[p]?.info?.available === true && !live.includes(p)) add('warn', `${p[0].toUpperCase() + p.slice(1)} is marked available but no build has been uploaded.`, 'platforms'); });
+    if (g.status === 'released' && !live.length) add('warn', 'The status says released, but no build has been uploaded.', 'platforms');
+    if (empty(g.installation)) add('warn', 'Add installation steps.', 'page');
+    if (empty(g.controls)) add('warn', 'Add controls.', 'page');
+    if (empty(g.features)) add('warn', 'List the features that exist in this build.', 'page');
+    const r = g.requirementsInfo; if (!r || (empty(r.minimum) && empty(r.recommended))) add('warn', 'System requirements are not specified. The page will say so.', 'reqs');
+    else if (!r.evidence || r.evidence === 'unknown') add('warn', 'Say how reliable the requirements are (evidence).', 'reqs');
+    const v = (g.versions || [])[0];
+    if (v && !v.date) add('warn', 'The latest version has no release date.', 'release');
+    if (v && !(v.notes || []).length) add('warn', 'The latest version has no release notes.', 'release');
+    if (v && g.status === 'released' && v.channel && v.channel !== 'stable') add('warn', `The latest version is a ${v.channel} release but the status is released. Choose "stable" only once it is confirmed stable.`, 'release');
+    return out;
+  }
+
+  const EXAMPLE = { schemaVersion: 1, title: '', slug: '', tagline: '', description: '', genre: [], tags: [], engine: { name: '', version: '' }, version: '1.0.0', status: 'in-development', platforms: [],
+    builds: { android: { available: false, filename: null, packageId: null, versionCode: null, minSdk: null, targetSdk: null, architectures: [] }, windows: { available: false, filename: null, architecture: null, requirements: {} }, linux: { available: false, filename: null, architecture: null, requirements: {} } },
+    requirements: { minimum: {}, recommended: {}, evidence: 'unknown' }, features: [], controls: {}, installation: [], knownIssues: [], media: { cover: null, screenshots: [], trailer: null }, release: { date: null, changes: [] }, testing: { testedPlatforms: [], notes: [] } };
+  const exampleText = () => JSON.stringify(EXAMPLE, null, 2);
+  const promptText = () => `Produce the "game details" text block (JSON, schemaVersion 1) for this game, for the Chaos Games admin "Paste game details" box.
+
+Rules
+- Output only valid JSON in one code block.
+- "title" is the display name. "slug" is the unique game ID: lowercase letters, numbers and single hyphens, max 60 characters, derived from the title. Never change a published game's slug.
+- "version" is this build's exact version. Do not change the project's version yourself; ask if it is unclear.
+- Name builds <slug>-<version>-android.apk, <slug>-<version>-windows.exe and <slug>-<version>-linux.x86_64, and put the same name in builds.<platform>.filename.
+- Only include facts you can read from the project (settings, export presets, manifests, source). Use null, [] or "unknown" for anything not established. Never guess RAM, CPU, GPU, storage, OS support or performance.
+- requirements.evidence is one of: unknown, binary-metadata, project-config, readme, developer-confirmed, qa-tested.
+- Keep each platform separate. Do not copy values between platforms.
+- Only list features and controls that exist in this build. "testing" may only contain tests that were actually run.
+- No API keys, secrets, private links or credentials.
+- status is one of: in-development, announced, early-access, released.
+
+Schema:
+${exampleText()}`;
+
+  return { snapshotOf, pushHistory, restoreSnapshot, readiness, exampleText, promptText, STATUSES, DEVICES, KNOWN_PLATFORMS, EVIDENCE, EVIDENCE_TEXT, EVIDENCE_LABEL, VERSION_RE, SLUG_RE, parseText, validate, saveProblems, emptyModel, modelFromGame, applyToGame, matchBuildFilename, kvToText, textToKv, controlsToText, textToControls, linesToList, csvToList };
 });

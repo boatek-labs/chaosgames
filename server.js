@@ -236,7 +236,7 @@ async function notifyLaunch(slug) {
 }
 
 function gamePublic(g, owned = false) { // never expose private build locations to browsers
-  const out = { ...g }; delete out.secret; delete out.betaBuilds;
+  const out = { ...g }; delete out.secret; delete out.betaBuilds; delete out.detailsHistory; delete out.renamedFrom;
   out.hasBeta = Boolean(g.betaBuilds && Object.keys(g.betaBuilds).length) || Boolean(g.betaOpen);
   out.builds = Object.fromEntries(Object.entries(g.builds || {}).map(([platform, build]) => {
     const safe = { ...build };
@@ -516,7 +516,10 @@ async function servePage(req, res, pathname) {
   }
   if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
     s = await site();
-    const g = s.games.find((x) => x.slug === m[1]); if (!g || (!isLive(g) && !(await extras.staff(req)))) return notFound(req, res);
+    const reqUrl = new URL(req.url, 'http://localhost');
+    const previewing = await extras.previewOk(reqUrl, m[1]);
+    const g = s.games.find((x) => x.slug === m[1]); if (!g) { const to = await extras.redirectFor(m[1]); if (to) { res.writeHead(301, { Location: '/games/' + to + reqUrl.search }); return res.end(); } return notFound(req, res); }
+    if (!isLive(g) && !previewing && !(await extras.staff(req))) return notFound(req, res);
     const canonical = SITE_URL + '/games/' + g.slug;
     const image = absoluteSiteAsset(gameImage(g));
     const gameDescription = gameMetaDescription(g);
@@ -887,7 +890,7 @@ async function api(req, res, url) {
     return send(res, 200, { ...s, games: s.games.filter((g) => showDrafts || isLive(g)).map((g) => gamePublic(g, owned.has(g.slug))), me: publicUser(u), wishlist });
   }
   if (m === 'GET' && seg[0] === 'games' && seg[1]) {
-    const g = await findGame(seg[1]); if (!g || (!isLive(g) && !(await extras.staff(req)))) return send(res, 404, { error: 'Unknown game' });
+    const g = await findGame(seg[1]); if (!g || (!isLive(g) && !(await extras.previewOk(url, seg[1])) && !(await extras.staff(req)))) return send(res, 404, { error: 'Unknown game' });
     const u = await auth.load(req);
     const owned = u ? await ownership.owns(u.id, g.slug) : false;
     return send(res, 200, gamePublic(g, owned));
@@ -1374,6 +1377,8 @@ async function admin(req, res, url, m, seg, ok) {
     const next = { ...(prev || { versions: [], builds: {}, media: [] }), ...b, slug };
     delete next.wishlists; delete next.downloads;
     if (prev && prev.published !== undefined) next.published = prev.published; else if (prev) delete next.published; else next.published = false; // publishing is a separate, deliberate action
+    if (prev?.detailsHistory && next.detailsHistory === undefined) next.detailsHistory = prev.detailsHistory;
+    if (prev?.renamedFrom && next.renamedFrom === undefined) next.renamedFrom = prev.renamedFrom;
     for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
     if (next.store !== undefined) { try { next.store = require('./lib/store').normalizeStore(next.store); } catch (error) { throw bad(error.message || 'Invalid store settings.'); } }
     if (next.store?.enabled) {
@@ -1398,6 +1403,7 @@ async function admin(req, res, url, m, seg, ok) {
     const v = checked.value; const prev = await rawGame(v.slug);
     const channel = ['stable', 'beta', 'alpha', 'hotfix'].includes(b.channel) ? b.channel : 'beta';
     const next = GD.applyToGame(prev, v, { channel });
+    if (prev) GD.pushHistory(prev, next);
     if (prev && prev.published !== undefined) next.published = prev.published; else if (prev) delete next.published; else next.published = false;
     for (const md of next.media || []) if (!urlOk(md.src) && !String(md.src || '').startsWith('/')) throw bad('Media sources must be https:// links or /assets/ paths');
     await putContent('game', v.slug, next, prev ? null : 99);
