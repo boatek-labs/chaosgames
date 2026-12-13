@@ -344,8 +344,68 @@ function renderGameForCrawler(g) {
     .replace('<div class="reqgrid" id="gpReq"></div>', '<div class="reqgrid" id="gpReq">' + (requirements || '<p>System requirements will be published when verified.</p>') + '</div>')
     .replace('<ol class="timeline" id="vhList"></ol>', '<ol class="timeline" id="vhList">' + (versions || '<li><b>No public release notes yet.</b></li>') + '</ol>');
 }
-function renderPostForCrawler(p) {
-  return '<header><p class="eyebrow">' + esc(p.tag || 'Devlog') + '</p><h1>' + esc(p.title) + '</h1><p class="fine">By ' + esc(p.author || 'Chaos Games') + ' · <time datetime="' + esc(p.date || '') + '">' + esc(p.date || '') + '</time></p></header><div class="prose">' + paragraphsHtml(p.body) + '</div>';
+function renderPostForCrawler(p, siteData) {
+  const game = (siteData?.games || []).find((item) => item.slug === p.game);
+  const gameContext = game
+    ? '<section class="section" aria-labelledby="post-game-context"><h2 id="post-game-context">About ' + esc(game.title) + '</h2><p>' +
+      esc(game.description || game.tagline || '') + '</p>' +
+      ((game.features || []).length ? '<h3>Listed game features</h3><ul>' + game.features.map((feature) => '<li>' + esc(feature) + '</li>').join('') + '</ul>' : '') +
+      '<p><a href="/games/' + encodeURIComponent(game.slug) + '">View the ' + esc(game.title) + ' game page</a> for current status, platform availability and release information.</p></section>'
+    : p.id === 'p3'
+      ? '<section class="section" aria-labelledby="post-careers-context"><h2 id="post-careers-context">Work with Chaos Games</h2><p>Chaos Games is an early-stage independent studio based in Ghana. Current volunteer opportunities and application details are published on the careers section of the homepage.</p><p><a href="/#careers">Read about careers and current roles</a> or <a href="/team">view team and studio credits</a>.</p></section>'
+      : '';
+  return '<header><p class="eyebrow">' + esc(p.tag || 'Devlog') + '</p><h1>' + esc(p.title) + '</h1><p class="fine">By ' + esc(p.author || 'Chaos Games') + ' · <time datetime="' + esc(p.date || '') + '">' + esc(p.date || '') + '</time></p></header><div class="prose">' + paragraphsHtml(p.body) + '</div>' + gameContext;
+}
+
+function gameMetaDescription(g) {
+  const genres = (g.genre || []).slice(0, 2).join(' and ') || 'video';
+  const kind = genres.toLowerCase() + ' game';
+  const stage = g.status === 'released' ? 'Play' : g.status === 'announced' ? 'Discover' : 'Follow development of';
+  const detail = g.status === 'released'
+    ? 'Explore features and available builds.'
+    : 'See its listed features and development progress.';
+  const text = stage + ' ' + g.title + ', a ' + kind + ' from Chaos Games Ghana. ' + (g.tagline || '') + ' ' + detail;
+  if (text.length <= 155) return text;
+  const cut = text.slice(0, 154);
+  return cut.slice(0, Math.max(0, cut.lastIndexOf(' '))).replace(/[.,;:!?-]+$/, '') + '…';
+}
+
+function seoDiscoveryLinks(pathname, games = [], posts = []) {
+  const current = pathname.replace(/\/$/, '') || '/';
+  const links = new Map();
+  const add = (href, label) => { if (href && !links.has(href) && href !== current) links.set(href, label); };
+  add('/', 'Chaos Games home');
+  add('/#games', 'Game library');
+  add('/#downloads', 'Game downloads');
+  add('/#devlog', 'Development updates');
+  add('/events', 'Community events');
+  add('/team', 'Team and credits');
+  add('/press', 'Press kit');
+  add('/roadmap', 'Public roadmap');
+  add('/support', 'Support the studio');
+
+  const gameMatch = /^\/games\/([a-z0-9-]+)$/.exec(current);
+  const postMatch = /^\/devlog\/([A-Za-z0-9_-]+)$/.exec(current);
+  if (current === '/') {
+    for (const game of games.filter((item) => item.published !== false)) add('/games/' + encodeURIComponent(game.slug), game.title);
+    for (const post of posts.filter((item) => item.published !== false)) add('/devlog/' + encodeURIComponent(post.id), post.title);
+  } else if (gameMatch) {
+    for (const game of games.filter((item) => item.published !== false && item.slug !== gameMatch[1])) add('/games/' + encodeURIComponent(game.slug), game.title);
+    for (const post of posts.filter((item) => item.published !== false && item.game === gameMatch[1])) add('/devlog/' + encodeURIComponent(post.id), post.title);
+  } else if (postMatch) {
+    const post = posts.find((item) => item.id === postMatch[1]);
+    const game = post && games.find((item) => item.slug === post.game);
+    if (game && game.published !== false) add('/games/' + encodeURIComponent(game.slug), game.title);
+    for (const related of posts.filter((item) => item.published !== false && item.id !== postMatch[1])) add('/devlog/' + encodeURIComponent(related.id), related.title);
+  }
+  const items = [...links].slice(0, 18).map(([href, label]) => '<a href="' + esc(href) + '">' + esc(label) + '</a>').join('');
+  return '<aside class="seo-discovery wrap" aria-label="Explore Chaos Games" style="padding:22px 0 30px;border-top:1px solid var(--line,#ddd)"><p class="eyebrow">Explore Chaos Games</p><nav aria-label="Related pages" style="display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.94rem">' + items + '</nav></aside>';
+}
+
+function addSeoDiscoveryLinks(html, pathname, games = [], posts = []) {
+  const marker = '<div id="siteFooter"></div>';
+  if (!html.includes(marker)) return html;
+  return html.replace(marker, seoDiscoveryLinks(pathname, games, posts) + marker);
 }
 
 async function servePage(req, res, pathname) {
@@ -357,31 +417,33 @@ async function servePage(req, res, pathname) {
       .replace('<!--SEO-->', seoBlock({
         title: 'Chaos Games Ghana | Independent Game Studio',
         url: SITE_URL + '/',
-        description: 'Chaos Games is an independent game studio in Ghana, founded by Gad Ackah. Explore original games, download available builds, follow development and discover what the studio is creating next.',
+        description: 'Chaos Games is an independent game studio in Ghana. Discover original games, download available builds and follow development.',
         image: '/assets/og-image.jpg',
         jsonld: studioJsonLd(s),
       }))
       .replace('<div class="game-grid" id="gameGrid" aria-live="polite"></div>', '<div class="game-grid" id="gameGrid" aria-live="polite">' + homeGameDirectory(s) + '</div>')
-      .replace('<div class="posts" id="postList"></div>', '<div class="posts" id="postList">' + homePostDirectory(s) + '</div>') });
+      .replace('<div class="posts" id="postList"></div>', '<div class="posts" id="postList">' + homePostDirectory(s) + '</div>')
+      .replace('<div id="siteFooter"></div>', seoDiscoveryLinks('/', s.games, s.posts) + '<div id="siteFooter"></div>') });
   }
   const PAGE_SEO = {
     '/press': { title: 'Press kit: logos, screenshots and facts | Chaos Games Ghana', description: 'Press kit for Chaos Games, the independent game studio in Ghana founded by Gad Ackah: logos, screenshots, game facts and one-click download.' },
     '/support': { title: 'Support Chaos Games Ghana | Mobile Money and card', description: 'Support the independent studio Chaos Games in Ghana and help fund new games. Pay with Mobile Money or card through Paystack.' },
     '/support/thanks': { title: 'Thank you | Chaos Games Ghana', description: 'Thank you for supporting Chaos Games.', noindex: true },
     '/roadmap': { title: 'Public roadmap | Chaos Games Ghana', description: 'See what Chaos Games Ghana is building next and vote on ideas for games and features.' },
-    '/events': { title: 'Community Events | Chaos Games Ghana', description: 'Join free Chaos Games community events, compete with other players and earn non-cash game rewards. Event registration is free.' },
+    '/events': { title: 'Community Events | Chaos Games Ghana', description: 'Join free Chaos Games community events, compete with other players and earn non-cash game rewards.' },
+    '/team': { title: 'Team and credits | Chaos Games Ghana, founded by Gad Ackah', description: 'Meet the founder and collaborators behind Chaos Games, an independent game studio based in Ghana.' },
   };
   const staticSeo = PAGE_SEO[pathname.replace(/\/$/, '')];
   if (staticSeo) {
     const file = pathname.startsWith('/support/thanks') ? 'support.html' : pathname.replace(/\/$/, '').slice(1) + '.html';
-    return serveFile(req, res, path.join(PUBLIC, file), { inject: (h) => h.replace('<!--SEO-->', seoBlock({ ...staticSeo, url: SITE_URL + pathname.replace(/\/$/, '') })) });
+    return serveFile(req, res, path.join(PUBLIC, file), { inject: (h) => addSeoDiscoveryLinks(h.replace('<!--SEO-->', seoBlock({ ...staticSeo, url: SITE_URL + pathname.replace(/\/$/, '') })), pathname) });
   }
   if ((m = /^\/games\/([a-z0-9-]+)\/?$/.exec(pathname))) {
     s = await site();
     const g = s.games.find((x) => x.slug === m[1]); if (!g || (!isLive(g) && !(await extras.staff(req)))) return notFound(req, res);
     const canonical = SITE_URL + '/games/' + g.slug;
     const image = absoluteSiteAsset(gameImage(g));
-    const gameDescription = (g.title + ' by Chaos Games Ghana. ' + (g.tagline || '') + ' ' + (g.description || '')).replace(/\s+/g, ' ').trim().slice(0, 300);
+    const gameDescription = gameMetaDescription(g);
     const gameJsonLd = { '@context': 'https://schema.org', '@graph': [
       { '@type': 'VideoGame', name: g.title, description: g.description || gameDescription, genre: g.genre || [], url: canonical, image,
         gamePlatform: Object.keys(g.builds || {}).filter((p) => ['available', 'beta'].includes(g.builds[p].status)).map((p) => p.toUpperCase()),
@@ -394,10 +456,10 @@ async function servePage(req, res, pathname) {
         { '@type': 'ListItem', position: 2, name: g.title, item: canonical }
       ] }
     ] };
-    return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => renderGameForCrawler(g)(h.replace('<!--SEO-->', seoBlock({
+    return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => addSeoDiscoveryLinks(renderGameForCrawler(g)(h.replace('<!--SEO-->', seoBlock({
       title: g.title + ' | Chaos Games Ghana (' + ((g.genre || []).slice(0, 2).join(' / ') || 'game') + ')',
       description: gameDescription, url: canonical, image, jsonld: gameJsonLd,
-    }))) });
+    }))), pathname, s.games, s.posts) });
   }
   if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
     s = await site();
@@ -415,10 +477,11 @@ async function servePage(req, res, pathname) {
         { '@type': 'ListItem', position: 3, name: p.title, item: postUrl }
       ] }
     ] };
-    return serveFile(req, res, path.join(PUBLIC, 'post.html'), { inject: (h) =>
+    return serveFile(req, res, path.join(PUBLIC, 'post.html'), { inject: (h) => addSeoDiscoveryLinks(
       h.replace('<!--SEO-->', seoBlock({ title: p.title + ' | Chaos Games Ghana devlog',
         description: String(p.body || '').slice(0, 200), url: postUrl, image: postImage, jsonld: postJsonLd }))
-       .replace('<article id="post" aria-live="polite"><p class="fine" style="padding:40px 0">Loading…</p></article>', '<article id="post" aria-live="polite">' + renderPostForCrawler(p) + '</article>') });
+       .replace('<article id="post" aria-live="polite"><p class="fine" style="padding:40px 0">Loading…</p></article>', '<article id="post" aria-live="polite">' + renderPostForCrawler(p, s) + '</article>'),
+      pathname, s.games, s.posts) });
   }
   if (pathname === '/sitemap.xml') {
     s = await site();
