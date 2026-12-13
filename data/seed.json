@@ -13,7 +13,7 @@
       "instagram": "https://instagram.com/",
       "tiktok": "https://tiktok.com/",
       "discord": "https://discord.com/",
-      "itch": "https://itch.io/"
+      "itch": "https://gaddixegamer.itch.io"
     },
     "founded": "",
     "legalName": "Chaos Games",
@@ -42,6 +42,7 @@
     {
       "slug": "skyline-rush",
       "title": "Skyline Rush",
+      "itchUrl": "https://gaddixegamer.itch.io/skylinerush",
       "tagline": "Run the rooftops. Own the skyline.",
       "description": "A fast arcade runner across a city that never stops moving. Pick your runner, chain tricks across rooftops, dodge traffic in the sky and chase the leaderboard.",
       "status": "released",
