@@ -238,18 +238,19 @@
     </section>` : '';
     const betaNote = g.hasBeta ? `<div class="beta-cta">${icon('spark')}<div><b>${C.t('Want to try builds before everyone else?')}</b><small>${C.t('Join the beta program for early test builds.')}</small></div><a class="btn btn--line on-dark btn--sm" href="/account?beta=${esc(g.slug)}#beta">${C.t('Apply for beta')}</a></div>` : '';
     if (!plats.length) { $('#gpDownloads').innerHTML = storePanel + `<p class="muted" style="color:var(--text-d2)">No builds yet. ${esc(g.title)} is still in development.</p>` + betaNote; return; }
+    if (C.OS && !plats.includes(C.OS)) plats.unshift(C.OS);
     const order = ['available', 'beta', 'soon', 'planned'];
     plats.sort((a, b) => (Number(b === C.OS) - Number(a === C.OS)) ||
       (order.indexOf(stateOf(g.builds[a])) - order.indexOf(stateOf(g.builds[b]))));
     $('#gpDownloads').innerHTML = storePanel + plats.map((p) => {
       const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
-      const live = st === 'available' || st === 'beta';
-      const bits = [b.filename || C.PLATFORM[p]?.fmt, b.version && C.verLabel(b.version), C.fmtSize(b.size), b.uploadedAt && 'Updated ' + C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
+      const live = Boolean(b) && (st === 'available' || st === 'beta');
+      const bits = [b?.filename || C.PLATFORM[p]?.fmt, b?.version && C.verLabel(b.version), b?.size && C.fmtSize(b.size), b?.uploadedAt && 'Updated ' + C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
       return `<div class="dl-state ${mine ? 'is-mine' : ''} ${paid && g.owned ? 'is-unlocked' : ''}" style="margin-bottom:10px"><div class="dl-state__row">
           <span class="detect__ic">${icon(p)}</span>
           <div class="dl-state__info"><b>${esc(label)}${st === 'beta' ? ' (beta)' : ''} ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b>
-            <small>${live ? esc(bits) : st === 'soon' ? 'Coming soon. This build is being prepared.' : 'Planned. On the roadmap, no date yet.'}</small></div>
-          ${live ? (locked ? `<span class="status status--warn">Purchase required</span>` : `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`)
+            <small>${!b ? `No ${esc(label)} build has been published for this game.` : live ? esc(bits) : st === 'soon' ? 'Coming soon. This build is being prepared.' : 'Planned. On the roadmap, no date yet.'}</small></div>
+          ${!b ? `<span class="status status--muted">Not available</span>` : live ? (locked ? `<span class="status status--warn">Purchase required</span>` : `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`)
             : `<span class="status status--muted">${st === 'soon' ? 'Soon' : 'Planned'}</span>`}</div>
         ${live && b.mirrors?.length ? `<p class="fine mirrors">${C.t('Also on')}: ${b.mirrors.map((m) => `<a href="/api/download/${esc(g.slug)}/${p}?mirror=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">${esc(m.name)}</a>`).join(' · ')}</p>` : ''}
         ${p === 'android' && live ? '<p class="fine" style="margin-top:8px">Android may ask you to allow installs from your browser the first time. That’s normal for games not installed through a store.</p>' : ''}
