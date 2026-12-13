@@ -410,7 +410,7 @@ function gameMetaDescription(g) {
       (g.tagline || '') + ' Explore available builds.').replace(/\s+/g, ' ').trim().slice(0, 155);
   }
   if (g.status === 'announced') {
-    return ('Discover ' + g.title + ', ' + article + ' announced ' + kind + ' by Chaos Games Ghana. ' +
+    return ('Discover ' + g.title + ', a ' + kind + ' announced by Chaos Games Ghana. ' +
       (g.tagline || '') + ' Follow its development.').replace(/\s+/g, ' ').trim().slice(0, 155);
   }
   return ('Follow ' + g.title + ' development: ' + article + ' ' + kind + ' from Chaos Games Ghana. ' +
