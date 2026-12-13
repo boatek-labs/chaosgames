@@ -63,7 +63,7 @@
       ${g.itchUrl ? `<a class="btn btn--line on-dark" href="${esc(g.itchUrl)}" target="_blank" rel="noopener noreferrer">${icon('itch')}View on itch.io</a>` : ''}`;
   }
   document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-play-trailer]')) { e.preventDefault(); if (media[0]?.type === 'youtube') openLb(0); else $('#media')?.scrollIntoView({ behavior: 'smooth' }); }
+    if (e.target.closest('[data-play-trailer]')) { e.preventDefault(); if (media[0]?.type === 'youtube') openLb(0, e.target.closest('[data-play-trailer]'), true); else $('#media')?.scrollIntoView({ behavior: 'smooth' }); }
   });
   let promoCode = '';
   document.addEventListener('submit', async (e) => {
@@ -169,43 +169,62 @@
         const next = shots[Math.max(0, Math.min(shots.length - 1, current + Number(n.dataset.shots)))];
         next?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); return;
       }
-      const t = e.target.closest('.shot'); if (t) openLb(+t.dataset.i, t);
+      const t = e.target.closest('.shot'); if (t) openLb(+t.dataset.i, t, media[+t.dataset.i]?.type === 'youtube');
     });
   }
 
   /* ---------- viewer: every picture and video, swipe/arrow keys, thumbnails, zoom, swipe down to close ---------- */
   const lb = $('#lightbox'); let lbOpener = null; let zoomed = false;
   const lbStage = () => $('#lbStage');
-  function openLb(i, opener) {
+  let lbPlay = false;
+  function openLb(i, opener, play) {
+    lbPlay = !!play;
     if (!media.length) return; lbOpener = opener || document.activeElement; lbIndex = Math.max(0, Math.min(i, media.length - 1));
     lb.hidden = false; requestAnimationFrame(() => lb.classList.add('is-open')); C.lockScroll(true);
-    $('#lbStrip').innerHTML = media.map((m, k) => `<button type="button" class="lb-thumb" data-k="${k}" aria-label="${esc(m.caption || (m.type === 'image' ? 'Screenshot ' + (k + 1) : m.type === 'youtube' ? 'Trailer' : 'Video'))}"><img src="${esc(thumbOf(m))}" alt="" loading="lazy">${m.type !== 'image' ? `<span class="lb-thumb__play">${icon('play')}</span>` : ''}</button>`).join('');
+    $('#lbStrip').innerHTML = media.map((m, k) => `<button type="button" class="lb-thumb" data-k="${k}" aria-label="${esc(m.caption || (m.type === 'image' ? 'Screenshot ' + (k + 1) : m.type === 'youtube' ? 'Trailer' : 'Video'))}"><img src="${esc(thumbOf(m))}" alt="" loading="lazy" onerror="this.remove()">${m.type !== 'image' ? `<span class="lb-thumb__play">${icon('play')}</span>` : ''}</button>`).join('');
     paintLb(); $('[data-lb=close]', lb).focus();
   }
   function closeLb() { if (lb.hidden) return; lb.classList.remove('is-open'); lbStage().innerHTML = ''; setTimeout(() => (lb.hidden = true), 220); C.lockScroll(false); lbOpener?.focus?.(); }
-  function step(d) { zoomed = false; lbIndex = (lbIndex + d + media.length) % media.length; paintLb(); }
+  function step(d) {
+    zoomed = false; lbIndex = (lbIndex + d + media.length) % media.length; paintLb();
+    const st = lbStage(); st.classList.remove('slide-l', 'slide-r'); void st.offsetWidth; st.classList.add(d > 0 ? 'slide-r' : 'slide-l');
+  }
   function paintLb() {
     const m = media[lbIndex]; zoomed = false; const st = lbStage(); st.classList.remove('is-zoomed');
     if (m.type === 'image') {
       st.innerHTML = `<div class="lb-wait" aria-hidden="true"></div><img class="lb-img" src="${esc(m.src)}" alt="${esc(m.caption || g.title + ' screenshot')}" draggable="false">`;
       const im = $('.lb-img', st); im.addEventListener('load', () => $('.lb-wait', st)?.remove(), { once: true }); im.addEventListener('error', () => { st.innerHTML = '<p class="lb-err">This picture could not be loaded.</p>'; }, { once: true });
     } else if (m.type === 'video') st.innerHTML = `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} controls autoplay playsinline></video>`;
-    else st.innerHTML = `<div class="lb-yt"><img src="https://i.ytimg.com/vi/${m.id}/hqdefault.jpg" alt=""><button class="play" type="button" data-yt="${m.id}" aria-label="Play trailer (loads YouTube)"><span>${icon('play')}</span></button></div>`;
-    $('#lbCap').textContent = m.caption || ''; $('#lbCount').textContent = `${lbIndex + 1} / ${media.length}`;
+    else {
+      st.innerHTML = `<div class="lb-yt"><img src="https://i.ytimg.com/vi/${m.id}/hqdefault.jpg" alt="" onerror="this.remove()"><button class="play" type="button" data-yt="${m.id}" aria-label="Play trailer (loads YouTube)"><span>${icon('play')}</span></button><p class="lb-yt__note">Plays from YouTube. Needs “Embedded media” turned on in cookie settings.</p></div>`;
+      if (lbPlay && C.consent()?.media) playYt(m.id); // opened from the trailer tile: start straight away
+      lbPlay = false;
+    }
+    lb.style.setProperty('--lb-bg', m.type === 'image' ? `url("${String(m.src).replace(/["\\)]/g, encodeURIComponent)}")` : 'none');
+    const cap = $('#lbCap'); cap.textContent = m.caption || '';
+    if (m.type === 'image' && /^(https?:)?\/\//.test(m.src) || m.type === 'image' && String(m.src).startsWith('/')) { const a = document.createElement('a'); a.href = m.src; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open original'; a.className = 'lb-orig'; cap.append(a); } $('#lbCount').textContent = `${lbIndex + 1} / ${media.length}`;
     $$('.lightbox__nav', lb).forEach((b) => (b.hidden = media.length < 2)); $('#lbStrip').hidden = media.length < 2;
     $$('.lb-thumb', lb).forEach((t) => t.setAttribute('aria-current', +t.dataset.k === lbIndex)); $('.lb-thumb[aria-current=true]', lb)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     [lbIndex - 1, lbIndex + 1].forEach((k) => { const n = media[(k + media.length) % media.length]; if (n?.type === 'image') new Image().src = n.src; }); // warm the neighbours
+  }
+  function playYt(id) {
+    const box = $('.lb-yt', lb); if (!box) return;
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1" title="${esc(g.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   }
   function setZoom(on, ev) {
     const im = $('.lb-img', lbStage()); if (!im) return; zoomed = on; lbStage().classList.toggle('is-zoomed', on);
     if (on && ev) { const r = im.getBoundingClientRect(); im.style.transformOrigin = `${((ev.clientX - r.left) / r.width) * 100}% ${((ev.clientY - r.top) / r.height) * 100}%`; }
   }
+  let lastTap = 0;
   lb.addEventListener('click', (e) => {
     const a = e.target.closest('[data-lb]')?.dataset.lb; if (a === 'close') return closeLb(); if (a === 'prev') return step(-1); if (a === 'next') return step(1);
     const th = e.target.closest('.lb-thumb'); if (th) { lbIndex = +th.dataset.k; return paintLb(); }
     const yt = e.target.closest('[data-yt]');
-    if (yt) { if (!C.consent()?.media) { C.openConsentPrefs(); C.toast(C.t('Turn on “Embedded media” to play YouTube trailers.')); return; } $('.lb-yt', lb).innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt.dataset.yt}?autoplay=1&rel=0" title="${esc(g.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`; return; }
-    if (e.target.classList.contains('lb-img')) return setZoom(!zoomed, e);
+    if (yt) { if (!C.consent()?.media) { C.openConsentPrefs(); C.toast(C.t('Turn on “Embedded media” to play YouTube trailers.')); return; } return playYt(yt.dataset.yt); }
+    if (e.target.classList.contains('lb-img')) {
+      if (matchMedia('(pointer: coarse)').matches) { const now = Date.now(); if (now - lastTap > 320) { lastTap = now; return; } lastTap = 0; }
+      return setZoom(!zoomed, e);
+    }
     if (e.target === lbStage() || e.target.classList.contains('lightbox__stage')) closeLb();
   });
   lb.addEventListener('pointermove', (e) => { if (zoomed && e.pointerType === 'mouse') { const im = $('.lb-img', lbStage()); if (im) { const r = im.parentElement.getBoundingClientRect(); im.style.transformOrigin = `${Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))}% ${Math.max(0, Math.min(100, ((e.clientY - r.top) / r.height) * 100))}%`; } } });
@@ -214,6 +233,14 @@
     if (e.key === 'Escape') closeLb(); else if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); else if (e.key === 'Home') { lbIndex = 0; paintLb(); } else if (e.key === 'End') { lbIndex = media.length - 1; paintLb(); }
     else if (e.key === 'Tab') { const f = $$('button, [href]', lb).filter((x) => !x.hidden && x.offsetParent !== null); if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
   });
+  let pan = null;
+  lb.addEventListener('touchmove', (e) => {
+    if (!zoomed || e.touches.length !== 1) return; const im = $('.lb-img', lbStage()); if (!im) return;
+    const t = e.touches[0]; if (pan) { const r = im.getBoundingClientRect(); const o = (im.style.transformOrigin || '50% 50%').split(' ').map(parseFloat);
+      im.style.transformOrigin = `${Math.max(0, Math.min(100, o[0] - ((t.clientX - pan.x) / r.width) * 100))}% ${Math.max(0, Math.min(100, o[1] - ((t.clientY - pan.y) / r.height) * 100))}%`; }
+    pan = { x: t.clientX, y: t.clientY }; e.preventDefault();
+  }, { passive: false });
+  lb.addEventListener('touchend', () => { pan = null; });
   let t0 = null; lb.addEventListener('touchstart', (e) => { t0 = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
   lb.addEventListener('touchend', (e) => {
     if (!t0 || zoomed) { t0 = null; return; } const dx = e.changedTouches[0].clientX - t0.x, dy = e.changedTouches[0].clientY - t0.y; t0 = null;
