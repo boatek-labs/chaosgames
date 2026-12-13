@@ -2005,3 +2005,5 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .compat__row input { width: 130px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.06); color: inherit; font: inherit; }
 .compat__out { font-size: .92rem; }
 .compat__out.is-ok { color: #6fe3a8; } .compat__out.is-low { color: #ffc46b; }
+.dlask { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: -2px 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); font-size: .92rem; }
+.dlask span { margin-right: auto; }

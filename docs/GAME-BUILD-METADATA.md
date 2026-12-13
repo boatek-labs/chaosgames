@@ -136,7 +136,7 @@ When an `.apk` is chosen in Releases, the browser reads `AndroidManifest.xml` (n
 
 ## Play counts (optional, consent only)
 
-A game may report anonymous launches and crashes: `POST /api/telemetry` with `{ "slug": "skyline-rush", "version": "1.2.0", "platform": "android", "event": "launch", "consent": true }` (`event` is `launch` or `crash`). Requests without `consent: true` are rejected. Only daily totals per game, version, platform and event are stored; no player, device or IP identifier. Download counts record download starts only, so failed or abandoned downloads cannot be told apart.
+A game may report anonymous launches and crashes: `POST /api/telemetry` with `{ "slug": "skyline-rush", "version": "1.2.0", "platform": "android", "event": "launch", "consent": true }` (`event` is `launch` or `crash`). Requests without `consent: true` are rejected. Only daily totals per game, version, platform and event are stored; no player, device or IP identifier. Download counts record download starts. Files are served by storage, so the site cannot see whether a download finished; it instead counts refused links (build missing or still being verified) and optional anonymous "Did the download work?" answers from players (`POST /api/download-report`), shown as Download health in the admin. Those answers are a sample, not a total.
 
 ## Player page
 

@@ -300,7 +300,11 @@
   function whatsNew() {
     const host = $('#gpDownloads'); if (!host) return;
     const vs = (g.versions || []).filter((v) => (v.channel || 'stable') === 'stable');
-    host.addEventListener('click', (e) => { const a = e.target.closest('a[href^="/api/download/"]'); if (a && vs[0]) setSeen(vs[0].version); });
+    host.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="/api/download/"]'); if (!a) return;
+      if (vs[0]) setSeen(vs[0].version);
+      askDownloadWorked(a, host);
+    });
     const seen = getSeen(); if (!seen || !vs.length) return;
     const all = g.versions || []; const at = all.findIndex((v) => v.version === seen); if (at <= 0) return;
     const fresh = all.slice(0, at).filter((v) => (v.channel || 'stable') === 'stable'); if (!fresh.length) return;
@@ -310,6 +314,19 @@
       ${fresh.length > 3 ? `<a href="#updates">See all ${fresh.length} updates</a>` : ''}`;
     box.querySelector('[data-wn-x]').onclick = () => { setSeen(vs[0].version); box.remove(); };
     host.prepend(box);
+  }
+  // Ask once, after a download is started, whether it worked. Anonymous, optional, and only a total is stored.
+  function askDownloadWorked(a, host) {
+    const plat = (/\/api\/download\/[^/]+\/([a-z]+)/.exec(a.getAttribute('href')) || [])[1]; if (!plat) return;
+    host.querySelector('.dlask')?.remove();
+    const row = document.createElement('div'); row.className = 'dlask'; row.setAttribute('role', 'status');
+    row.innerHTML = '<span>Download started. Did it work?</span><button type="button" class="btn btn--outline btn--sm" data-r="worked">Yes</button><button type="button" class="btn btn--outline btn--sm" data-r="problem">I had a problem</button>';
+    row.addEventListener('click', (e) => {
+      const r = e.target.closest('[data-r]')?.dataset.r; if (!r) return;
+      fetch('/api/download-report', { method: 'POST', headers: { 'content-type': 'application/json', 'x-cg': '1' }, body: JSON.stringify({ slug: g.slug, platform: plat, result: r }) }).catch(() => {});
+      row.innerHTML = r === 'worked' ? 'Thanks for letting us know.' : 'Sorry about that. Please <a href="/support">contact support</a> and tell us which device you are using.';
+    });
+    setTimeout(() => a.closest('.dl-state')?.after(row), 4000);
   }
   const toMb = (txt) => { const m = /(\d+(?:\.\d+)?)\s*(gb|gib|mb|mib)/i.exec(String(txt || '')); return m ? Math.round(parseFloat(m[1]) * (/^g/i.test(m[2]) ? 1024 : 1)) : null; };
   function compat() {

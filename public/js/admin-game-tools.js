@@ -83,11 +83,17 @@
         ${d.perBuild.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Game</th><th>Platform</th><th>Version</th><th>Downloads</th><th>Last</th></tr></thead><tbody>${d.perBuild.map((r) => `<tr><td>${esc(titleOf(r.slug))}</td><td>${esc(r.platform)}</td><td>${esc(r.version || 'Not specified')}</td><td>${r.downloads}</td><td>${esc(r.last_day)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="fine">Nothing to show yet.</p>'}
         <h3>Play counts reported by games</h3>
         ${Object.keys(play).length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>Game</th><th>Version</th><th>Platform</th><th>Launches</th><th>Crashes</th><th>Crash share</th></tr></thead><tbody>${Object.values(play).map((r) => `<tr><td>${esc(titleOf(r.slug))}</td><td>${esc(r.version)}</td><td>${esc(r.platform)}</td><td>${r.launch}</td><td>${r.crash}</td><td>${r.launch ? (100 * r.crash / r.launch).toFixed(1) + '%' : 'Not specified'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="fine">No games are reporting yet.</p>'}
-        <p class="fine">Download counts are recorded when a download starts, so failed or abandoned downloads cannot be told apart here. Play counts are anonymous totals per day and only arrive when a game sends them with the player’s consent. No player, device or IP address is stored. See the integration notes in <b>docs/GAME-BUILD-METADATA.md</b> for how a game reports them.</p></div>`;
+        <h3>Download health</h3>${healthHtml(d, titleOf)}
+        <p class="fine">Download counts are recorded when a download starts. The file itself is served by storage, so the site cannot see whether it finished. Instead it counts links that were refused (build missing or still being verified) and answers from players to “Did the download work?”. Those answers are voluntary, so treat them as a sample, not a total. Play counts are anonymous totals per day and only arrive when a game sends them with the player’s consent. No player, device or IP address is stored. See the integration notes in <b>docs/GAME-BUILD-METADATA.md</b> for how a game reports them.</p></div>`;
       $$('[data-days]').forEach((b) => (b.onclick = () => { days = Number(b.dataset.days); paint(); }));
     };
     await paint();
   };
   const at = K.TABS.findIndex(([k]) => k === 'analytics');
+  const healthHtml = (d, titleOf) => {
+    const rows = {}; (d.health || []).forEach((r) => { const k = r.slug + '|' + r.platform; (rows[k] = rows[k] || { slug: r.slug, platform: r.platform, dl_refused: 0, dl_worked: 0, dl_problem: 0 })[r.event] = r.n; });
+    const list = Object.values(rows); if (!list.length) return '<p class="fine">No refused downloads or player answers in this period.</p>';
+    return `<div class="hwrap"><table class="tbl"><thead><tr><th>Game</th><th>Platform</th><th>Refused links</th><th>Players: worked</th><th>Players: problem</th><th>Problem share</th></tr></thead><tbody>${list.map((r) => { const a = r.dl_worked + r.dl_problem; return `<tr><td>${esc(titleOf(r.slug))}</td><td>${esc(r.platform)}</td><td>${r.dl_refused}</td><td>${r.dl_worked}</td><td>${r.dl_problem}</td><td>${a ? (100 * r.dl_problem / a).toFixed(0) + '%' : 'Not specified'}</td></tr>`; }).join('')}</tbody></table></div>`;
+  };
   if (!K.TABS.some(([k]) => k === 'gamestats')) K.TABS.splice(at >= 0 ? at + 1 : 1, 0, ['gamestats', 'Downloads & play']);
 })();

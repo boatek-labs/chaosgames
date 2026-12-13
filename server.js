@@ -635,8 +635,13 @@ async function serveStatic(req, res, pathname) {
 async function serveBuild(req, res, slug, platform, { beta = false, mirror = null } = {}) {
   const g = await rawGame(slug);
   const b = beta ? g?.betaBuilds?.[platform] : g?.builds?.[platform];
-  if (!b || (!beta && !['available', 'beta'].includes(b.status))) return send(res, 404, { error: 'No build for this platform yet' });
-  if (!/^[a-f0-9]{64}$/i.test(String(b.sha256 || ''))) return send(res, 503, { error: 'This build is still being verified. Please try again shortly.' });
+  // A refused download is counted (anonymous daily total) so the admin can see builds players cannot get.
+  const refuse = async (code, error) => {
+    if (g && /^[a-z]+$/.test(platform)) await Promise.resolve(extras.countDownloadEvent(slug, b?.version || g.currentVersion || 'unknown', platform, 'dl_refused')).catch(() => {});
+    return send(res, code, { error });
+  };
+  if (!b || (!beta && !['available', 'beta'].includes(b.status))) return refuse(404, 'No build for this platform yet');
+  if (!/^[a-f0-9]{64}$/i.test(String(b.sha256 || ''))) return refuse(503, 'This build is still being verified. Please try again shortly.');
   // Count one download only when the first byte (or normal GET) is requested.
   // Await the database write before redirecting: an unawaited insert can be dropped
   // when a serverless function is frozen immediately after returning the redirect.
@@ -647,9 +652,9 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
       [slug, platform, b.version || g.currentVersion, countryOf(req)]);
     invalidate();
   };
-  if (g.store?.enabled && b.access !== 'private') return send(res, 503, { error: 'This paid build has not been moved to private storage yet. Contact the studio.' });
+  if (g.store?.enabled && b.access !== 'private') return refuse(503, 'This paid build has not been moved to private storage yet. Contact the studio.');
   if (b.access === 'private') {
-    if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !b.pathname) return send(res, 503, { error: 'Private game storage is not configured yet. Please contact the studio.' });
+    if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !b.pathname) return refuse(503, 'Private game storage is not configured yet. Please contact the studio.');
     try {
       const { issueSignedToken, presignUrl } = await import('@vercel/blob');
       const delegation = await issueSignedToken({
@@ -664,14 +669,14 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
       return res.end();
     } catch (error) {
       console.error('[paid build link]', error);
-      return send(res, 503, { error: 'A secure download link could not be created. Please try again shortly.' });
+      return refuse(503, 'A secure download link could not be created. Please try again shortly.');
     }
   }
   const mir = mirror && (b.mirrors || []).find((x) => x.name.toLowerCase() === String(mirror).toLowerCase());
   if (mir) { await log(); res.writeHead(302, { Location: mir.url }); return res.end(); }
   if (b.url) { await log(); res.writeHead(302, { Location: b.url }); return res.end(); }
-  if (b.file) return send(res, 410, { error: 'This legacy server-stored build must be re-uploaded to Vercel Blob.' });
-  return send(res, 404, { error: 'Build not uploaded yet' });
+  if (b.file) return refuse(410, 'This legacy server-stored build must be re-uploaded to Vercel Blob.');
+  return refuse(404, 'Build not uploaded yet');
 }
 /* =====================================================================
    API
