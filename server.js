@@ -407,14 +407,14 @@ function gameMetaDescription(g) {
   const article = /^[aeiou]/i.test(genres) ? 'an' : 'a';
   if (g.status === 'released') {
     return ('Play ' + g.title + ', ' + article + ' ' + kind + ' by Chaos Games Ghana. ' +
-      (g.tagline || '') + ' Explore available builds.').replace(/\\s+/g, ' ').trim().slice(0, 155);
+      (g.tagline || '') + ' Explore available builds.').replace(/\s+/g, ' ').trim().slice(0, 155);
   }
   if (g.status === 'announced') {
     return ('Discover ' + g.title + ', ' + article + ' announced ' + kind + ' by Chaos Games Ghana. ' +
-      (g.tagline || '') + ' Follow its development.').replace(/\\s+/g, ' ').trim().slice(0, 155);
+      (g.tagline || '') + ' Follow its development.').replace(/\s+/g, ' ').trim().slice(0, 155);
   }
   return ('Follow ' + g.title + ' development: ' + article + ' ' + kind + ' from Chaos Games Ghana. ' +
-    (g.tagline || '') + ' See current features and progress.').replace(/\\s+/g, ' ').trim().slice(0, 155);
+    (g.tagline || '') + ' See current features and progress.').replace(/\s+/g, ' ').trim().slice(0, 155);
 }
 
 function seoDiscoveryLinks(pathname, games = [], posts = []) {
