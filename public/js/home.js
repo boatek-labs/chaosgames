@@ -141,7 +141,7 @@
   function renderDownloads(s) {
     const games = s.games.filter((g) => Object.keys(g.builds || {}).length);
     const osLabel = C.PLATFORM[C.OS]?.label;
-    const mine = games.filter((g) => ['available', 'beta'].includes(g.builds?.[C.OS]?.status));
+    const mine = games.filter((g) => Boolean(C.OS && g.builds?.[C.OS]));
     $('#detect').innerHTML = `<span class="detect__ic">${icon(C.OS || 'web')}</span><div>${C.OS
       ? `<b>You're on ${esc(osLabel)}.</b> ${mine.length ? `We've pre-selected the ${esc(osLabel)} build where one exists.` : `There's no ${esc(osLabel)} build yet. Wishlist a game to hear when there is.`}`
       : 'Choose your platform for each game below.'}</div>`;
