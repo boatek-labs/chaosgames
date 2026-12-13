@@ -330,20 +330,52 @@
   }
   const toMb = (txt) => { const m = /(\d+(?:\.\d+)?)\s*(gb|gib|mb|mib)/i.exec(String(txt || '')); return m ? Math.round(parseFloat(m[1]) * (/^g/i.test(m[2]) ? 1024 : 1)) : null; };
   function compat() {
-    const host = $('#gpReq'); const min = g.requirementsInfo?.minimum || {};
-    const key = Object.keys(min).find((k) => k.toLowerCase() === 'ram'); const need = key ? toMb(min[key]) : null;
-    const wrap = document.createElement('div'); wrap.className = 'compat';
-    const mem = navigator.deviceMemory; // browsers cap this at 8 and round it, so it is only a hint
-    wrap.innerHTML = `<b>Check my device</b><p class="fine">Type your device's memory. Nothing is sent anywhere.</p>
-      <div class="compat__row"><label for="cpRam">Memory (GB)</label><input id="cpRam" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="${mem ? `Browser hint: about ${mem}` : 'For example 8'}"><span class="compat__out" role="status" aria-live="polite"></span></div>`;
-    const out = wrap.querySelector('.compat__out');
-    wrap.querySelector('#cpRam').addEventListener('input', (e) => {
-      const gb = parseFloat(e.target.value); out.className = 'compat__out';
-      if (!gb) { out.textContent = ''; return; }
-      if (need === null) { out.textContent = "Can't tell: the studio hasn't published a minimum memory for this game."; return; }
+    const host = $('#gpReq'); if (!host) return;
+    const min = g.requirementsInfo?.minimum || {};
+    const key = Object.keys(min).find((k) => /^(ram|memory)$/i.test(k));
+    const need = key ? toMb(min[key]) : null;
+    const wrap = document.createElement('section'); wrap.className = 'compat'; wrap.setAttribute('aria-label', 'Device compatibility check');
+    const mem = Number.isFinite(navigator.deviceMemory) ? navigator.deviceMemory : null;
+    const cores = Number.isFinite(navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : null;
+    const ua = navigator.userAgent || '';
+    const mobile = typeof navigator.userAgentData?.mobile === 'boolean'
+      ? navigator.userAgentData.mobile
+      : /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Unknown';
+    const fmt = (bytes) => bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : bytes >= 1024 ** 2 ? `${Math.round(bytes / 1024 ** 2)} MB` : `${Math.round(bytes / 1024)} KB`;
+    wrap.innerHTML = `<b>Check my device</b>
+      <p class="fine">We check only details your browser makes available. This check stays on this device; nothing from it is sent to Chaos Games.</p>
+      <div class="compat__facts" aria-live="polite">
+        <div><span>Device</span><b id="cpDevice">Detecting…</b></div>
+        <div><span>System</span><b id="cpOs"></b></div>
+        <div><span>Processor threads</span><b id="cpCores">Checking…</b></div>
+        <div><span>Browser storage allowance</span><b id="cpStorage">Checking…</b></div>
+      </div>
+      <p class="fine" id="cpStorageNote">Browser storage is the space this website may use, not your phone's total storage or remaining free space.</p>
+      <div class="compat__row"><label for="cpRam">Memory (GB)</label><input id="cpRam" type="number" min="0.5" max="1024" step="0.5" inputmode="decimal" value="${mem || ''}" placeholder="Enter RAM if unknown"><span class="compat__out" role="status" aria-live="polite"></span></div>
+      <p class="fine" id="cpRamNote">${mem ? 'Approximate browser estimate. Browsers may round or limit this value.' : 'Your browser does not reveal RAM. You can enter it manually for the comparison.'}</p>`;
+    const $in = wrap.querySelector('#cpRam'); const out = wrap.querySelector('.compat__out');
+    wrap.querySelector('#cpDevice').textContent = mobile ? 'Phone / tablet' : 'Computer';
+    wrap.querySelector('#cpOs').textContent = os;
+    wrap.querySelector('#cpCores').textContent = cores ? `About ${cores}` : 'Not provided by browser';
+    const compare = () => {
+      const gb = Number.parseFloat($in.value); out.className = 'compat__out';
+      if (!Number.isFinite(gb) || gb <= 0) { out.textContent = 'Enter memory to compare with the game's requirements.'; return; }
+      if (need === null) { out.textContent = "Can't compare memory: the studio hasn't published a minimum for this game."; return; }
       const ok = gb * 1024 >= need; out.classList.add(ok ? 'is-ok' : 'is-low');
       out.textContent = ok ? `Meets the published minimum memory (${min[key]}).` : `Below the published minimum memory (${min[key]}).`;
-    });
+    };
+    $in.addEventListener('input', compare); compare();
+    const storage = navigator.storage;
+    if (storage && typeof storage.estimate === 'function') {
+      storage.estimate().then((info) => {
+        const quota = Number(info.quota); const usage = Number(info.usage);
+        const label = Number.isFinite(quota) && quota > 0
+          ? `${fmt(quota)} allowed · ${Number.isFinite(usage) ? fmt(usage) + ' used' : 'usage unknown'}`
+          : 'Not provided by browser';
+        wrap.querySelector('#cpStorage').textContent = label;
+      }).catch(() => { wrap.querySelector('#cpStorage').textContent = 'Not available'; });
+    } else wrap.querySelector('#cpStorage').textContent = 'Not supported by browser';
     host.append(wrap);
   }
 
