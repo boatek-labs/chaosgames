@@ -360,7 +360,7 @@
     wrap.querySelector('#cpCores').textContent = cores ? `About ${cores}` : 'Not provided by browser';
     const compare = () => {
       const gb = Number.parseFloat($in.value); out.className = 'compat__out';
-      if (!Number.isFinite(gb) || gb <= 0) { out.textContent = 'Enter memory to compare with the game's requirements.'; return; }
+      if (!Number.isFinite(gb) || gb <= 0) { out.textContent = "Enter memory to compare with the game's requirements."; return; }
       if (need === null) { out.textContent = "Can't compare memory: the studio hasn't published a minimum for this game."; return; }
       const ok = gb * 1024 >= need; out.classList.add(ok ? 'is-ok' : 'is-low');
       out.textContent = ok ? `Meets the published minimum memory (${min[key]}).` : `Below the published minimum memory (${min[key]}).`;
