@@ -145,7 +145,7 @@
             ${posts.length ? posts.map((post) => `
               <article class="creator-post">
                 <div><strong>${esc(post.title)}</strong><span class="fine">${esc(post.date || '')}</span></div>
-                <a href="/devlog/${encodeURIComponent(post.id)}">Read devlog <span aria-hidden="true">↗</span></a>
+                <a href="/devlog/${encodeURIComponent(post.slug || post.id)}">Read devlog <span aria-hidden="true">↗</span></a>
               </article>`).join('') : '<p class="creator-empty">Your published creator-owned devlogs will appear here.</p>'}
           </div>
         </section>`;
