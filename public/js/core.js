@@ -3,7 +3,7 @@
   'use strict';
   document.documentElement.classList.remove('no-js');
   const $ = (s, el = document) => typeof s === 'string' && s.trim() ? el.querySelector(s) : null;
-  const $ = (s, el = document) => typeof s === 'string' && s.trim() ? [...el.querySelectorAll(s)] : [];
+  const $$ = (s, el = document) => typeof s === 'string' && s.trim() ? [...el.querySelectorAll(s)] : [];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (n, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   const store = {
