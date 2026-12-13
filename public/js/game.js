@@ -345,7 +345,7 @@
     const android = /Android/i.test(ua);
     const iphoneOrIpod = /iPhone|iPod/i.test(ua);
     const ipad = /iPad/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1);
-    const androidTablet = android && !/\\bMobile\\b/i.test(ua);
+    const androidTablet = android && !/\bMobile\b/i.test(ua);
     const touchMobile = touchPoints > 1 &&
       (() => { try { return matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches; } catch { return false; } })();
     const mobileHint = uaData?.mobile === true || android || iphoneOrIpod || ipad;
