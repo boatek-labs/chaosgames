@@ -353,7 +353,7 @@
     const seen = getSeen(); if (!seen || !vs.length) return;
     const all = g.versions || []; const at = all.findIndex((v) => v.version === seen); if (at <= 0) return;
     const fresh = all.slice(0, at).filter((v) => (v.channel || 'stable') === 'stable'); if (!fresh.length) return;
-    const box = document.createElement('div'); box.className = 'whatsnew';
+    const box = document.createElement('div'); box.className = 'newsince';
     box.innerHTML = `<div><b>New since you last downloaded (${esc(C.verLabel(seen))})</b><button type="button" class="linkbtn" data-wn-x aria-label="Dismiss">Dismiss</button></div>
       <ul>${fresh.slice(0, 3).map((v) => `<li><b>${esc(C.verLabel(v.version))}</b>${v.date ? ` · ${esc(C.fmtDate(v.date))}` : ''}<ul>${(v.notes || []).slice(0, 4).map((n) => `<li>${esc(n)}</li>`).join('')}</ul></li>`).join('')}</ul>
       ${fresh.length > 3 ? `<a href="#updates">See all ${fresh.length} updates</a>` : ''}`;

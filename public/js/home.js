@@ -69,8 +69,10 @@
       $('b', a).textContent = `${latest.title} ${C.verLabel(latest.currentVersion)} is out`;
       $('small', a).textContent = latest.versions?.[0]?.notes?.[0] || latest.tagline;
     }
-    const next = s.games.filter((g) => !C.playable(g)).sort((a, b) => String(a.releaseDate).localeCompare(String(b.releaseDate)))[0];
-    if (next) $('#floatNext small').textContent = `${next.title} · ${C.isDate(next.releaseDate) ? C.fmtDate(next.releaseDate, { month: 'short', year: 'numeric' }) : next.releaseDate}`;
+    const dated = (g) => C.isDate(g.releaseDate) ? g.releaseDate : '9999';
+    const next = s.games.filter((g) => !C.playable(g)).sort((a, b) => dated(a).localeCompare(dated(b)))[0];
+    if (next) $('#floatNext small').textContent = `${next.title} · ${C.isDate(next.releaseDate) ? C.fmtDate(next.releaseDate, { month: 'short', year: 'numeric' }) : (next.releaseDate && next.releaseDate !== 'undefined' ? next.releaseDate : (C.STATUS[next.status]?.label || 'Date to be announced'))}`;
+    else $('#floatNext').style.display = 'none';
     $('#floatNext .float-card__ic').innerHTML = icon('bell'); $$('.float-card__ic--m').forEach((e) => (e.innerHTML = icon('user')));
     const words = ['Dream', 'Create', 'Play', ...s.games.map((g) => g.title), 'Now hiring animators', 'Android', 'Windows', 'Linux'];
     const line = words.map((w) => `<span>${esc(w)}</span><i>✦</i>`).join('');
