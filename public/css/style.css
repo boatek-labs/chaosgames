@@ -2117,3 +2117,15 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 @media (min-width: 640px) { .ticks { grid-template-columns: 1fr; } }
 .kv .tagrow { padding: 0; border: 0; background: none; border-radius: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .kv .tag, .kv .tag--dark { background: rgba(255,255,255,.1); color: #e4e4ee; border: 1px solid rgba(255,255,255,.1); }
+
+/* Phone dock on every game page */
+@media (max-width: 760px) { body.has-dock { padding-bottom: calc(72px + env(safe-area-inset-bottom)); } }
+.buy-bar > div { min-width: 0; } .buy-bar b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Game hero stays readable on bright or busy covers */
+.gp-hero__art::after { background: linear-gradient(180deg, rgba(12,12,17,.72) 0%, rgba(12,12,17,.42) 30%, rgba(12,12,17,.7) 62%, rgba(12,12,17,.96) 88%, var(--ink)); }
+.gp-hero__meta .status { background: rgba(10,10,16,.62); color: #fff; border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-weight: 700; }
+.gp-hero__meta .status--ok::before { background: #3ff0a4; }
+.gp-hero__meta .ver { color: #e4e4ef; }
+.gp-hero__meta .tag { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.gp-hero .back, .gp-hero__in > a:first-child { color: #fff !important; text-shadow: 0 1px 8px rgba(0,0,0,.5); }

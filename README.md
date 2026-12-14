@@ -11,8 +11,6 @@ Website: https://chaos-games-two.vercel.app  ·  Contact: hello@chaosgames.dev
 ## Our games
 
 - **Skyline Rush**: a fast rooftop runner. Out now.
-- **Shardfall**: an action adventure set in a world broken into a thousand pieces. In development.
-- **Project NEXUS**: a puzzle and strategy game about connecting the dots and breaking the system. Announced.
 
 Every game has its own page with screenshots, a trailer, download links for each platform, system requirements and a full update history.
 

@@ -126,103 +126,6 @@
       ],
       "media": [],
       "trailer": ""
-    },
-    {
-      "slug": "project-shardfall",
-      "title": "Shardfall",
-      "codename": true,
-      "tagline": "A world broken into a thousand pieces.",
-      "description": "An action-adventure set across floating islands of shattered crystal. Rebuild the world one shard at a time. (Working title — details change as development moves.)",
-      "status": "in-development",
-      "genre": [
-        "Action",
-        "Adventure"
-      ],
-      "palette": [
-        "#120d24",
-        "#7b5cff",
-        "#1fe3ff"
-      ],
-      "currentVersion": "0.3.0-alpha",
-      "releaseDate": "2027-06-15",
-      "progress": {
-        "Design": 70,
-        "Code": 45,
-        "Art": 30,
-        "Animation": 15,
-        "Audio": 10
-      },
-      "features": [
-        "Hand-crafted floating islands",
-        "Combo-based melee combat",
-        "Shard crafting system"
-      ],
-      "builds": {
-        "windows": {
-          "status": "planned"
-        },
-        "android": {
-          "status": "planned"
-        },
-        "linux": {
-          "status": "planned"
-        }
-      },
-      "versions": [
-        {
-          "version": "0.3.0-alpha",
-          "date": "2026-11-20",
-          "channel": "internal",
-          "notes": [
-            "First combat prototype",
-            "Island streaming test"
-          ]
-        }
-      ],
-      "media": [],
-      "trailer": ""
-    },
-    {
-      "slug": "project-nexus",
-      "title": "Project NEXUS",
-      "codename": true,
-      "tagline": "Connect the dots. Break the system.",
-      "description": "A neon puzzle-strategy game about hacking a living network — every node you link changes the map. Announced early so players can follow development from day one.",
-      "status": "announced",
-      "genre": [
-        "Puzzle",
-        "Strategy"
-      ],
-      "palette": [
-        "#0d1418",
-        "#1fe3ff",
-        "#ff2fd0"
-      ],
-      "currentVersion": "concept",
-      "releaseDate": "TBA",
-      "progress": {
-        "Design": 35,
-        "Code": 10,
-        "Art": 15,
-        "Animation": 0,
-        "Audio": 0
-      },
-      "features": [
-        "Living network maps",
-        "Short sessions, deep strategy",
-        "Cross-platform saves (planned)"
-      ],
-      "builds": {
-        "windows": {
-          "status": "planned"
-        },
-        "android": {
-          "status": "planned"
-        }
-      },
-      "versions": [],
-      "media": [],
-      "trailer": ""
     }
   ],
   "roles": [
@@ -386,15 +289,6 @@
       "game": "skyline-rush",
       "title": "Skyline Rush 1.1 is live",
       "body": "New animations for every runner, smoother frame rate on budget phones and a fix for the pause-jump crash. Update from the downloads page.",
-      "author": "Gad Ackah"
-    },
-    {
-      "id": "p2",
-      "date": "2026-11-20",
-      "tag": "Devlog",
-      "game": "project-shardfall",
-      "title": "Shardfall: first combat prototype",
-      "body": "The first melee prototype is running. Next up: enemy reactions, which is exactly where our new animators and riggers come in.",
       "author": "Gad Ackah"
     },
     {

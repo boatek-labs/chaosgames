@@ -105,7 +105,6 @@ docs/GAME-INTEGRATION.md   Update checks and crash reports from inside the games
 ```
 
 ## Content to replace before launch
-- "Shardfall" and "Project NEXUS" are placeholder working titles and descriptions.
 - Social links, contact emails, "Based in Ghana" and the founder bio/quote.
 - Edit them in **Dashboard → Content**; changes are live immediately.
 

@@ -328,7 +328,7 @@
     async releases() {
       $('#view').innerHTML = `<div class="two">
         <form class="item form" id="upForm" novalidate><b>1 · Upload a build</b><p class="fine">The file is uploaded to Vercel Blob and checked automatically before it is published.</p>
-          <div class="field"><label for="upGame">Game</label><select id="upGame" name="slug">${gameOpts()}</select></div>
+          <div class="field"><label for="upGame">Game</label><select id="upGame" name="slug" required><option value="">Choose a game…</option>${gameOpts()}</select></div>
           <div class="row2"><div class="field"><label for="upPlat">Platform</label><select id="upPlat" name="platform">${Object.entries(C.PLATFORM).filter(([k]) => k !== 'web').map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select></div>
           <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div></div>
           <div class="field"><label for="upCh">Build access</label><select id="upCh" name="channel"><option value="stable">Free download · public</option><option value="paid">Game store · private build</option><option value="beta">Approved beta testers only</option></select><small class="fine">Private store builds are required before enabling a price for a game.</small></div>
@@ -337,7 +337,7 @@
           <progress id="upProg" max="100" value="0" hidden style="width:100%"></progress>
           <button class="btn btn--ink" type="submit">${icon('download')}Upload build</button><div class="msg" role="status"></div></form>
         <form class="item form" id="relForm" novalidate><b>2 · Publish release notes</b><p class="fine">Adds an entry to the game's update history. Stable releases also become the current version.</p>
-          <div class="field"><label for="rlGame">Game</label><select id="rlGame" name="slug">${gameOpts()}</select></div>
+          <div class="field"><label for="rlGame">Game</label><select id="rlGame" name="slug" required><option value="">Choose a game…</option>${gameOpts()}</select></div>
           <div class="row2"><div class="field"><label for="rlVer">Version</label><input id="rlVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div>
           <div class="field"><label for="rlCh">Channel</label><select id="rlCh" name="channel"><option>stable</option><option>beta</option><option>hotfix</option><option>alpha</option></select></div></div>
           <div class="field"><label for="rlNotes">What changed (one per line) <button type="button" class="linkbtn" id="aiNotes" style="margin-left:6px">✨ Tidy with AI</button></label><textarea id="rlNotes" name="notes" required data-req="Add at least one change." placeholder="New runner animations&#10;Fixed a rare crash when pausing"></textarea><span class="err"></span></div>

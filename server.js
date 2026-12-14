@@ -128,6 +128,22 @@ async function rawGame(slug) {
 /* =====================================================================
    Boot: schema + first-run seed
    ===================================================================== */
+async function removePlaceholderGames() {
+  // One-time cleanup: the two placeholder starter projects (Shardfall, Project NEXUS) were removed from the site.
+  // Everything attached to them goes with them; a game with payment records is left alone and reported.
+  try {
+    const done = await db.query("select 1 from content where kind='meta' and id='cleanup-placeholder-games'");
+    if (!done.rows.length) {
+      let ok = true;
+      for (const old of ['project-shardfall', 'project-nexus']) {
+        if (!(await rawGame(old))) continue;
+        try { await extras.deleteGame(old); console.log('  Removed placeholder project', old); } catch (e) { ok = false; console.error('  Could not remove', old + ':', e.message); }
+      }
+      if (ok) await putContent('meta', 'cleanup-placeholder-games', { at: new Date().toISOString() }, 0);
+    }
+  } catch (e) { console.error('  Placeholder cleanup skipped:', e.message); }
+}
+
 async function init() {
   const userIdMeta = await db.query(`select udt_name from information_schema.columns where table_schema = current_schema() and table_name = 'users' and column_name = 'id'`);
   if (userIdMeta.rows[0] && userIdMeta.rows[0].udt_name !== 'uuid') throw new Error(`Expected users.id to be UUID, found ${userIdMeta.rows[0].udt_name}`);
@@ -299,9 +315,10 @@ function seoBlock({ title, description, url, image, jsonld, noindex }) {
   <meta name="geo.region" content="GH">
   <meta name="geo.placename" content="Ghana">
   <meta name="application-name" content="Chaos Games">
-  <link rel="icon" type="image/png" sizes="512x512" href="${SITE_URL}/favicon.png">
-  <link rel="shortcut icon" type="image/png" href="${SITE_URL}/favicon.ico">
-  <link rel="apple-touch-icon" href="${SITE_URL}/favicon.png">
+  <link rel="icon" href="${SITE_URL}/favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="96x96" href="${SITE_URL}/assets/favicon-96.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="${SITE_URL}/assets/favicon-192.png">
+  <link rel="apple-touch-icon" href="${SITE_URL}/assets/apple-touch-icon.png">
   <link rel="canonical" href="${esc(url)}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Chaos Games">
@@ -612,8 +629,9 @@ async function notFound(req, res) {
 async function serveStatic(req, res, pathname) {
   // Serve the studio's square brand mark at the conventional root favicon URLs.
   // Google commonly checks /favicon.ico directly; return the actual Chaos Games icon, not a platform fallback.
-  if (pathname === '/favicon.ico' || pathname === '/favicon.png')
-    return serveFile(req, res, path.join(PUBLIC, 'assets', 'icon-512.png'), { cache: true });
+  if (pathname === '/favicon.ico') return serveFile(req, res, path.join(PUBLIC, 'assets', 'favicon.ico'), { cache: true });
+  if (pathname === '/favicon.png') return serveFile(req, res, path.join(PUBLIC, 'assets', 'icon-512.png'), { cache: true });
+  if (pathname === '/apple-touch-icon.png' || pathname === '/apple-touch-icon-precomposed.png') return serveFile(req, res, path.join(PUBLIC, 'assets', 'apple-touch-icon.png'), { cache: true });
   const handled = await servePage(req, res, pathname);
   if (handled !== null) return;
   let rel = decodeURIComponent(pathname);
@@ -1439,9 +1457,13 @@ async function admin(req, res, url, m, seg, ok) {
     const g = await rawGame(pub[1]); if (!g) throw new HttpError(404, 'Unknown game');
     const b = await body(); const want = b.published !== false;
     if (want && (!clean(g.title) || !clean(g.description || g.longDescription))) throw bad('Add a title and a description before publishing.');
+    const wasLive = isLive(g);
     g.published = want; if (want) g.publishedAt = new Date().toISOString();
     await putContent('game', g.slug, g);
-    return ok({ published: want });
+    // A game that goes public already marked Out now is a launch: tell the people waiting and the Discord channel, once.
+    let launch = null; let discord = null;
+    if (want && !wasLive && g.status === 'released' && b.announce !== false) { launch = await notifyLaunch(g.slug); discord = await extras.onLaunch(g); }
+    return ok({ published: want, launch, discord });
   }
   if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { // removes the game and everything attached to it (see lib/game-tools.js)
     if (!req.staff?.admin) throw new HttpError(403, 'Only the studio admin can do that.');
@@ -1544,7 +1566,7 @@ extras = createExtras({ db, auth, mailer, site, rawGame, putContent, findGame, i
 let ready = null;
 function ensureReady() {
   if (!ready) {
-    ready = init().then(() => extras.init()).then(salt).catch((e) => {
+    ready = init().then(() => extras.init()).then(removePlaceholderGames).then(salt).catch((e) => {
       console.error('[chaos-games startup]', e && e.stack || e);
       ready = null;
       throw e;

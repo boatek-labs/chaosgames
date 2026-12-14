@@ -88,10 +88,19 @@
   setInterval(tickSale, 1000);
   function buyBar() {
     let bar = $('#buyBar'); if (bar) bar.remove();
+    document.body.classList.remove('has-dock');
+    if (!g.store?.enabled && !g.owned) { // free games get the same phone dock: status plus the one action that matters
+      const play = C.playable(g); const label = C.STATUS[g.status]?.label || '';
+      bar = document.createElement('div'); bar.id = 'buyBar'; bar.className = 'buy-bar is-on';
+      bar.innerHTML = `<div><small style="display:block;opacity:.65">${esc(label)}${g.currentVersion ? ' · ' + esc(C.verLabel(g.currentVersion)) : ''}</small><b>${esc(g.title)}</b></div>` + (play
+        ? `<a class="btn btn--grad btn--sm" href="#get">${icon('download')}Download</a>`
+        : `<button class="btn btn--grad btn--sm" type="button" data-wish="${esc(g.slug)}" data-wish-style="button" aria-pressed="false">${icon('heart')}Wishlist</button>`);
+      document.body.appendChild(bar); document.body.classList.add('has-dock'); return;
+    }
     if (!g.store?.enabled || g.owned) return;
     bar = document.createElement('div'); bar.id = 'buyBar'; bar.className = 'buy-bar is-on';
     bar.innerHTML = `<div><small style="display:block;opacity:.65">${esc(g.title)}</small>${g.store.compareAt ? `<del>${storeMoney(g.store.compareAt)}</del>` : ''}<b>${storeMoney(g.store.price)}</b></div><button class="btn btn--grad btn--sm" type="button" data-buy-game>${icon('shopping-bag')}Buy now</button>`;
-    document.body.appendChild(bar);
+    document.body.appendChild(bar); document.body.classList.add('has-dock');
   }
   document.addEventListener('click', async (e) => {
     const button = e.target.closest('[data-buy-game]');

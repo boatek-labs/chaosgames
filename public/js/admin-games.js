@@ -280,9 +280,9 @@
       state.innerHTML = `<span class="status ${live ? 'status--ok' : 'status--warn'}">${live ? 'Published' : 'Draft · not public'}</span><button class="btn ${live ? 'btn--outline' : 'btn--ink'} btn--sm" type="button" id="gdPub">${live ? 'Unpublish' : 'Publish game'}</button>`;
       $('#gdPub').onclick = async () => {
         const left = live ? [] : GD.readiness(game).filter((x) => x.level === 'warn').map((x) => x.text);
-        const ok = await C.confirm(live ? `Hide ${game.title} from the public site?` : `Make ${game.title} visible to everyone on the site?${left.length ? ' Still open: ' + left.slice(0, 5).join(' ') + (left.length > 5 ? ` (+${left.length - 5} more)` : '') : ''}`, live ? 'Unpublish game' : 'Publish game', { confirmLabel: live ? 'Unpublish' : 'Publish' });
+        const ok = await C.confirm(live ? `Hide ${game.title} from the public site?` : `Make ${game.title} visible to everyone on the site?${game.status === 'released' ? ' It is marked Out now, so people waiting for it will be emailed and the launch will be posted to Discord.' : ''}${left.length ? ' Still open: ' + left.slice(0, 5).join(' ') + (left.length > 5 ? ` (+${left.length - 5} more)` : '') : ''}`, live ? 'Unpublish game' : 'Publish game', { confirmLabel: live ? 'Unpublish' : 'Publish' });
         if (!ok) return;
-        try { await A(`game/${encodeURIComponent(game.slug)}/publish`, { method: 'POST', body: { published: !live } }); C.toast(live ? 'Game hidden' : 'Game published'); await onSaved(game.slug); } catch (err) { toastErr(err); }
+        try { const r = await A(`game/${encodeURIComponent(game.slug)}/publish`, { method: 'POST', body: { published: !live } }); C.toast(live ? 'Game hidden' : (r.launch || r.discord) ? `Game published. ${r.launch?.queued ?? 0} launch emails queued; Discord: ${r.discord?.status || 'skipped'}.` : 'Game published'); await onSaved(game.slug); } catch (err) { toastErr(err); }
       };
     } else state.innerHTML = '<span class="status status--warn">New · saved as a draft</span>';
 

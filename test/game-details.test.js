@@ -48,7 +48,7 @@ test('save needs a title, slug and status', () => {
 });
 test('build file names map to the right platform', () => {
   assert.deepEqual(GD.matchBuildFilename('skyline-rush-1.2.0-android.apk', ['skyline-rush']), { slug: 'skyline-rush', version: '1.2.0', platform: 'android' });
-  assert.equal(GD.matchBuildFilename('project-nexus-0.3.1-beta-windows.exe', ['project-nexus']).version, '0.3.1-beta');
+  assert.equal(GD.matchBuildFilename('skyline-rush-0.3.1-beta-windows.exe', ['skyline-rush']).version, '0.3.1-beta');
   assert.equal(GD.matchBuildFilename('skyline-rush-1.2.0-linux.x86_64', ['skyline-rush']).platform, 'linux');
   assert.match(GD.matchBuildFilename('skyline-rush-1.2.0-linux.exe', ['skyline-rush']).mismatch, /x86_64/);
   assert.equal(GD.matchBuildFilename('SkylineRush-1.1.0.apk', []), null);
