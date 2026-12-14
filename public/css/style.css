@@ -2037,3 +2037,37 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .shot--vid .shot__play, .shot--vid .shot__tag { z-index: 1; }
 .shot--vid:hover .shot__play { transform: scale(1.08); } .shot__play { transition: transform .18s; }
 @media (prefers-reduced-motion: reduce) { .lightbox__stage > * { animation: none !important; } .lightbox__stage .lb-img, .shot, .shot__play { transition: none; } }
+
+/* Game page: install, controls, known issues, requirements */
+.playgrid { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; }
+@media (min-width: 860px) { .playgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gpi--issues { grid-column: 1 / -1; } }
+.gpi { padding: 22px 24px; border-radius: 18px; background: rgba(255,255,255,.04); border: 1px solid var(--line-d); display: grid; gap: 16px; align-content: start; min-width: 0; }
+.gpi h3 { margin: 0; font: 700 1.05rem/1.2 var(--f-display); letter-spacing: .01em; }
+.gpi-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: gst; }
+.gpi-steps li { display: grid; grid-template-columns: 30px 1fr; gap: 14px; align-items: start; counter-increment: gst; }
+.gpi-steps li::before { content: counter(gst); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .88rem; background: rgba(123,92,255,.22); color: #cfc4ff; }
+.gpi-steps li span { padding-top: 4px; color: #d6d6e2; line-height: 1.5; overflow-wrap: anywhere; }
+.gpi-ctl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.gpi-ctl li { display: grid; grid-template-columns: 92px 1fr; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line-d); align-items: start; }
+.gpi-ctl li:first-child { border-top: 0; padding-top: 0; }
+.gpi-ctl__k { justify-self: start; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: .76rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.gpi-ctl__v { color: #d6d6e2; line-height: 1.5; overflow-wrap: anywhere; }
+.gpi-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.gpi-issues li { position: relative; padding: 12px 14px 12px 42px; border-radius: 12px; background: rgba(255,200,87,.08); border: 1px solid rgba(255,200,87,.22); color: #e6dcc3; line-height: 1.5; overflow-wrap: anywhere; }
+.gpi-issues li::before { content: '!'; position: absolute; left: 12px; top: 12px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .78rem; background: #ffd27a; color: #2a2100; }
+@media (max-width: 520px) { .gpi { padding: 18px; } .gpi-ctl li { grid-template-columns: 1fr; } }
+
+.reqwrap { gap: 16px; }
+.reqgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.reqwrap .reqgrid > div { padding: 20px 22px; align-items: flex-start; gap: 16px; }
+.reqgrid > div > div { flex: 1; min-width: 0; }
+.reqgrid > div b { display: block; margin-bottom: 4px; font: 700 1.05rem/1.2 var(--f-display); }
+.reqgrid .reqlist--tight { margin-top: 14px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 18px; }
+.reqgrid .reqlist--tight > div { grid-template-columns: 1fr; gap: 3px; font-size: .95rem; }
+.reqgrid .reqlist--tight dt { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.reqgrid .reqlist--tight dd { font-weight: 600; }
+.reqgrid .reqlist--tight dd.is-unknown { font-weight: 400; }
+.evidence { align-items: center; padding: 14px 16px; line-height: 1.45; }
+.reqbox b, .reqcols b { font: 700 1.02rem/1.2 var(--f-display); }
+.reqlist > div { grid-template-columns: minmax(110px, 34%) 1fr; align-items: baseline; }
+.testing { margin: 0; padding: 0 2px; line-height: 1.5; }

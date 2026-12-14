@@ -471,11 +471,13 @@
   /* ---------- install, controls, known issues ---------- */
   function playInfo() {
     const none = '<p class="is-unknown">Not specified</p>';
-    const controls = Object.entries(g.controls || {});
+    const controls = Object.entries(g.controls || {}).filter(([, v]) => (v || []).length);
+    const steps = g.installation || []; const issues = g.knownIssues || [];
+    const cap = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
     $('#gpPlay').innerHTML = `
-      <div class="playbox"><b>How to install</b>${(g.installation || []).length ? `<ol>${g.installation.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : none}</div>
-      <div class="playbox"><b>Controls</b>${controls.length ? `<dl class="reqlist">${controls.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v.map((x) => esc(x)).join('<br>')}</dd></div>`).join('')}</dl>` : none}</div>
-      <div class="playbox"><b>Known issues</b>${(g.knownIssues || []).length ? `<ul>${g.knownIssues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : none}</div>`;
+      <section class="gpi gpi--install" aria-labelledby="pi-i"><h3 id="pi-i">How to install</h3>${steps.length ? `<ol class="gpi-steps">${steps.map((x) => `<li><span>${esc(x)}</span></li>`).join('')}</ol>` : none}</section>
+      <section class="gpi gpi--controls" aria-labelledby="pi-c"><h3 id="pi-c">Controls</h3>${controls.length ? `<ul class="gpi-ctl">${controls.map(([k, v]) => `<li><span class="gpi-ctl__k">${esc(cap(k))}</span><span class="gpi-ctl__v">${v.map((x) => esc(x)).join('<br>')}</span></li>`).join('')}</ul>` : none}</section>
+      <section class="gpi gpi--issues" aria-labelledby="pi-k"><h3 id="pi-k">Known issues</h3>${issues.length ? `<ul class="gpi-issues">${issues.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : none}</section>`;
   }
 
   /* ---------- update history: search + channel filter + highlight ---------- */

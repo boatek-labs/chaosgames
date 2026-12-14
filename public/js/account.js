@@ -81,7 +81,8 @@
     try { const r = await C.api('me'); C.state.wishlist = new Set(r.wishlist); mailEnabled = r.mailEnabled; } catch { /* keep local */ }
     C.renderAccountChip(); C.emit(); C.announceSessionChange?.();
     if (next) { location.href = next; return; }
-    showDash(message); scrollTo(0, 0);
+    await showDash(message); scrollTo(0, 0);
+    if (invite) inviteFlow(); // signed in just now: show the accept button
   }
   C.wireForm($('#signinForm'), 'auth/signin', (r) => { signedIn(r.me, `Welcome back, ${r.me.name.split(' ')[0]}.`); return false; }, { transform: (d) => ({ ...d, wishlist: localWish() }) });
   C.wireForm($('#signupForm'), 'auth/signup', (r) => { signedIn(r.me, r.emailStatus === 'sent' ? 'Your account is ready. We sent a confirmation link to your email.' : 'Your account is ready, but the confirmation email is still queued. Check your inbox and spam folder, then use Resend if needed.'); return false; }, {
@@ -124,12 +125,13 @@
   const invite = qs.get('invite');
   async function inviteFlow() {
     if (!invite) return; let inv;
-    try { inv = await C.api('collab/invite?token=' + encodeURIComponent(invite), { raw: false }); } catch (e) { $('#inviteBox').innerHTML = `<div class="msg msg--err">${esc(e.message)}</div>`; return; }
+    try { inv = await C.api('collab/invite?token=' + encodeURIComponent(invite), { raw: false }); } catch (e) { const m = `<div class="msg msg--err" style="margin-bottom:16px">${esc(e.message)}</div>`; $('#inviteBox').innerHTML = m; if (C.state.me) { $('#dashView').insertAdjacentHTML('afterbegin', m); } return; }
     $('#inviteBox').innerHTML = `<div class="msg msg--info" style="display:grid;gap:4px"><b>You're invited to join Chaos Games as ${esc(inv.title)}</b><span>Sign in with <b>${esc(inv.email)}</b> to accept.</span></div>`;
     $('#otEmail').value = inv.email;
+    const dash = () => document.getElementById('inviteDash') || $('#dashView').insertAdjacentElement('afterbegin', Object.assign(document.createElement('div'), { id: 'inviteDash' }));
     if (C.state.me) {
-      if (C.state.me.email.toLowerCase() !== inv.email.toLowerCase()) return ($('#inviteBox').innerHTML += `<div class="msg msg--err">This invite is for ${esc(inv.email)}. Sign out and use that address.</div>`);
-      $('#authView').hidden = true; $('#dashView').hidden = false; $('#banner').innerHTML = `<div class="msg msg--info" style="display:grid;gap:10px"><b>Accept your invite as ${esc(inv.title)}?</b><div><button class="btn btn--ink btn--sm" id="accInv">Accept invite</button></div></div>`;
+      if (C.state.me.email.toLowerCase() !== inv.email.toLowerCase()) { $('#dashView').hidden = false; $('#authView').hidden = true; return (dash().innerHTML = `<div class="msg msg--err" style="margin-bottom:16px">This invite is for <b>${esc(inv.email)}</b>, but you are signed in as ${esc(C.state.me.email)}. Sign out and use the invited address.</div>`); }
+      $('#authView').hidden = true; $('#dashView').hidden = false; dash().innerHTML = `<div class="msg msg--info" style="display:grid;gap:10px;margin-bottom:16px"><b>Accept your invite as ${esc(inv.title)}?</b><div><button class="btn btn--ink btn--sm" id="accInv">Accept invite</button></div></div>`;
       $('#accInv').onclick = async () => { try { await C.api('collab/accept', { method: 'POST', body: { token: invite } }); C.toast('Welcome to the team!'); setTimeout(() => (location.href = '/admin'), 700); } catch (e) { C.toast(e.message); } };
     }
   }
