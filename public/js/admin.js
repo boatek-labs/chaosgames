@@ -62,14 +62,14 @@
     async overview() {
       overview = await A('overview'); tabs();
       const o = overview; const m = o.mail;
-      const stats = [['Players', o.users.n, `${o.users.week} new this week · ${o.users.verified} verified`], ['Downloads (7 days)', o.downloads7, 'All games and platforms'],
+      const stats = [['Players', o.users.n, `${o.users.week} new this week · ${o.users.verified} verified`], ['Downloads', o.downloadsAll ?? o.downloads7, `${C.fmtNum(o.downloads7)} in the last 7 days · ${C.fmtNum(o.downloadsToday ?? 0)} today · all games`],
         ['Open tickets', o.tickets.open, `${o.tickets.crashes} crash${o.tickets.crashes === 1 ? '' : 'es'}`], ['New applications', o.apps.n, 'Animators, riggers and more'],
         ['Newsletter', o.subscribers, 'Confirmed subscribers'], ['Email', m.configured ? 'On' : 'Off', m.configured ? `${m.sent} sent · ${m.queued} queued` : `${m.held} waiting for SMTP`]];
       $('#view').innerHTML = `<div class="ad-sec">
         ${m.configured ? '' : `<div class="msg msg--warn">Email sending is off. Set SMTP_HOST, SMTP_USER, SMTP_PASS and MAIL_FROM in your server environment. ${m.held} email${m.held === 1 ? ' is' : 's are'} held until then.</div>`}
         <div class="ad-grid">${stats.map(([l, v, s]) => `<div class="stat"><small>${l}</small><b>${typeof v === 'number' ? C.fmtNum(v) : v}</b><em>${s}</em></div>`).join('')}</div>
         <div class="two">
-          <div class="item"><b>Games</b>${site.games.map((g) => `<div class="item__top"><span>${esc(g.title)} <span class="ver">${esc(C.verLabel(g.currentVersion))}</span></span><span>${C.statusPill(g)} <small>${C.fmtNum(g.downloads || 0)} dl · ${C.fmtNum(g.wishlists || 0)} ♥</small></span></div>`).join('')}</div>
+          <div class="item"><b>Games</b>${site.games.map((g) => `<div class="item__top"><span>${esc(g.title)} <span class="ver">${esc(C.verLabel(g.currentVersion))}</span></span><span>${C.statusPill(g)} <small>${C.fmtNum(g.downloads || 0)} download${g.downloads === 1 ? '' : 's'} · ${C.fmtNum(g.wishlists || 0)} wishlist${g.wishlists === 1 ? '' : 's'}</small></span></div>`).join('')}</div>
           <div class="item"><b>Quick actions</b><div class="filters">
             <button class="btn btn--ink btn--sm" data-go="releases">Publish a build</button><button class="btn btn--outline btn--sm" data-go="content">Write a devlog post</button>
             <button class="btn btn--outline btn--sm" data-go="tickets">Triage bugs</button><button class="btn btn--outline btn--sm" data-go="analytics">See downloads</button></div></div>

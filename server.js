@@ -1245,11 +1245,11 @@ async function admin(req, res, url, m, seg, ok) {
       one("select count(*)::int n, count(*) filter (where created_at > now() - interval '7 days')::int week, count(*) filter (where email_verified_at is not null)::int verified from users"),
       one("select count(*) filter (where status='open')::int open, count(*) filter (where kind='crash' and status='open')::int crashes from tickets"),
       one("select count(*) filter (where status='new')::int n from inbox where kind='application'"),
-      one("select count(*)::int n from downloads where day > current_date - 7"),
+      one("select count(*)::int n, count(*) filter (where day > current_date - 7)::int week, count(*) filter (where day = current_date)::int today from downloads"),
       one("select count(*) filter (where confirmed_at is not null and unsubscribed_at is null)::int n from subscribers"),
       one("select count(*) filter (where status='held')::int held, count(*) filter (where status='queued')::int queued, count(*) filter (where status='failed')::int failed, count(*) filter (where status='sent')::int sent from mail_outbox"),
     ]);
-    return send(res, 200, { users, tickets, apps, downloads7: dl7.n, subscribers: subs.n, mail: { ...mail, configured: mailer.configured() } });
+    return send(res, 200, { users, tickets, apps, downloads7: dl7.week, downloadsAll: dl7.n, downloadsToday: dl7.today, subscribers: subs.n, mail: { ...mail, configured: mailer.configured() } });
   }
   if (r === 'GET /analytics') {
     const to = /^\d{4}-\d{2}-\d{2}$/.test(qs.get('to')) ? qs.get('to') : new Date().toISOString().slice(0, 10);
