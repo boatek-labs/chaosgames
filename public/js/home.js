@@ -99,12 +99,15 @@
   }
 
   /* ---------- library ---------- */
+  let spotTimer = null; let spotIdx = 0; let spotPaused = false;
   function renderSpotlight(s) {
-    const g = s.games.find((x) => x.featured) || s.games[0]; if (!g) return;
-    $('#spotlight').innerHTML = `
+    // Featured games first, then the rest of the live games, so the spotlight rotates through the whole library.
+    const list = [...s.games.filter((x) => x.featured), ...s.games.filter((x) => !x.featured)].slice(0, 6); if (!list.length) return;
+    const box = $('#spotlight'); clearInterval(spotTimer); spotIdx = Math.min(spotIdx, list.length - 1);
+    const slide = (g) => `
       <a class="art spotlight__art" href="/games/${esc(g.slug)}" aria-label="${esc(g.title)} details">${C.cover(g)}</a>
       <div class="spotlight__body">
-        <div class="spotlight__meta">${C.statusPill(g)}<span class="ver">${C.verLabel(g.currentVersion)}</span>${(g.genre || []).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>
+        <div class="spotlight__meta">${C.statusPill(g)}<span class="ver">${C.verLabel(g.currentVersion)}</span>${(g.genre || []).slice(0, 3).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>
         <h3>${esc(g.title)}</h3>
         <p class="spotlight__tag">${esc(g.tagline)}</p>
         <p class="muted">${esc(g.description)}</p>
@@ -116,14 +119,26 @@
         </div>
         <div class="platrow">${C.platIcons(g)}</div>
       </div>`;
-    C.paintArt($('#spotlight'));
+    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); C.paintArt(st); $$('.spot-dot', box).forEach((d, k) => { d.setAttribute('aria-current', k === spotIdx); d.classList.toggle('is-on', k === spotIdx); }); };
+    box.innerHTML = `<div class="spot-stage" aria-live="polite"></div>${list.length > 1 ? `<div class="spot-nav" role="group" aria-label="Choose a featured game">
+      <button type="button" class="spot-arrow" data-spot="-1" aria-label="Previous game"><svg width="18" height="18" style="transform:rotate(180deg)"><use href="#i-arrow"/></svg></button>
+      ${list.map((g, k) => `<button type="button" class="spot-dot" data-i="${k}" aria-label="Show ${esc(g.title)}"><span></span></button>`).join('')}
+      <button type="button" class="spot-arrow" data-spot="1" aria-label="Next game"><svg width="18" height="18"><use href="#i-arrow"/></svg></button></div>` : ''}`;
+    const go = (i, fade = true) => { spotIdx = (i + list.length) % list.length; const st = $('.spot-stage', box); if (fade && !matchMedia('(prefers-reduced-motion: reduce)').matches) { st.classList.add('is-out'); setTimeout(() => { paint(); st.classList.remove('is-out'); }, 180); } else paint(); restart(); };
+    const restart = () => { clearInterval(spotTimer); if (list.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; $('#spotlight').style.setProperty('--spot-ms', '7000ms'); box.classList.remove('is-tick'); void box.offsetWidth; box.classList.add('is-tick'); spotTimer = setInterval(() => { if (!spotPaused && !document.hidden) go(spotIdx + 1); }, 7000); };
+    box.onclick = (e) => { const a = e.target.closest('[data-spot]'); const d = e.target.closest('.spot-dot'); if (a) go(spotIdx + Number(a.dataset.spot)); else if (d) go(+d.dataset.i); };
+    ['mouseenter', 'focusin', 'touchstart'].forEach((ev) => box.addEventListener(ev, () => { spotPaused = true; box.classList.add('is-paused'); }, { passive: true }));
+    ['mouseleave', 'focusout'].forEach((ev) => box.addEventListener(ev, () => { spotPaused = false; box.classList.remove('is-paused'); }));
+    let x0 = null; box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) go(spotIdx + (dx < 0 ? 1 : -1)); setTimeout(() => { spotPaused = false; box.classList.remove('is-paused'); }, 4000); });
+    paint(); restart();
   }
   function renderGames(s) {
     const list = s.games.filter((g) => filter === 'all' ? true : filter === 'playable' ? C.playable(g) : filter === 'dev' ? !C.playable(g) : g.builds?.[filter]);
     $('#gameGrid').innerHTML = list.map((g) => `
       <article class="gcard reveal">
         <a href="/games/${esc(g.slug)}" class="art gcard__art" aria-label="${esc(g.title)}: ${esc(C.STATUS[g.status]?.label || '')}">${C.cover(g)}
-          <span class="gcard__over"><span class="gcard__title">${esc(g.title)}${g.codename ? '<small>Working title</small>' : ''}</span><span class="gcard__tagline">${esc(g.tagline)}</span></span></a>
+          <span class="gcard__over">${(g.genre || []).length ? `<span class="ctags">${g.genre.slice(0, 2).map((x) => `<span class="ctag">${esc(x)}</span>`).join('')}</span>` : ''}<span class="gcard__title">${esc(g.title)}${g.codename ? '<small>Working title</small>' : ''}</span><span class="gcard__tagline">${esc(g.tagline)}</span></span></a>
         <div class="gcard__top on-art">${C.statusPill(g)}${C.heartBtn(g)}</div>
         <div class="gcard__foot"><div class="platrow">${C.platIcons(g)}</div><span class="ver">${esc(C.verLabel(g.currentVersion))}</span></div>
       </article>`).join('') || `<p class="empty">No games match this filter yet.</p>`;

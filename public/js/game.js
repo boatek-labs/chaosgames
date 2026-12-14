@@ -125,7 +125,7 @@
   /* ---------- about ---------- */
   function about() {
     const paras = String(g.longDescription || g.description || '').split(/\n{2,}/).filter(Boolean);
-    $('#gpAbout').innerHTML = paras.map((p) => `<p>${esc(p)}</p>`).join('') +
+    $('#gpAbout').innerHTML = paras.map((p, i) => `<p class="${i === 0 ? 'about__lead' : 'about__p'}">${esc(p).replace(/\n/g, '<br>')}</p>`).join('') +
       (g.characters?.length ? `<div class="chars chars--dark">${g.characters.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>` : '');
     const plats = Object.entries(g.builds || {}).map(([p, b]) => `${C.PLATFORM[p]?.label || p}${b.status === 'available' ? '' : ' (' + (C.BUILD[b.status] || b.status).toLowerCase() + ')'}`);
     const kv = [['Status', C.STATUS[g.status]?.label || g.status], ['Current version', C.verLabel(g.currentVersion)],
