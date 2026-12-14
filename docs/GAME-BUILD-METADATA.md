@@ -145,3 +145,41 @@ Screenshots and trailers show as one compact scrolling row; selecting an item op
 ## Deleting a game or upcoming project
 
 Content → Games → Checklist and tools → "Delete this game". The panel first lists what would be removed; the admin must type the slug to confirm. Removed: the game record and redirects, devlog posts tagged to it, wishlists, download records and counts, scores, comments, beta requests, event rewards, access codes, collaborator links, and uploaded files (storage failures are reported so they can be removed manually). A game with successful purchases or grants cannot be deleted because payment records are kept; unpublish it instead. New live games appear automatically in the sitemap, the footer Games list and the page-link band above the footer.
+
+## Confirming a download reached a device
+
+The site can only see that a download was started. To confirm that the file arrived and ran, the game reports its first launch of each version. The admin shows this as "Confirmed on a device" next to "Downloads started".
+
+Rules for the game:
+- Send it only after the player has agreed (a one-time "Share anonymous play statistics?" choice in the game, remembered locally). With no agreement, send nothing.
+- Send `install` once per installed version, on the first launch after install or update. Remember that you sent it (for example a saved flag named after the version).
+- Send the exact `version` and `platform` (`android`, `windows`, `linux`) that match the uploaded build. No player ID, device ID or IP is stored.
+- Failure to send must never affect gameplay: fire and forget, short timeout.
+
+Request: `POST /api/telemetry` with `{ "slug": "null-run", "version": "4.1.0", "platform": "android", "event": "install", "consent": true }`. The reply is `204`.
+
+Godot (GDScript):
+```gdscript
+func report_first_launch(slug: String, version: String, platform: String) -> void:
+	if not Settings.share_stats: return          # the player's saved choice
+	var flag := "reported_install_" + version
+	if Settings.get_flag(flag): return
+	var http := HTTPRequest.new(); add_child(http); http.timeout = 8.0
+	http.request("https://YOUR-SITE/api/telemetry", ["Content-Type: application/json", "x-cg: 1"], HTTPClient.METHOD_POST,
+		JSON.stringify({"slug": slug, "version": version, "platform": platform, "event": "install", "consent": true}))
+	Settings.set_flag(flag, true)
+```
+
+Unity (C#):
+```csharp
+IEnumerator ReportFirstLaunch(string slug, string version, string platform) {
+    if (PlayerPrefs.GetInt("share_stats", 0) != 1 || PlayerPrefs.GetInt("reported_install_" + version, 0) == 1) yield break;
+    var body = JsonUtility.ToJson(new Report { slug = slug, version = version, platform = platform, eventName = "install", consent = true }).Replace("eventName", "event");
+    using var req = new UnityWebRequest("https://YOUR-SITE/api/telemetry", "POST") { uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(body)), timeout = 8 };
+    req.SetRequestHeader("Content-Type", "application/json"); req.SetRequestHeader("x-cg", "1");
+    yield return req.SendWebRequest();
+    PlayerPrefs.SetInt("reported_install_" + version, 1);
+}
+[System.Serializable] class Report { public string slug, version, platform, eventName; public bool consent; }
+```
+Replace `YOUR-SITE` with the site address from the game's own configuration; do not hardcode it in shared documentation.
