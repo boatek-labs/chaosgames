@@ -209,8 +209,6 @@
           ${g.store?.enabled && !g.owned
             ? `<a class="btn btn--grad" href="/games/${esc(g.slug)}#get">${icon('shopping-bag')}View price · GH₵${Number(g.store.price || 0).toFixed(2)}</a>`
             : `<a class="btn btn--grad" href="${href}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`}</div>
-        ${b.sha256 ? `<button class="sha" data-copy="${esc(b.sha256)}" data-copy-msg="SHA-256 copied. Compare it with your downloaded file." aria-label="Copy SHA-256 fingerprint">${icon('shield')}<span>SHA-256 ${esc(b.sha256)}</span>${icon('copy')}</button>
-          <a class="fine" href="/games/${esc(g.slug)}#verify" style="text-decoration:underline">How to verify this download</a>` : ''}
       </div>`;
     }
     const soon = st === 'soon';

@@ -11,7 +11,7 @@ window.CG_I18N = { fr: {
   'Bouncing-ball tricks': 'Tours de ballon rebondissant', 'Heavy hitter with a punching bag': 'Frappeur costaud avec un sac de frappe', 'Precision swings with a golf club': 'Swings de précision avec un club de golf',
   'Get Skyline Rush': 'Obtenir Skyline Rush', 'Details & updates': 'Détails et mises à jour', 'Working title': 'Titre provisoire', 'Announced': 'Annoncé', 'concept': 'concept',
   '02 · Download center': '02 · Centre de téléchargement', 'Get the latest builds': 'Obtenez les dernières versions',
-  "Pick a game and your platform. Every file lists its version, size and SHA-256 fingerprint so you can check it's genuine.": "Choisissez un jeu et votre plateforme. Chaque fichier indique sa version, sa taille et son empreinte SHA-256 pour vérifier qu'il est authentique.",
+  "Pick a game and your platform. Every file lists its version, size and release date.": "Choisissez un jeu et votre plateforme. Chaque fichier indique sa version, sa taille et sa date de sortie.",
   'How to verify this download': 'Comment vérifier ce téléchargement', '03 · On the horizon': "03 · À l'horizon", 'Upcoming games': 'Jeux à venir',
   "Follow development as it happens. Wishlist a game and we'll email you once on launch day.": "Suivez le développement en direct. Ajoutez un jeu à votre liste et nous vous écrirons une fois, le jour du lancement.",
   'Prototype': 'Prototype', 'Alpha': 'Alpha', 'Beta': 'Bêta', 'Launch': 'Lancement', 'overall': 'global', 'Art': 'Art', 'Code': 'Code', 'Audio': 'Audio', 'Design': 'Design', 'Animation': 'Animation',
