@@ -126,7 +126,7 @@
   const invite = qs.get('invite');
   async function inviteFlow() {
     if (!invite) return; let inv;
-    try { inv = await C.api('collab/invite?token=' + encodeURIComponent(invite), { raw: false }); } catch (e) { const m = `<div class="msg msg--err" style="margin-bottom:16px">${esc(e.message)}</div>`; $('#inviteBox').innerHTML = m; if (C.state.me) { $('#dashView').insertAdjacentHTML('afterbegin', m); } return; }
+    try { inv = await C.api('collab/invite?token=' + encodeURIComponent(invite), { raw: false }); } catch (e) { const m = `<div class="msg msg--err" style="margin-bottom:16px">${esc(e.message)}</div>`; if (C.state.me) { $('#inviteBox').innerHTML = ''; if (!document.getElementById('inviteErr')) $('#dashView').insertAdjacentHTML('afterbegin', m.replace('<div ', '<div id="inviteErr" ')); } else $('#inviteBox').innerHTML = m; return; }
     $('#inviteBox').innerHTML = `<div class="msg msg--info" style="display:grid;gap:4px"><b>You're invited to join Chaos Games as ${esc(inv.title)}</b><span>Sign in with <b>${esc(inv.email)}</b> to accept.</span></div>`;
     $('#otEmail').value = inv.email;
     const dash = () => document.getElementById('inviteDash') || $('#dashView').insertAdjacentElement('afterbegin', Object.assign(document.createElement('div'), { id: 'inviteDash' }));
