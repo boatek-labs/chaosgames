@@ -469,7 +469,14 @@
           if (adv) window.AdminKit.gameForm($('#gfHost'), { game: v === '__new' ? null : obj, onSaved: async (slug) => { await refresh(); const pk = $('#ctPick'); if (pk && [...pk.options].some((o) => o.value === slug)) { pk.value = slug; pick(); } } });
           target.innerHTML = editor(obj, kind === 'games' ? 'Game data' : 'Role data', kind === 'games'
             ? 'status: announced · in-development · early-access · released. builds.<platform>.status: available · beta · coming-soon · planned. media: [{"type":"image","src":"https://…","caption":"…"}] or {"type":"video","src":"…","poster":"…"}. trailer: a YouTube link. Setting status to "released" emails everyone waiting.'
-            : 'Set open to false to close a role without deleting it.'); };
+            : 'Use the switch above to open or close a role. You can also edit open in the JSON.');
+          if (kind === 'roles' && v !== '__new') {
+            const on = obj.open !== false;
+            $('#ctEd').insertAdjacentHTML('afterbegin', `<div class="item role-switch"><label class="switch-row"><input type="checkbox" id="roleOpen" ${on ? 'checked' : ''}><b id="roleOpenLbl">${on ? 'Open: people can apply' : 'Closed: hidden from the apply form'}</b></label><p class="fine">Closing a role keeps it on the careers page as "Closed". Applications never close a role by themselves.</p></div>`);
+            $('#roleOpen').onchange = async (ev) => { const box = ev.target; box.disabled = true;
+              try { await A('role', { method: 'POST', body: { ...obj, open: box.checked } }); C.toast(box.checked ? 'Role opened' : 'Role closed'); await refresh(); const pk = $('#ctPick'); if (pk) { pk.value = v; pick(); } }
+              catch (err) { box.checked = !box.checked; C.toast(err.message); } finally { box.disabled = false; } };
+          } };
         let shown = $('#ctPick').value;
         $('#ctPick').onchange = () => {
           if (window.AdminKit.gdDirty?.() && !confirm('You have unsaved changes to this game. Leave without saving?')) { $('#ctPick').value = shown; return; }

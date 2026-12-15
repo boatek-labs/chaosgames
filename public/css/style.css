@@ -2129,3 +2129,7 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 .gp-hero__meta .ver { color: #e4e4ef; }
 .gp-hero__meta .tag { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .gp-hero .back, .gp-hero__in > a:first-child { color: #fff !important; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+
+.role-switch{margin-bottom:12px}
+.switch-row{display:flex;align-items:center;gap:10px;cursor:pointer}
+.switch-row input{width:20px;height:20px;accent-color:var(--violet)}
