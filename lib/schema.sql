@@ -262,13 +262,14 @@ create table if not exists telemetry_daily (
   primary key (day, slug, version, platform, event)
 );
 
--- A role rule left over from an older version rejected new sign-ups. Make it match the roles the site uses.
+-- The users table is shared with another app that uses the role 'student'. Only widen the role rule so the
+-- roles this site needs are allowed too; never change existing rows or remove roles other apps rely on.
 do $$
+declare def text;
 begin
-  if exists (select 1 from pg_constraint where conname = 'users_role_check' and conrelid = 'users'::regclass
-             and (pg_get_constraintdef(oid) not like '%player%' or pg_get_constraintdef(oid) not like '%collaborator%' or pg_get_constraintdef(oid) not like '%admin%')) then
-    update users set role = 'player' where role not in ('player', 'admin', 'collaborator');
+  select pg_get_constraintdef(oid) into def from pg_constraint where conname = 'users_role_check' and conrelid = 'users'::regclass;
+  if def is not null and (def not like '%player%' or def not like '%collaborator%' or def not like '%admin%') then
     alter table users drop constraint users_role_check;
-    alter table users add constraint users_role_check check (role in ('player', 'admin', 'collaborator'));
+    alter table users add constraint users_role_check check (role::text in ('student', 'player', 'admin', 'collaborator'));
   end if;
 end $$;
