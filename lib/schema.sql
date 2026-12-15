@@ -261,3 +261,14 @@ create table if not exists telemetry_daily (
   n        int  not null default 0,
   primary key (day, slug, version, platform, event)
 );
+
+-- A role rule left over from an older version rejected new sign-ups. Make it match the roles the site uses.
+do $$
+begin
+  if exists (select 1 from pg_constraint where conname = 'users_role_check' and conrelid = 'users'::regclass
+             and (pg_get_constraintdef(oid) not like '%player%' or pg_get_constraintdef(oid) not like '%collaborator%' or pg_get_constraintdef(oid) not like '%admin%')) then
+    update users set role = 'player' where role not in ('player', 'admin', 'collaborator');
+    alter table users drop constraint users_role_check;
+    alter table users add constraint users_role_check check (role in ('player', 'admin', 'collaborator'));
+  end if;
+end $$;
