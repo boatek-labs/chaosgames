@@ -714,8 +714,10 @@ async function api(req, res, url) {
     const expected = Buffer.from('Bearer ' + secret);
     const actual = Buffer.from(String(req.headers.authorization || ''));
     if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return send(res, 401, { error: 'Unauthorized' });
-    await db.query("update mail_outbox set status='queued', sending_at=null where status='sending' and sending_at < now() - interval '5 minutes'");
-    return ok(await mailer.flush({ limit: 25 }));
+    // Work through the backlog within the function time limit.
+    const total = { sent: 0, failed: 0, remaining: 0 }; const t0 = Date.now();
+    do { const r = await mailer.flush({ limit: 25 }); total.sent += r.sent; total.failed += r.failed; total.remaining = r.remaining; if (!r.sent && !r.failed) break; } while (total.remaining && Date.now() - t0 < 40_000);
+    return ok(total);
   }
 
 
@@ -1377,7 +1379,7 @@ async function admin(req, res, url, m, seg, ok) {
     if (!mailer.configured()) throw bad('Configure SMTP first (SMTP_HOST, SMTP_USER, SMTP_PASS).');
     const { rowCount } = await db.query("update mail_outbox set status='queued' where status='held' and kind in ('launch','ticket','campaign','beta','support') ");
     await db.query("update mail_outbox set status='failed', error='expired before SMTP was configured' where status='held'");
-    mailer.flush(); return ok({ released: rowCount });
+    await mailer.flush({ limit: 25 }); return ok({ released: rowCount });
   }
   if (r === 'POST /mail/test') {
     const b = await body(); const to = normEmail(b.to); if (!emailOk(to)) throw bad('Enter a valid email');

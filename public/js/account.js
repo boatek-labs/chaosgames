@@ -100,8 +100,9 @@
   const otf = $('#otpForm'); const step = (n) => { const show = (el, on) => { el.hidden = !on; el.style.display = on ? 'grid' : 'none'; }; show($('[data-step=email]', otf), n === 'email'); show($('[data-step=code]', otf), n === 'code'); };
   avPick($('#otAv'), otAvatar, (a) => (otAvatar = a));
   async function otpSend() { const r = await C.api('auth/otp/request', { method: 'POST', body: { email: otf.elements.email.value } }); otNew = r.newAccount; return r; }
+  let otBusy = false;
   otf.addEventListener('submit', async (e) => {
-    e.preventDefault(); const msg = $('.msg', otf); C.setMsg(otf, ''); C.setErrors(otf, {});
+    e.preventDefault(); if (otBusy) return; otBusy = true; setTimeout(() => { otBusy = false; }, 15000); const msg = $('.msg', otf); C.setMsg(otf, ''); C.setErrors(otf, {});
     const email = otf.elements.email.value.trim(); const btn = $('[type=submit]:not([hidden])', otf.querySelector('[data-step]:not([style*="none"])') || otf);
     try {
       if ($('[data-step=email]', otf).style.display !== 'none') {
@@ -115,7 +116,7 @@
       if (otNew) { const errs = {}; if (otf.elements.name.value.trim().length < 2) errs.name = 'Enter your name.'; if (!otf.elements.terms.checked) { $('[data-e=terms]', otf).textContent = 'Please accept to continue.'; errs.terms = 1; } else $('[data-e=terms]', otf).textContent = ''; if (errs.name) return C.setErrors(otf, { name: errs.name }); if (errs.terms) return; }
       const r = await C.api('auth/otp/verify', { method: 'POST', body: { email, code, name: otf.elements.name.value.trim(), terms: otf.elements.terms.checked, newsletter: otf.elements.newsletter.checked, avatar: otAvatar, wishlist: localWish() } });
       signedIn(r.me, otNew ? 'Welcome to Chaos Games! Your account is ready.' : `Welcome back, ${r.me.name.split(' ')[0]}.`);
-    } catch (err) { if (err.errors?.terms) $('[data-e=terms]', otf).textContent = err.errors.terms; C.setErrors(otf, err.errors?.code ? { code: err.errors.code } : err.errors || {}); C.setMsg(otf, err.message, 'err'); }
+    } catch (err) { if (err.errors?.terms) $('[data-e=terms]', otf).textContent = err.errors.terms; C.setErrors(otf, err.errors?.code ? { code: err.errors.code } : err.errors || {}); C.setMsg(otf, err.message, 'err'); } finally { otBusy = false; }
   });
   $('#otBack').onclick = () => { step('email'); otf.elements.email.focus(); };
   $('#otResend').onclick = async (e) => { e.currentTarget.disabled = true; try { await otpSend(); C.toast('New code sent'); } catch (err) { C.toast(err.message); } setTimeout(() => (e.target.disabled = false), 20000); };
