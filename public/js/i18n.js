@@ -5,7 +5,7 @@ window.CG_I18N = { fr: {
   'Careers': 'Carrières', 'Devlog': 'Journal de dev', 'Help': 'Aide', 'Sign in': 'Se connecter', 'Download': 'Télécharger', 'Support us': 'Nous soutenir', 'Account': 'Compte',
   'Search': 'Rechercher', 'Wishlist': 'Liste de souhaits', 'Download games': 'Télécharger les jeux', 'Dream': 'Rêve', 'Create': 'Crée', 'Play': 'Joue',
   'Coming next': 'Prochainement', "We're hiring": 'Nous recrutons', 'Animators · Riggers · Modelers': 'Animateurs · Riggers · Modeleurs',
-  'Independent game studio by Gad Ackah': 'Studio de jeux indépendant par Gad Ackah', 'Dream.': 'Rêve.', 'Create.': 'Crée.', 'Play.': 'Joue.', 'Explore games': 'Découvrir les jeux',
+  'Independent game studio by Gad Ackah': 'Studio de jeux indépendant par Gad Ackah', 'Independent game studio': 'Studio de jeux indépendant', 'by': 'par', 'Dream.': 'Rêve.', 'Create.': 'Crée.', 'Play.': 'Joue.', 'Explore games': 'Découvrir les jeux',
   'Platforms': 'Plateformes', 'Wishlists': 'Souhaits', 'Scroll': 'Défiler', 'Now hiring animators': 'Nous recrutons des animateurs', 'Android': 'Android', '01 · Library': '01 · Bibliothèque',
   'Our games': 'Nos jeux', 'All': 'Tous', 'Playable now': 'Jouable maintenant', 'In development': 'En développement', 'Out now': 'Disponible', 'Runner': 'Coureur', 'Arcade': 'Arcade', 'Action': 'Action',
   'Bouncing-ball tricks': 'Tours de ballon rebondissant', 'Heavy hitter with a punching bag': 'Frappeur costaud avec un sac de frappe', 'Precision swings with a golf club': 'Swings de précision avec un club de golf',
