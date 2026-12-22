@@ -1369,6 +1369,8 @@ async function admin(req, res, url, m, seg, ok) {
   if (m === 'POST' && seg[1] === 'launch' && seg[2]) return ok(await notifyLaunch(seg[2]));
   if (r === 'GET /mail') {
     const { rows } = await db.query('select id, to_email, subject, kind, status, attempts, error, created_at, sent_at from mail_outbox order by id desc limit 100');
+    // Codes never appear in the admin list, even for a mail that has not been sent yet.
+    for (const row of rows) if (row.kind === 'otp' || /^\d{4,8} is /.test(row.subject || '')) row.subject = 'Sign-in code email';
     return send(res, 200, { configured: mailer.configured(), items: rows });
   }
   if (r === 'POST /mail/clear-failed') {
