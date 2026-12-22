@@ -305,7 +305,7 @@
           <div class="footer__brand"><img src="/assets/logo-full-light.png" alt="Chaos Games" class="footer__logo" width="975" height="390">
             <p class="muted" style="color:var(--text-d2)">Dream / Create / Play. Independent games by Gad Ackah.</p><div class="socials" data-socials></div></div>
           <div><h4>Games</h4><ul data-footgames></ul></div>
-          <div><h4>Studio</h4><ul><li><a href="/#studio">About</a></li><li><a href="/team">Team &amp; credits</a></li><li><a href="/#careers">Careers</a></li><li data-itch-item hidden><a data-itch-link href="https://gaddixegamer.itch.io" target="_blank" rel="noopener noreferrer">Creator page on itch.io</a></li><li><a href="/#devlog">Devlog</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/press">Press kit</a></li><li><a href="#" data-open-contact>Contact</a></li></ul></div>
+          <div><h4>Studio</h4><ul><li><a href="/#studio">About</a></li><li><a href="/team">Team &amp; credits</a></li><li><a href="/#careers">Careers</a></li><li data-itch-item hidden><a data-itch-link href="https://gaddixegamer.itch.io" target="_blank" rel="noopener noreferrer">Creator page on itch.io</a></li><li><a href="/#devlog">Devlog</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/press">Press kit</a></li><li><a href="/#contact" data-open-contact>Contact</a></li></ul></div>
           <div><h4>Support</h4><ul><li><a href="/#report">Report a bug or crash</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/#downloads">Downloads</a></li><li><a href="/account#beta">Beta program</a></li><li><a href="/support">Support the studio</a></li><li><a href="/account">Your account</a></li></ul></div>
           <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms of use</a></li><li><a href="/cookies">Cookies</a></li></ul></div>
         </div>
@@ -594,6 +594,10 @@
     if (t.hasAttribute('data-open-contact')) { e.preventDefault(); ensureContact(); return openModal('#contactModal'); }
     if (t.dataset.copy) { navigator.clipboard?.writeText(t.dataset.copy).then(() => toast(t.dataset.copyMsg || 'Copied to clipboard')); }
   });
+  /* a real /#contact address: opens the form when the page loads with it (new tab, shared link, no click handler yet) */
+  function openContactFromHash() { if (location.hash === '#contact') { ensureContact(); openModal('#contactModal'); } }
+  window.addEventListener('hashchange', openContactFromHash);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(openContactFromHash, 0)); else setTimeout(openContactFromHash, 0);
   document.addEventListener('keydown', (e) => { if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); openSearch(); } });
 
   /* ---------- analytics beacon (no cookies) ---------- */

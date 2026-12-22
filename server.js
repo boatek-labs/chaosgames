@@ -1391,8 +1391,12 @@ async function admin(req, res, url, m, seg, ok) {
   if (r === 'POST /release') {
     const b = await body(); extras.can(req.staff, 'builds', b.slug); const g = await rawGame(b.slug); if (!g || !clean(b.version)) throw bad('Game and version are required');
     g.versions = g.versions || [];
-    g.versions.unshift({ version: clean(b.version, 30), date: new Date().toISOString().slice(0, 10), channel: clean(b.channel || 'stable', 20),
-      notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) });
+    // One entry per version: posting the same version again updates it instead of adding a second copy.
+    const entry = { version: clean(b.version, 30), date: new Date().toISOString().slice(0, 10), channel: clean(b.channel || 'stable', 20),
+      notes: (Array.isArray(b.notes) ? b.notes : String(b.notes || '').split('\n')).map((n) => clean(n, 300)).filter(Boolean) };
+    const dup = g.versions.findIndex((v) => v.version === entry.version);
+    if (dup >= 0) { g.versions.splice(dup, 1); g.versions = g.versions.filter((v) => v.version !== entry.version); }
+    g.versions.unshift(entry);
     if ((b.channel || 'stable') === 'stable') g.currentVersion = clean(b.version, 30);
     await putContent('game', g.slug, g); const discord = isLive(g) ? await extras.onRelease(g, g.versions[0]) : { status: 'skipped', reason: 'game_not_published' }; return ok({ game: g, discord });
   }
