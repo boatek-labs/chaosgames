@@ -229,16 +229,17 @@ code { background: rgba(127,127,150,.14); padding: .12em .4em; border-radius: 6p
 .hero__motto i { font-style: normal; opacity: .45; margin: 0 .35em; }
 @keyframes floaty { 50% { transform: translateY(-8px); } }
 .kicker { display: inline-flex; align-items: center; gap: 10px; font: 400 .6rem var(--f-label); letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); background: var(--card); border: 1px solid var(--line); padding: 9px 14px 9px 12px; border-radius: 999px; max-width: 100%; }
-/* Studio credit above the hero title */
-.kicker--studio { gap: 12px; padding: 7px 16px 7px 7px; text-transform: none; letter-spacing: 0; font: inherit; background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 10px 28px -18px rgba(12,12,17,.45); }
-.kicker__mark { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%; background: var(--ink); color: #fff; font: 700 .78rem var(--f-display); letter-spacing: .04em; box-shadow: 0 0 0 3px rgba(123,92,255,.18); }
-.kicker__txt { display: grid; gap: 2px; min-width: 0; line-height: 1.15; }
-.kicker__what { font: 400 .58rem var(--f-label); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
-.kicker__by { font: 500 .8rem var(--f-body, inherit); color: var(--text-2); }
-.kicker__by b { font: 700 1.02rem var(--f-display); color: var(--ink); letter-spacing: -.01em; }
-.kicker__flag { display: grid; width: 5px; height: 26px; flex: none; margin-left: 2px; border-radius: 3px; overflow: hidden; }
-.kicker--studio + .hero__title { margin-top: 28px; }
-.kicker__flag i:nth-child(1) { background: #ce1126; } .kicker__flag i:nth-child(2) { background: #fcd116; } .kicker__flag i:nth-child(3) { background: #006b3f; }
+/* Studio credit above the hero title: monogram with a travelling glow, a divider, then the name */
+.kicker--studio { display: inline-flex; align-items: center; gap: 16px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; text-transform: none; letter-spacing: 0; font: inherit; }
+.kicker__mark { position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; color: #fff; font: 700 .92rem var(--f-display); letter-spacing: .06em; }
+.kicker__mark::before { content: ''; position: absolute; z-index: -2; left: 50%; top: 50%; width: 200%; aspect-ratio: 1; background: conic-gradient(transparent 0deg 200deg, var(--violet) 270deg, var(--mag) 320deg, var(--cyan) 350deg, transparent 360deg); transform: translate(-50%, -50%); animation: spin-glow 3.6s linear infinite; }
+.kicker__mark::after { content: ''; position: absolute; z-index: -1; inset: 2.5px; border-radius: 50%; background: var(--ink); }
+.kicker__txt { display: grid; gap: 3px; min-width: 0; padding-left: 16px; border-left: 2px solid var(--ink); line-height: 1.1; }
+.kicker__what { font: 500 .62rem var(--f-label); letter-spacing: .2em; text-transform: uppercase; color: var(--text-2); }
+.kicker__by { font: 500 .95rem var(--f-body); color: var(--text-2); }
+.kicker__by b { font: 700 1.5rem var(--f-display); color: var(--ink); letter-spacing: -.025em; }
+@media (prefers-reduced-motion: reduce) { .kicker__mark::before { animation: none; opacity: .6; } }
+.kicker--studio + .hero__title { margin-top: 30px; }
 .hero__title { margin: 20px 0 18px; font-size: clamp(3rem, 13vw, 6.6rem); font-weight: 700; line-height: .9; letter-spacing: -.045em; text-transform: uppercase; display: grid; }
 .glitch { position: relative; width: fit-content; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .glitch::before, .glitch::after { content: attr(data-text); position: absolute; inset: 0; -webkit-background-clip: text; background-clip: text; mix-blend-mode: multiply; opacity: .55; }
@@ -817,7 +818,7 @@ kbd { padding: 3px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
   .nav__tools .iconbtn { width: 40px; }
   .hero__title { font-size: 2.7rem; }
   .kicker { font-size: .52rem; letter-spacing: .08em; }
-  .kicker--studio { font-size: inherit; letter-spacing: 0; } .kicker__what { font-size: .54rem; letter-spacing: .1em; }
+  .kicker__what { font-size: .56rem; letter-spacing: .16em; } .kicker__by b { font-size: 1.3rem; } .kicker__mark { width: 46px; height: 46px; }
   .countdown div { padding: 10px 2px; }
   .bar { grid-template-columns: 66px 1fr 34px; gap: 8px; }
   .devprog { grid-template-columns: 1fr; justify-items: start; }
