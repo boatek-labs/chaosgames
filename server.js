@@ -66,6 +66,12 @@ function postsWithSlugs(posts) {
     return { ...post, slug };
   });
 }
+/* Bare home pages such as https://tiktok.com/ are unfilled placeholders, so they are never shown.
+   A real profile link saved in the studio profile replaces the default here. */
+function studioSocials(saved) {
+  const real = Object.entries(saved || {}).filter(([, u]) => { try { const url = new URL(u); return url.pathname.length > 1; } catch { return false; } });
+  return { tiktok: 'https://www.tiktok.com/@gadackah225', ...Object.fromEntries(real), itch: 'https://gaddixegamer.itch.io' };
+}
 async function site(force = false) {
   if (!force && cache && Date.now() - cacheAt < 15_000) return cache;
   const [{ rows }, anon, wl, dl] = await Promise.all([
@@ -92,7 +98,7 @@ async function site(force = false) {
     { t: 'Decide together', d: 'If it feels like a good fit, we will discuss the voluntary role, expectations, time commitment and credits before you decide whether to join.' },
   ];
   cache = {
-    studio: (() => { const studio = rows.find((r) => r.kind === 'studio')?.data || {}; return { ...studio, socials: { ...(studio.socials || {}), itch: 'https://gaddixegamer.itch.io' } }; })(),
+    studio: (() => { const studio = rows.find((r) => r.kind === 'studio')?.data || {}; return { ...studio, socials: studioSocials(studio.socials) }; })(),
     games: games.map((game) => game.slug === 'skyline-rush' ? { ...game, itchUrl: game.itchUrl || 'https://gaddixegamer.itch.io/skylinerush' } : game),
     roles: volunteerRoles, posts: postsWithSlugs(by('post').sort((a, b) => String(b.date).localeCompare(String(a.date)))),
     faq: by('faq'), hiringSteps: volunteerHiringSteps,
@@ -396,7 +402,7 @@ function renderGameForCrawler(g) {
     ['Controls', g.controls],
     ['Known issues', g.knownIssues || g.known_issues],
   ].filter(([, value]) => value);
-  const playHtml = playSections.map(([heading, value]) => '<section><h3>' + heading + '</h3>' + (Array.isArray(value) ? '<ul>' + listValue(value) + '</ul>' : '<p>' + esc(value) + '</p>') + '</section>').join('');
+  const playHtml = playSections.map(([heading, value]) => '<section><h3>' + heading + '</h3>' + (Array.isArray(value) ? '<ul>' + listValue(value) + '</ul>' : typeof value === 'object' ? '<ul>' + Object.entries(value).map(([device, lines]) => '<li><b>' + esc(device) + ':</b> ' + esc([].concat(lines).join('; ')) + '</li>').join('') + '</ul>' : '<p>' + esc(value) + '</p>') + '</section>').join('');
   return (html) => html
     .replace('<h1 id="gpTitle">Loading…</h1>', '<h1 id="gpTitle">' + esc(g.title) + '</h1>')
     .replace('<p class="gp-hero__tag" id="gpTag"></p>', '<p class="gp-hero__tag" id="gpTag">' + esc(g.tagline || '') + '</p>')
