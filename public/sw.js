@@ -1,5 +1,5 @@
 /* Chaos Games service worker: offline shell only. Never caches API calls, account or admin pages. */
-const CACHE = 'cg-shell-v58';
+const CACHE = 'cg-shell-v59';
 const SHELL = ['/', '/css/style.css', '/js/core.js', '/js/game-details.js', '/js/art.js', '/js/home.js', '/js/game.js', '/js/post.js', '/js/community.js', '/js/pages.js', '/js/i18n.js', '/js/events.js', '/js/creator.js', '/js/notifications.js', '/js/admin-engagement.js',
   '/game.html', '/post.html', '/team.html', '/press.html', '/support.html', '/roadmap.html', '/events.html', '/creator.html', '/notifications.html', '/admin-engagement.html',
   '/assets/logo-full.png', '/assets/logo-full-light.png', '/assets/icon-192.png', '/assets/chaos-hero.jpg'];
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (e) => {
   const save = (r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; };
   // styles and scripts: network first, so a new page is never shown with the previous design
   if (/\.(css|js)$/.test(u.pathname)) {
-    e.respondWith(fetch(e.request).then(save).catch(() => caches.match(e.request)));
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(save).catch(() => caches.match(e.request)));
     return;
   }
   // other static assets: stale-while-revalidate
