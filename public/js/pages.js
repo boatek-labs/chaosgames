@@ -22,10 +22,9 @@
     try { d = await api('press'); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
     const s = d.studio || {}; const mail = s.pressEmail || s.email;
     box.innerHTML = `<div class="pr__top"><a class="btn btn--grad" href="/press/kit.zip" download>${icon('download')}${t('Download press kit (.zip)')}</a>${mail ? `<a class="btn btn--outline" href="mailto:${esc(mail)}">${icon('mail')}${esc(mail)}</a>` : ''}</div>
-      <section class="pr__sec"><h2 class="pg__h2">${t('About')}</h2><p>${esc(s.name || 'Chaos Games')} ${t('is an independent game studio in Ghana')}${s.founder ? `, ${t('founded by')} ${esc(s.founder)}` : ''}. ${esc(s.tagline || '')}</p></section>
       <section class="pr__sec"><h2 class="pg__h2">${t('Logos')}</h2><div class="pr__logos">
-        <figure class="pr__logo"><img src="/assets/logo-full-light.png" alt="Chaos Games logo, light background"></figure>
-        <figure class="pr__logo pr__logo--dark"><img src="/assets/logo-full.png" alt="Chaos Games logo, dark background"></figure></div>
+        <figure class="pr__logo"><img src="/assets/logo-full.png" alt="Chaos Games logo, light background"></figure>
+        <figure class="pr__logo pr__logo--dark"><img src="/assets/logo-full-light.png" alt="Chaos Games logo, dark background"></figure></div>
         <p class="fine">${t('Please do not stretch, recolor or add effects to the logo.')}</p></section>
       <section class="pr__sec"><h2 class="pg__h2">${t('Games')}</h2><div class="pr__games">${d.games.map((g) => `<article class="pr__game"><div><h3><a href="/games/${esc(g.slug)}">${esc(g.title)}</a></h3><p class="muted">${esc(g.tagline || '')}</p>
         <dl><dt>${t('Status')}</dt><dd>${esc(C.STATUS[g.status]?.label || g.status)}</dd><dt>${t('Version')}</dt><dd>${esc(C.verLabel(g.currentVersion))}</dd><dt>${t('Release')}</dt><dd>${esc(C.isDate(g.releaseDate) ? C.fmtDate(g.releaseDate) : g.releaseDate || 'TBA')}</dd>

@@ -13,7 +13,7 @@
       <header class="article__head">
         <div class="article__meta"><span class="tag">${esc(p.tag)}</span>${g ? `<a href="/games/${esc(g.slug)}" style="text-decoration:underline">${esc(g.title)}</a>` : ''}</div>
         <h1>${esc(p.title)}</h1>
-        <div class="article__meta"><span class="avatar" aria-hidden="true">${esc((p.author || 'Chaos Games').split(/\s+/).map((w) => w[0]).join('').slice(0, 2))}</span>
+        <div class="article__meta">${p.author === 'Gad Ackah' ? '<img class="avatar avatar--photo" src="/assets/gad-ackah.jpg" alt="">' : `<span class="avatar" aria-hidden="true">${esc((p.author || 'Chaos Games').split(/\s+/).map((w) => w[0]).join('').slice(0, 2))}</span>`}
           <span><b style="color:var(--ink)">${esc(p.author || 'Chaos Games')}</b></span><span aria-hidden="true">·</span>
           <time datetime="${esc(p.date)}">${C.fmtDate(p.date)}</time><span aria-hidden="true">·</span><span>${mins(p.body)} min read</span></div>
       </header>
