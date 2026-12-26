@@ -417,11 +417,10 @@ code { background: rgba(127,127,150,.14); padding: .12em .4em; border-radius: 6p
 /* ---------- studio ---------- */
 .studio__grid { display: grid; gap: clamp(28px, 6vw, 72px); align-items: center; }
 @media (min-width: 900px) { .studio__grid { grid-template-columns: 1fr 1.1fr; } }
-.founder { position: relative; aspect-ratio: 4/3.4; border-radius: 28px; overflow: hidden; background: var(--paper); }
-@media (min-width: 900px) { .founder { aspect-ratio: 4/4.4; } }
-.founder__art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.founder { position: relative; align-self: start; border-radius: 28px; overflow: hidden; background: var(--paper); }
+.founder__photo { display: block; width: 100%; height: auto; aspect-ratio: 650/690; object-fit: cover; }
 .founder__tag { position: absolute; top: 16px; left: 16px; display: inline-flex; align-items: center; gap: 8px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 999px; font: 400 .6rem var(--f-label); letter-spacing: .12em; text-transform: uppercase; }
-.founder__card { position: absolute; left: 14px; right: 14px; bottom: 14px; display: grid; gap: 12px; padding: 16px; border-radius: 20px; background: rgba(255,255,255,.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid #fff; }
+.founder__card { display: grid; gap: 12px; padding: 16px; }
 .founder__who { display: flex; align-items: center; gap: 14px; }
 .founder__who b { display: block; font: 600 1.15rem var(--f-display); }
 .founder__who small { color: var(--text-2); }
@@ -842,6 +841,7 @@ kbd { padding: 3px 7px; border: 1px solid var(--line); border-bottom-width: 2px;
 .avatar--svg svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(1.35) rotate(-12deg); }
 .avatar--svg b { position: relative; font: inherit; }
 .avatar--sm { width: 26px; height: 26px; font-size: .66rem; }
+.avatar--photo { object-fit: cover; }
 .avatar--md { width: 44px; height: 44px; font-size: 1rem; border-radius: 14px; }
 .av-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .av-pick button { border-radius: 16px; padding: 4px; border: 2px solid transparent; display: grid; place-items: center; min-height: var(--tap); }

@@ -29,7 +29,6 @@
     try { C.enhanceScrollers(); C.observeReveal(); } catch (error) { console.warn('[home] Enhancement failed:', error); }
     setInterval(tickCountdowns, 1000);
     if (location.hash) setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);
-    let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { try { paintFounder(site); } catch (error) { console.warn(error); } }, 250); });
   }).catch((error) => {
     console.error('[home] Page initialisation failed:', error);
     showHomeLoadError('Chaos Games could not load right now. Please refresh in a moment.');
@@ -257,14 +256,12 @@
   }
 
   /* ---------- studio ---------- */
-  function paintFounder(s) { const fa = $('#founderArt'); if (fa?.clientWidth) ChaosArt.polyArt(fa, ['#f1f1f4', '#2a2a35', '#ff2fd0'], 'gad', { cell: 64 }); }
   function renderStudio(s) {
     const st = s.studio;
     $('#founderName').textContent = st.founder; $('#founderRole').textContent = st.founderRole;
     $('#founderBio').textContent = st.founderBio; $('#founderQuote').textContent = st.quote ? `“${st.quote}”` : '';
     $('#founderMono').textContent = (st.founder || 'GA').split(/\s+/).map((w) => w[0]).join('').slice(0, 2);
     $('#facts').innerHTML = (st.facts || []).map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('');
-    paintFounder(s);
   }
 
   /* ---------- careers ---------- */
