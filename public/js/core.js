@@ -249,6 +249,47 @@
   const confirmDialog = (message, title = 'Please confirm', options = {}) => dialog({ title, message, mode: 'confirm', ...options });
   const promptDialog = (message, value = '', title = 'Your input', placeholder = '') => dialog({ title, message, mode: 'prompt', value, placeholder });
 
+  /* ---------- follow prompt: offered every time someone starts a download ---------- */
+  function followPrompt(link) {
+    const socials = state.site?.studio?.socials || {};
+    const el = document.createElement('div');
+    el.className = 'modal follow';
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'followTitle');
+    el.innerHTML = `<div class="modal__scrim" data-follow-close></div>
+      <div class="modal__panel form follow__panel">
+        <button type="button" class="iconbtn modal__x" data-follow-close aria-label="${esc(t('Close'))}">${icon('x')}</button>
+        <div class="follow__mark" aria-hidden="true">${icon('discord')}</div>
+        <h3 id="followTitle">${esc(t('Follow Chaos Games'))}</h3>
+        <p>${esc(t('Join our Discord before you play.'))}</p>
+        <ul class="follow__list">${['New games and updates as they drop', 'Patch notes and event news', 'A place to share feedback and get help'].map((x) => `<li>${icon('check')}<span>${esc(t(x))}</span></li>`).join('')}</ul>
+        <a class="btn btn--grad" data-follow-join href="${esc(socials.discord)}" target="_blank" rel="noopener">${icon('discord')}${esc(t('Follow on Discord and download'))}</a>
+        <button type="button" class="btn btn--outline" data-follow-skip>${esc(t('Skip and download'))}</button>
+        ${socials.tiktok ? `<p class="follow__more">${esc(t('Also follow us on'))} <a href="${esc(socials.tiktok)}" target="_blank" rel="noopener">TikTok</a></p>` : ''}
+      </div>`;
+    document.body.append(el);
+    const done = () => { closeModal(el); setTimeout(() => el.remove(), 320); };
+    // Replays the original click so the page's usual download handling runs.
+    const start = (sameTab) => {
+      const target = link.getAttribute('target');
+      if (sameTab) link.removeAttribute('target'); // the new tab is already used by Discord
+      link.dataset.followed = '1'; link.click(); delete link.dataset.followed;
+      if (target) link.setAttribute('target', target);
+    };
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-follow-join]')) { start(true); done(); }
+      else if (e.target.closest('[data-follow-skip]')) { done(); start(false); }
+      else if (e.target.closest('[data-follow-close]')) done();
+    });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
+    openModal(el);
+  }
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a[href^="/api/download/"]');
+    if (!link || link.dataset.followed || !state.site?.studio?.socials?.discord) return;
+    e.preventDefault(); e.stopPropagation();
+    followPrompt(link);
+  }, true);
+
   /* ---------- covers ---------- */
   function cover(g, cls = '', variant = '') {
     const img = g.cover || g.media?.find((m) => m.type === 'image')?.src;
@@ -271,7 +312,7 @@
   };
 
   /* ---------- header, mobile menu, footer ---------- */
-  const LINKS = [['Games', '/#games'], ['Downloads', '/#downloads'], ['Upcoming', '/#upcoming'], ['Events', '/events'], ['Roadmap', '/roadmap'], ['Team', '/team'], ['Careers', '/#careers'], ['Devlog', '/#devlog'], ['Help', '/#report']];
+  const LINKS = [['Games', '/#games'], ['Downloads', '/#downloads'], ['Upcoming', '/#upcoming'], ['Events', '/events'], ['Roadmap', '/roadmap'], ['Ideas', '/ideas'], ['Team', '/team'], ['Careers', '/#careers'], ['Devlog', '/#devlog'], ['Help', '/#report']];
   function renderChrome() {
     const head = $('#siteHeader'); const foot = $('#siteFooter');
     if (head) head.outerHTML = `
@@ -305,7 +346,7 @@
           <div class="footer__brand"><img src="/assets/logo-full-light.png" alt="Chaos Games" class="footer__logo" width="975" height="390">
             <p class="muted" style="color:var(--text-d2)">Dream / Create / Play. Independent games by Gad Ackah.</p><div class="socials" data-socials></div></div>
           <div><h4>Games</h4><ul data-footgames></ul></div>
-          <div><h4>Studio</h4><ul><li><a href="/#studio">About</a></li><li><a href="/team">Team &amp; credits</a></li><li><a href="/#careers">Careers</a></li><li data-itch-item hidden><a data-itch-link href="https://gaddixegamer.itch.io" target="_blank" rel="noopener noreferrer">Creator page on itch.io</a></li><li data-tiktok-item hidden><a data-tiktok-link href="#" target="_blank" rel="noopener">TikTok</a></li><li><a href="/#devlog">Devlog</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/press">Press kit</a></li><li><a href="/#contact" data-open-contact>Contact</a></li></ul></div>
+          <div><h4>Studio</h4><ul><li><a href="/#studio">About</a></li><li><a href="/team">Team &amp; credits</a></li><li><a href="/#careers">Careers</a></li><li data-itch-item hidden><a data-itch-link href="https://gaddixegamer.itch.io" target="_blank" rel="noopener noreferrer">Creator page on itch.io</a></li><li data-tiktok-item hidden><a data-tiktok-link href="#" target="_blank" rel="noopener">TikTok</a></li><li><a href="/#devlog">Devlog</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/ideas">Idea board</a></li><li><a href="/press">Press kit</a></li><li><a href="/#contact" data-open-contact>Contact</a></li></ul></div>
           <div><h4>Support</h4><ul><li><a href="/#report">Report a bug or crash</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/#downloads">Downloads</a></li><li><a href="/account#beta">Beta program</a></li><li><a href="/support">Support the studio</a></li><li><a href="/account">Your account</a></li></ul></div>
           <div><h4>Legal</h4><ul><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms of use</a></li><li><a href="/cookies">Cookies</a></li></ul></div>
         </div>

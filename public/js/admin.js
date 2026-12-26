@@ -39,7 +39,7 @@
   function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
   /* ---------- tabs ---------- */
-  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['store', 'Game store'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['team', 'Collaborators'], ['admins', 'Administrators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
+  const TABS = [['overview', 'Overview'], ['analytics', 'Analytics'], ['tickets', 'Bugs & crashes'], ['inbox', 'Applications'], ['users', 'Players'], ['audience', 'Audience & email'], ['releases', 'Releases'], ['store', 'Game store'], ['media', 'Media & mirrors'], ['mail', 'AI mail'], ['community', 'Comments'], ['boards', 'Leaderboards'], ['beta', 'Beta'], ['roadmap', 'Roadmap'], ['ideas', 'Ideas'], ['team', 'Collaborators'], ['admins', 'Administrators'], ['support', 'Donations'], ['settings', 'Integrations'], ['content', 'Content']];
   function tabs() {
     const badge = { tickets: overview.tickets.open, inbox: overview.apps.n, audience: overview.mail.held + overview.mail.failed, community: overview.reported || 0, beta: overview.betaPending || 0 };
     $('#tabs').innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}${badge[k] ? ` <span class="n">${badge[k]}</span>` : ''}</button>`).join('');

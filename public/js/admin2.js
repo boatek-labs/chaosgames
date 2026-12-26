@@ -212,6 +212,25 @@
     paint();
   };
 
+  /* ---------------- idea board ---------------- */
+  VIEWS.ideas = async () => {
+    const stages = [['pending', 'Waiting for you (hidden)'], ['open', 'Open for sparks'], ['review', 'Under review'], ['planned', 'Planned'], ['building', 'Building'], ['shipped', 'Shipped'], ['declined', 'Not this time']];
+    const load = async () => {
+      const d = await A('ideas');
+      V.innerHTML = `<div class="ad-sec">${d.items.map((i) => `<form class="item form" data-idea="${i.id}" novalidate><div class="item__top"><b>${esc(i.title)}</b><span class="status status--${i.status === 'pending' ? 'warn' : 'muted'}">${esc(i.status)}</span></div>
+        <small>${esc(i.name)} · ${esc(i.email)} · ${esc(i.kind)}${i.game ? ' · ' + esc(gname(i.game)) : ''} · ${i.sparks} spark${i.sparks === 1 ? '' : 's'} · ${when(i.created_at)}</small>
+        <p>${esc(i.what)}</p><p class="fine"><b>Why:</b> ${esc(i.why)}</p>
+        ${d.notes.filter((n) => String(n.idea_id) === String(i.id)).map((n) => `<div class="ad-row" style="align-items:center"><small style="flex:1;min-width:0"><b>${n.kind === 'boost' ? 'Make it better' : 'Possible snag'}</b> · ${esc(n.name)}: ${esc(n.body)}</small><button type="button" class="btn btn--outline btn--sm" data-note="${n.id}">Remove</button></div>`).join('')}
+        <div class="field"><label>Stage</label><select name="status">${stages.map(([k, l]) => `<option value="${k}" ${i.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field"><label>Studio note (shown publicly)</label><textarea name="studioNote" rows="2" maxlength="400">${esc(i.studio_note)}</textarea></div>
+        <div class="filters"><button class="btn btn--ink btn--sm" type="submit">Save</button><button class="btn btn--outline btn--sm" type="button" data-remove="${i.id}">Delete</button></div></form>`).join('') || '<p class="muted">No ideas yet.</p>'}</div>`;
+      $$('[data-idea]').forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); try { await A('ideas/' + f.dataset.idea, { method: 'PATCH', body: Object.fromEntries(new FormData(f)) }); C.toast('Idea saved'); load(); } catch (err) { toastErr(err); } }));
+      $$('[data-remove]').forEach((b) => (b.onclick = async () => { if (!(await C.confirm('Delete this idea, its sparks and its notes?', 'Delete idea', { confirmLabel: 'Delete idea', danger: true }))) return; try { await A('ideas/' + b.dataset.remove, { method: 'DELETE' }); load(); } catch (e) { toastErr(e); } }));
+      $$('[data-note]').forEach((b) => (b.onclick = async () => { try { await A('idea-notes/' + b.dataset.note, { method: 'DELETE' }); load(); } catch (e) { toastErr(e); } }));
+    };
+    await load();
+  };
+
   /* ---------------- collaborators ---------------- */
   const PERMS = [['builds', 'Upload builds & release notes'], ['devlog', 'Write devlog posts'], ['media', 'Add screenshots & videos'], ['tickets', 'Triage bug reports']];
   VIEWS.team = async () => {

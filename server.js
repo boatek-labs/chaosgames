@@ -480,6 +480,7 @@ function seoDiscoveryLinks(pathname, games = [], posts = []) {
   add('/team', 'Team and credits');
   add('/press', 'Press kit');
   add('/roadmap', 'Public roadmap');
+  add('/ideas', 'Idea board');
   add('/support', 'Support the studio');
 
   if (current !== '/') for (const game of games.filter((item) => item.published !== false)) add('/games/' + encodeURIComponent(game.slug), game.title);
@@ -531,6 +532,7 @@ async function servePage(req, res, pathname) {
     '/support': { title: 'Support Chaos Games Ghana | Mobile Money and card', description: 'Support the independent studio Chaos Games in Ghana and help fund new games. Pay with Mobile Money or card through Paystack.' },
     '/support/thanks': { title: 'Thank you | Chaos Games Ghana', description: 'Thank you for supporting Chaos Games.', noindex: true },
     '/roadmap': { title: 'Public roadmap | Chaos Games Ghana', description: 'See what Chaos Games Ghana is building next and vote on ideas for games and features.' },
+    '/ideas': { title: 'Idea board: suggest and back ideas | Chaos Games Ghana', description: 'Suggest game, feature and event ideas to Chaos Games, back the ones you care about and follow what the studio decides.' },
     '/events': { title: 'Community Events | Chaos Games Ghana', description: 'Join free Chaos Games community events, compete with other players and earn non-cash game rewards.' },
     '/team': { title: 'Team and credits | Chaos Games Ghana, founded by Gad Ackah', description: 'Meet the founder and collaborators behind Chaos Games, an independent game studio based in Ghana.' },
   };
@@ -592,7 +594,7 @@ async function servePage(req, res, pathname) {
     const latest = [...games.map(gameDate), ...posts.map(postDate)].filter(Boolean).sort().pop() || '';
     const entries = [
       { loc: SITE_URL + '/', lastmod: latest },
-      ...['/team', '/press', '/support', '/roadmap', '/events', '/privacy', '/terms', '/cookies'].map((p) => ({ loc: SITE_URL + p })),
+      ...['/team', '/press', '/support', '/roadmap', '/ideas', '/events', '/privacy', '/terms', '/cookies'].map((p) => ({ loc: SITE_URL + p })),
       ...games.map((g) => ({ loc: `${SITE_URL}/games/${g.slug}`, lastmod: gameDate(g), images: SEO.gameImages(g, absoluteSiteAsset) })),
       ...posts.map((p) => ({ loc: `${SITE_URL}/devlog/${p.slug || p.id}`, lastmod: postDate(p) })),
     ];
@@ -622,7 +624,7 @@ async function serveStatic(req, res, pathname) {
   let rel = decodeURIComponent(pathname);
   if (rel.replace(/\/$/, '') === '/admin/phase3') { res.writeHead(301, { Location: '/admin/engagement' }); return res.end(); } // old bookmark
   const pretty = { '/account': 'account.html', '/reset-password': 'account.html', '/admin': 'admin.html', '/admin/engagement': 'admin-engagement.html', '/events': 'events.html', '/creator': 'creator.html', '/notifications': 'notifications.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/cookies': 'cookies.html',
-    '/team': 'team.html', '/press': 'press.html', '/support': 'support.html', '/support/thanks': 'support.html', '/roadmap': 'roadmap.html' };
+    '/team': 'team.html', '/press': 'press.html', '/support': 'support.html', '/support/thanks': 'support.html', '/roadmap': 'roadmap.html', '/ideas': 'ideas.html' };
   if (pretty[rel.replace(/\/$/, '')]) rel = '/' + pretty[rel.replace(/\/$/, '')];
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, 'Forbidden');

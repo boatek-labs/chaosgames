@@ -120,14 +120,10 @@
         </div>
         <div class="platrow">${C.platIcons(g)}</div>
       </div>`;
-    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); C.paintArt(st); $$('.spot-dot', box).forEach((d, k) => { d.setAttribute('aria-current', k === spotIdx); d.classList.toggle('is-on', k === spotIdx); }); };
-    box.innerHTML = `<div class="spot-stage" aria-live="polite"></div>${list.length > 1 ? `<div class="spot-nav" role="group" aria-label="Choose a featured game">
-      <button type="button" class="spot-arrow" data-spot="-1" aria-label="Previous game"><svg width="18" height="18" style="transform:rotate(180deg)"><use href="#i-arrow"/></svg></button>
-      ${list.map((g, k) => `<button type="button" class="spot-dot" data-i="${k}" aria-label="Show ${esc(g.title)}"><span></span></button>`).join('')}
-      <button type="button" class="spot-arrow" data-spot="1" aria-label="Next game"><svg width="18" height="18"><use href="#i-arrow"/></svg></button></div>` : ''}`;
+    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); C.paintArt(st); };
+    box.innerHTML = '<div class="spot-stage" aria-live="polite"></div>';
     const go = (i, fade = true) => { spotIdx = (i + list.length) % list.length; const st = $('.spot-stage', box); if (fade && !matchMedia('(prefers-reduced-motion: reduce)').matches) { st.classList.add('is-out'); setTimeout(() => { paint(); st.classList.remove('is-out'); }, 180); } else paint(); restart(); };
-    const restart = () => { clearInterval(spotTimer); if (list.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; $('#spotlight').style.setProperty('--spot-ms', '7000ms'); box.classList.remove('is-tick'); void box.offsetWidth; box.classList.add('is-tick'); spotTimer = setInterval(() => { if (!spotPaused && !document.hidden) go(spotIdx + 1); }, 7000); };
-    box.onclick = (e) => { const a = e.target.closest('[data-spot]'); const d = e.target.closest('.spot-dot'); if (a) go(spotIdx + Number(a.dataset.spot)); else if (d) go(+d.dataset.i); };
+    const restart = () => { clearInterval(spotTimer); if (list.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; spotTimer = setInterval(() => { if (!spotPaused && !document.hidden) go(spotIdx + 1); }, 7000); };
     ['mouseenter', 'focusin', 'touchstart'].forEach((ev) => box.addEventListener(ev, () => { spotPaused = true; box.classList.add('is-paused'); }, { passive: true }));
     ['mouseleave', 'focusout'].forEach((ev) => box.addEventListener(ev, () => { spotPaused = false; box.classList.remove('is-paused'); }));
     let x0 = null; box.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
