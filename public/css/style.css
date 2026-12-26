@@ -1040,6 +1040,7 @@ html.lite .dl-state__info small { display: block !important; }
 .eng-kicker::before { content:""; width:26px; height:2px; background:var(--solid); }
 .eng-intro { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; padding:16px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); margin-bottom:26px; }
 .eng-intro p { color:var(--text-2); font-size:.9rem; }
+.eng-intro + .eng-intro { border-top:0; padding-top:0; margin-top:-10px; }
 .eng-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 clamp(26px,4vw,52px); }
 .eng-item { min-width:0; display:grid; align-content:start; gap:14px; padding:26px 0 30px; border-top:1px solid var(--line); background:transparent; border-radius:0; }
 .eng-item h2 { font-size:clamp(1.45rem,2.6vw,2rem); letter-spacing:-.045em; margin:0; }
