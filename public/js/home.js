@@ -269,7 +269,7 @@
     $('#hiringSteps').innerHTML = (s.hiringSteps || []).map((x) => `<li><b>${esc(x.t)}</b><span>${esc(x.d)}</span></li>`).join('');
     const list = (title, arr) => arr?.length ? `<div><h4>${title}</h4><ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     $('#roleList').innerHTML = `
-      <aside class="msg msg--info" role="note" style="margin-bottom:18px">
+      <aside class="msg msg--info msg--stack" role="note" style="margin-bottom:18px">
         <b>Important: all roles are voluntary and unpaid.</b>
         <p>Chaos Games is an early-stage startup. There is currently no salary, wage, per-session or per-asset payment, project fee, or revenue share for these roles. Applying is completely free. Please apply only if you understand and freely accept the voluntary arrangement. We will discuss the responsibilities and time commitment before you decide to join.</p>
       </aside>` + s.roles.map((r) => `

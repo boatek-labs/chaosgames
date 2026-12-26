@@ -355,13 +355,15 @@ function paragraphsHtml(value) {
   return String(value || '').split(/\n{2,}/).map((part) => part.trim()).filter(Boolean)
     .map((part) => '<p>' + esc(part).replace(/\n/g, '<br>') + '</p>').join('');
 }
+const platformName = (k) => ({ android: 'Android', windows: 'Windows', linux: 'Linux', macos: 'macOS' })[k] || k;
+const statusName = (k) => ({ released: 'Out now', 'early-access': 'Early access', beta: 'beta', available: 'available', 'coming-soon': 'coming soon', 'in-development': 'In development', announced: 'Announced', planned: 'planned' })[k] || k;
 function homeGameDirectory(s) {
   return (s.games || []).map((g) => {
     const palette = Array.isArray(g.palette) ? g.palette.slice(0, 3) : [];
     const background = palette.length
       ? 'background:linear-gradient(135deg,' + palette.map((x) => /^[#(),.%\w -]+$/.test(String(x)) ? x : '#171722').join(',') + ')'
       : 'background:linear-gradient(135deg,#171722,#29243a)';
-    const platforms = Object.keys(g.builds || {}).join(' · ');
+    const platforms = Object.entries(g.builds || {}).filter(([, b]) => b?.status === 'available').map(([k]) => platformName(k)).join(' · ');
     return '<article class="gcard reveal"><a href="/games/' + encodeURIComponent(g.slug) + '" class="art gcard__art" aria-label="' + esc(g.title) + ' game details" style="' + background + '">' +
       '<span class="gcard__over"><span class="gcard__title">' + esc(g.title) + (g.codename ? '<small>Working title</small>' : '') + '</span><span class="gcard__tagline">' + esc(g.tagline || '') + '</span></span></a>' +
       '<div class="gcard__foot"><span class="fine">' + esc((g.genre || []).join(' · ')) + (platforms ? ' · ' + esc(platforms) : '') + '</span><span class="ver">' + esc(g.currentVersion || '') + '</span></div>' +
@@ -379,10 +381,10 @@ function homePostDirectory(s) {
 function renderGameForCrawler(g) {
   const description = g.longDescription || g.description || '';
   const platformEntries = Object.entries(g.builds || {});
-  const platformLabels = platformEntries.map(([platform, build]) => platform.toUpperCase() + ': ' + (build.status || 'planned')).join(' · ');
-  const facts = [['Status', g.status], ['Version', g.currentVersion], ['Release', g.releaseDate], ['Engine', g.engine], ['Platforms', platformLabels], ['Rating', g.rating]].filter(([, value]) => value);
+  const platformLabels = platformEntries.map(([platform, build]) => platformName(platform) + ' (' + statusName(build.status || 'planned') + ')').join(' · ');
+  const facts = [['Status', g.status && statusName(g.status)], ['Version', g.currentVersion], ['Release', g.releaseDate], ['Engine', g.engine], ['Platforms', platformLabels], ['Rating', g.rating]].filter(([, value]) => value);
   const features = (g.features || []).map((feature) => '<li>' + esc(feature) + '</li>').join('');
-  const requirements = Object.entries(g.requirements || {}).map(([platform, requirement]) => '<div><b>' + esc(platform.toUpperCase()) + '</b><p>' + esc(requirement) + '</p></div>').join('');
+  const requirements = Object.entries(g.requirements || {}).map(([platform, requirement]) => '<div><b>' + esc(platformName(platform)) + '</b><p>' + esc(requirement) + '</p></div>').join('');
   const versions = (g.versions || []).map((version) => '<li><b>' + esc(version.version || '') + '</b><time datetime="' + esc(version.date || '') + '">' + esc(version.date || '') + '</time><ul>' + (version.notes || []).map((note) => '<li>' + esc(note) + '</li>').join('') + '</ul></li>').join('');
   const genre = (g.genre || []).join(' and ') || 'video game';
   const stage = g.status === 'released' ? 'This game is released.' : g.status === 'announced' ? 'This project has been announced and is not presented as a released game.' : 'This project is in development; planned platforms are not the same as released builds.';
@@ -491,7 +493,7 @@ function seoDiscoveryLinks(pathname, games = [], posts = []) {
     const currentGame = games.find((item) => item.slug === gameMatch[1]);
     if (currentGame?.itchUrl) add(currentGame.itchUrl, currentGame.title + ' on itch.io');
     for (const game of games.filter((item) => item.published !== false && item.slug !== gameMatch[1])) add('/games/' + encodeURIComponent(game.slug), game.title);
-    for (const post of posts.filter((item) => item.published !== false && item.game === gameMatch[1])) add('/devlog/' + encodeURIComponent(post.id), post.title);
+    for (const post of posts.filter((item) => item.published !== false && item.game === gameMatch[1])) add('/devlog/' + encodeURIComponent(post.slug || post.id), post.title);
   } else if (postMatch) {
     const post = posts.find((item) => item.slug === postMatch[1] || item.id === postMatch[1]);
     const game = post && games.find((item) => item.slug === post.game);
