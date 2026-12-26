@@ -6,6 +6,9 @@
       "maxDuration": 60
     }
   },
+  "headers": [
+    { "source": "/(game|post).html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+  ],
   "crons": [
     {
       "path": "/api/cron/daily-challenge",

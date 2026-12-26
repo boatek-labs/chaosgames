@@ -24,7 +24,6 @@
       } catch (error) { C.toast(error.message || 'We could not verify this purchase yet. Check your account before trying again.'); }
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
     }
-    document.title = `${g.title} | Chaos Games Ghana (${(g.genre || []).slice(0, 2).join(' / ') || 'game'})`;
     if (g.published === false) $('.wrap').insertAdjacentHTML('afterbegin', `<p class="draft-banner" role="status"><b>Draft preview.</b> ${previewTok ? 'You are viewing this through a temporary preview link.' : 'Only studio admins can see this page.'} Publish the game from the dashboard to make it public.</p>`);
     hero(); buyBar(); about(); gallery(); downloads(); whatsNew(); playInfo(); requirements(); compat(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();

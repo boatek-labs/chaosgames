@@ -108,6 +108,7 @@ async function site(force = false) {
   return cache;
 }
 const invalidate = () => { cacheAt = 0; };
+const SEO = require('./lib/seo');
 const GD = require('./public/js/game-details.js');
 /** Builds named <slug>-<version>-<platform>.<ext> must agree with the game, platform and version chosen in the form. Other names still work. */
 function checkBuildName(filename, slug, platform, version) {
@@ -122,9 +123,21 @@ const guardUpload = (fn) => fn().catch((e) => { throw e instanceof HttpError ? e
 const isLive = (g) => g.published !== false; // games saved from pasted details stay drafts until an admin publishes them
 const findGame = async (slug) => (await site()).games.find((g) => g.slug === slug);
 async function putContent(kind, id, data, sort) {
+  let changed = false; let before = null;
+  if (kind === 'game' || kind === 'post') {
+    before = (await db.query('select data from content where kind=$1 and id=$2', [kind, id])).rows[0]?.data || null;
+    changed = SEO.publicFingerprint(before) !== SEO.publicFingerprint(data);
+    // Search engines read this as the page's last change date.
+    data.updatedAt = changed ? new Date().toISOString() : before?.updatedAt || data.updatedAt;
+  }
   await db.query(`insert into content (kind, id, data, sort) values ($1,$2,$3,coalesce($4,0))
     on conflict (kind, id) do update set data = excluded.data, sort = coalesce($4, content.sort), updated_at = now()`, [kind, id, data, sort ?? null]);
   invalidate();
+  // Public games and posts are sent to search engines as soon as they appear, change or are unpublished.
+  if (changed && (isLive(data) || (before && isLive(before)))) {
+    const page = kind === 'game' ? '/games/' + id : '/devlog/' + (data.slug || id);
+    await SEO.indexNow(SITE_URL, [page, '/']);
+  }
 }
 async function rawGame(slug) {
   const { rows } = await db.query("select data from content where kind='game' and id=$1", [slug]);
@@ -326,6 +339,7 @@ function seoBlock({ title, description, url, image, jsonld, noindex }) {
   <link rel="icon" type="image/png" sizes="192x192" href="${SITE_URL}/assets/favicon-192.png">
   <link rel="apple-touch-icon" href="${SITE_URL}/assets/apple-touch-icon.png">
   <link rel="canonical" href="${esc(url)}">
+  <link rel="alternate" type="application/atom+xml" title="Chaos Games releases and news" href="${SITE_URL}/feed.xml">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Chaos Games">
   <meta property="og:locale" content="en_GH">
@@ -358,7 +372,7 @@ function paragraphsHtml(value) {
 const platformName = (k) => ({ android: 'Android', windows: 'Windows', linux: 'Linux', macos: 'macOS' })[k] || k;
 const statusName = (k) => ({ released: 'Out now', 'early-access': 'Early access', beta: 'beta', available: 'available', 'coming-soon': 'coming soon', 'in-development': 'In development', announced: 'Announced', planned: 'planned' })[k] || k;
 function homeGameDirectory(s) {
-  return (s.games || []).map((g) => {
+  return (s.games || []).filter(isLive).map((g) => {
     const palette = Array.isArray(g.palette) ? g.palette.slice(0, 3) : [];
     const background = palette.length
       ? 'background:linear-gradient(135deg,' + palette.map((x) => /^[#(),.%\w -]+$/.test(String(x)) ? x : '#171722').join(',') + ')'
@@ -453,21 +467,6 @@ function renderPostForCrawler(p, siteData) {
   return '<header><p class="eyebrow">' + esc(p.tag || 'Devlog') + '</p><h1>' + esc(p.title) + '</h1><p class="fine">By ' + esc(p.author || 'Chaos Games') + ' · <time datetime="' + esc(p.date || '') + '">' + esc(p.date || '') + '</time></p></header><div class="prose">' + paragraphsHtml(p.body) + '</div>' + gameContext;
 }
 
-function gameMetaDescription(g) {
-  const genres = (g.genre || []).slice(0, 2).join(' and ') || 'video';
-  const kind = genres.toLowerCase() + ' game';
-  const article = /^[aeiou]/i.test(genres) ? 'an' : 'a';
-  if (g.status === 'released') {
-    return ('Play ' + g.title + ', ' + article + ' ' + kind + ' by Chaos Games Ghana. ' +
-      (g.tagline || '') + ' Explore available builds.').replace(/\s+/g, ' ').trim().slice(0, 155);
-  }
-  if (g.status === 'announced') {
-    return ('Discover ' + g.title + ', a ' + kind + ' announced by Chaos Games Ghana. ' +
-      (g.tagline || '') + ' Follow its development.').replace(/\s+/g, ' ').trim().slice(0, 155);
-  }
-  return ('Follow ' + g.title + ' development: ' + article + ' ' + kind + ' from Chaos Games Ghana. ' +
-    (g.tagline || '') + ' See current features and progress.').replace(/\s+/g, ' ').trim().slice(0, 155);
-}
 
 function seoDiscoveryLinks(pathname, games = [], posts = []) {
   const current = pathname.replace(/\/$/, '') || '/';
@@ -548,23 +547,10 @@ async function servePage(req, res, pathname) {
     if (!isLive(g) && !previewing && !(await extras.staff(req))) return notFound(req, res);
     const canonical = SITE_URL + '/games/' + g.slug;
     const image = absoluteSiteAsset(gameImage(g));
-    const gameDescription = gameMetaDescription(g);
-    const gameJsonLd = { '@context': 'https://schema.org', '@graph': [
-      { '@type': 'VideoGame', name: g.title, description: g.description || gameDescription, genre: g.genre || [], url: canonical, image,
-        gamePlatform: Object.keys(g.builds || {}).filter((p) => ['available', 'beta'].includes(g.builds[p].status)).map((p) => p.toUpperCase()),
-        softwareVersion: g.currentVersion || undefined,
-        datePublished: g.releaseDate && /^\d{4}-\d{2}-\d{2}$/.test(g.releaseDate) ? g.releaseDate : undefined,
-        sameAs: g.itchUrl ? [g.itchUrl] : undefined,
-        author: { '@type': 'Person', name: s.studio?.founder || 'Gad Ackah' },
-        publisher: { '@type': 'Organization', name: 'Chaos Games', alternateName: SEARCH_NAMES, url: SITE_URL + '/', logo: { '@type': 'ImageObject', url: SITE_URL + '/favicon.png' }, address: { '@type': 'PostalAddress', addressCountry: 'GH' } } },
-      { '@type': 'BreadcrumbList', itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL + '/' },
-        { '@type': 'ListItem', position: 2, name: g.title, item: canonical }
-      ] }
-    ] };
+    const jsonld = SEO.gameJsonLd(g, { siteUrl: SITE_URL, absolute: absoluteSiteAsset, founder: s.studio?.founder || 'Gad Ackah', searchNames: SEARCH_NAMES });
     return serveFile(req, res, path.join(PUBLIC, 'game.html'), { inject: (h) => addSeoDiscoveryLinks(renderGameForCrawler(g)(h.replace('<!--SEO-->', seoBlock({
-      title: g.title + ' | Chaos Games Ghana (' + ((g.genre || []).slice(0, 2).join(' / ') || 'game') + ')',
-      description: gameDescription, url: canonical, image, jsonld: gameJsonLd,
+      title: SEO.gameTitle(g), description: SEO.gameDescription(g), url: canonical, image, jsonld,
+      noindex: !isLive(g), // draft previews must never be listed
     }))), pathname, s.games, s.posts) });
   }
   if ((m = /^\/devlog\/([A-Za-z0-9_-]+)\/?$/.exec(pathname))) {
@@ -577,7 +563,7 @@ async function servePage(req, res, pathname) {
     const postUrl = SITE_URL + canonicalPath;
     const postImage = absoluteSiteAsset(p.cover || '/assets/og-image.jpg');
     const postJsonLd = { '@context': 'https://schema.org', '@graph': [
-      { '@type': 'BlogPosting', headline: p.title, description: String(p.body || '').slice(0, 200), datePublished: p.date || undefined,
+      { '@type': 'BlogPosting', headline: p.title, description: String(p.body || '').slice(0, 200), datePublished: p.date || undefined, dateModified: p.updatedAt || p.date || undefined,
         mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl }, image: postImage,
         author: { '@type': 'Person', name: p.author || s.studio.founder || 'Chaos Games' },
         publisher: { '@type': 'Organization', name: 'Chaos Games', url: SITE_URL + '/', logo: { '@type': 'ImageObject', url: SITE_URL + '/favicon.png' } } },
@@ -593,34 +579,25 @@ async function servePage(req, res, pathname) {
        .replace('<article id="post" aria-live="polite"><p class="fine" style="padding:40px 0">Loading…</p></article>', '<article id="post" aria-live="polite">' + renderPostForCrawler(p, s) + '</article>'),
       pathname, s.games, s.posts) });
   }
-  if (pathname === '/sitemap.xml') {
+  if (pathname === '/sitemap.xml' || pathname === '/feed.xml') {
     s = await site();
-    const asDate = (value) => {
-      if (!value) return '';
-      const d = new Date(value);
-      return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
-    };
-    const latestContentDate = [...(s.games || []).flatMap((g) => (g.versions || []).map((v) => asDate(v.date))),
-      ...(s.posts || []).map((p) => asDate(p.updatedAt || p.date))].filter(Boolean).sort().pop() || '';
-    const urls = [
-      { path: '/', lastmod: latestContentDate },
-      { path: '/team' },
-      { path: '/press' },
-      { path: '/support' },
-      { path: '/roadmap' },
-      { path: '/events' },
-      { path: '/privacy' },
-      { path: '/terms' },
-      { path: '/cookies' },
-      ...s.games.filter(isLive).map((g) => ({
-        path: `/games/${g.slug}`,
-        lastmod: asDate(g.updatedAt) || (g.versions || []).map((v) => asDate(v.date)).filter(Boolean).sort().pop() || asDate(g.releaseDate),
-      })),
-      ...s.posts.map((p) => ({ path: `/devlog/${p.slug || p.id}`, lastmod: asDate(p.updatedAt || p.date) })),
+    const games = (s.games || []).filter(isLive);
+    const posts = (s.posts || []).filter((p) => p.published !== false);
+    if (pathname === '/feed.xml') {
+      res.writeHead(200, { 'Content-Type': 'application/atom+xml; charset=utf-8', 'Cache-Control': 'public, max-age=900' });
+      return res.end(SEO.atomFeed(games, posts, SITE_URL));
+    }
+    const gameDate = (g) => SEO.isoDate(g.updatedAt) || (g.versions || []).map((v) => SEO.isoDate(v.date)).filter(Boolean).sort().pop() || SEO.isoDate(g.releaseDate);
+    const postDate = (p) => SEO.isoDate(p.updatedAt || p.date);
+    const latest = [...games.map(gameDate), ...posts.map(postDate)].filter(Boolean).sort().pop() || '';
+    const entries = [
+      { loc: SITE_URL + '/', lastmod: latest },
+      ...['/team', '/press', '/support', '/roadmap', '/events', '/privacy', '/terms', '/cookies'].map((p) => ({ loc: SITE_URL + p })),
+      ...games.map((g) => ({ loc: `${SITE_URL}/games/${g.slug}`, lastmod: gameDate(g), images: SEO.gameImages(g, absoluteSiteAsset) })),
+      ...posts.map((p) => ({ loc: `${SITE_URL}/devlog/${p.slug || p.id}`, lastmod: postDate(p) })),
     ];
-    const xml = urls.map((u) => `<url><loc>${SITE_URL}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('');
-    res.writeHead(200, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=3600' });
-    return res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${xml}</urlset>`);
+    res.writeHead(200, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=900' });
+    return res.end(SEO.sitemapXml(entries));
   }
   if (pathname === '/robots.txt') {
     res.writeHead(200, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'public, max-age=86400' });
@@ -1483,7 +1460,9 @@ async function admin(req, res, url, m, seg, ok) {
   }
   if (m === 'DELETE' && seg[1] === 'game' && seg[2]) { // removes the game and everything attached to it (see lib/game-tools.js)
     if (!req.staff?.admin) throw new HttpError(403, 'Only the studio admin can do that.');
-    return ok(await extras.deleteGame(seg[2]));
+    const removed = await extras.deleteGame(seg[2]);
+    await SEO.indexNow(SITE_URL, ['/games/' + seg[2], '/']);
+    return ok(removed);
   }
   if (r === 'POST /role') { const b = await body(); const id = slugify(b.id || b.title); await putContent('role', id, { open: true, skills: [], ...b, id }); return ok(); }
   if (m === 'DELETE' && seg[1] === 'role' && seg[2]) { await db.query("delete from content where kind='role' and id=$1", [seg[2]]); invalidate(); return ok(); }
@@ -1593,7 +1572,7 @@ function ensureReady() {
 function requestNeedsDatabase(req) {
   const pathname = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname;
   return pathname.startsWith('/api/') || pathname === '/' || pathname === '/index.html' ||
-    pathname === '/sitemap.xml' || pathname === '/press/kit.zip' ||
+    pathname === '/sitemap.xml' || pathname === '/feed.xml' || pathname === '/press/kit.zip' ||
     /^\/(?:games|devlog)\//.test(pathname) ||
     ['/verify-email', '/confirm-alert', '/confirm-news', '/unsubscribe'].includes(pathname);
 }
