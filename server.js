@@ -413,8 +413,9 @@ function renderGameForCrawler(g) {
     : '';
   const mediaItems = (g.media || []).filter((item) => item && item.type === 'image' && item.src);
   if (g.cover) mediaItems.unshift({ src: g.cover, alt: g.title + ' game artwork' });
-  const mediaHtml = mediaItems.length
-    ? mediaItems.slice(0, 8).map((item) => '<figure><img src="' + esc(absoluteSiteAsset(item.src)) + '" alt="' + esc(item.alt || (g.title + ' screenshot')) + '" loading="lazy"><figcaption>' + esc(item.caption || item.alt || g.title) + '</figcaption></figure>').join('')
+  const videoHtml = SEO.gameVideos(g, absoluteSiteAsset).map((v) => '<figure><a href="' + esc(v.watch) + '"><img src="' + esc(v.thumbnail) + '" alt="' + esc(v.title) + '" loading="lazy"></a><figcaption><a href="' + esc(v.watch) + '">' + esc(v.title) + '</a></figcaption></figure>').join('');
+  const mediaHtml = mediaItems.length || videoHtml
+    ? videoHtml + mediaItems.map((item) => '<figure><img src="' + esc(absoluteSiteAsset(item.src)) + '" alt="' + esc(item.alt || item.caption || (g.title + ' screenshot')) + '" loading="lazy"><figcaption>' + esc(item.caption || item.alt || g.title) + '</figcaption></figure>').join('')
     : '<p>No screenshots or trailer have been published for this game yet.</p>';
   const listValue = (value) => (Array.isArray(value) ? value : value ? [value] : []).map((item) => '<li>' + esc(item) + '</li>').join('');
   const playSections = [
@@ -599,7 +600,7 @@ async function servePage(req, res, pathname) {
     const entries = [
       { loc: SITE_URL + '/', lastmod: latest },
       ...['/team', '/press', '/support', '/roadmap', '/ideas', '/events', '/privacy', '/terms', '/cookies'].map((p) => ({ loc: SITE_URL + p })),
-      ...games.map((g) => ({ loc: `${SITE_URL}/games/${g.slug}`, lastmod: gameDate(g), images: SEO.gameImages(g, absoluteSiteAsset) })),
+      ...games.map((g) => ({ loc: `${SITE_URL}/games/${g.slug}`, lastmod: gameDate(g), images: SEO.gameImages(g, absoluteSiteAsset), videos: SEO.gameVideos(g, absoluteSiteAsset) })),
       ...posts.map((p) => ({ loc: `${SITE_URL}/devlog/${p.slug || p.id}`, lastmod: postDate(p) })),
     ];
     res.writeHead(200, { 'Content-Type': MIME['.xml'], 'Cache-Control': 'public, max-age=900' });

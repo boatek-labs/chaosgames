@@ -165,7 +165,7 @@
       <button class="shots__nav shots__nav--l" type="button" data-shots="-1" aria-label="Scroll left" hidden><svg width="20" height="20"><use href="#i-arrow"/></svg></button>
       <div class="shots__row" tabindex="0" role="list" aria-label="Screenshots and trailer">${media.map((m, i) => `
         <button class="shot ${m.type !== 'image' ? 'shot--vid' : ''}" type="button" role="listitem" data-i="${i}" aria-label="${esc(m.type === 'youtube' ? 'Play trailer' : m.type === 'video' ? 'Play video: ' + (m.caption || '') : (m.caption || 'Screenshot ' + (i + 1)) + ', open full size')}">
-          ${m.type === 'video' && !m.poster ? '<span class="shot__ph" aria-hidden="true"></span>' : `<img src="${esc(thumbOf(m))}" alt="" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async">`}
+          ${m.type === 'video' && !m.poster ? '<span class="shot__ph" aria-hidden="true"></span>' : `<img src="${esc(thumbOf(m))}" alt="${esc(m.caption || (m.type === 'image' ? `${g.title} screenshot ${i + 1}` : `${g.title} trailer`))}" loading="${i < 3 ? 'eager' : 'lazy'}" decoding="async">`}
           ${m.type !== 'image' ? `<span class="shot__play" aria-hidden="true">${icon('play')}</span>${m.type === 'youtube' ? '<span class="shot__tag">Trailer</span>' : '<span class="shot__tag">Video</span>'}` : ''}
         </button>`).join('')}</div>
       <button class="shots__nav shots__nav--r" type="button" data-shots="1" aria-label="Scroll right" hidden><svg width="20" height="20"><use href="#i-arrow"/></svg></button>
@@ -208,7 +208,7 @@
       const im = $('.lb-img', st); im.addEventListener('load', () => $('.lb-wait', st)?.remove(), { once: true }); im.addEventListener('error', () => { st.innerHTML = '<p class="lb-err">This picture could not be loaded.</p>'; }, { once: true });
     } else if (m.type === 'video') st.innerHTML = `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} controls autoplay playsinline></video>`;
     else {
-      st.innerHTML = `<div class="lb-yt"><img src="https://i.ytimg.com/vi/${m.id}/hqdefault.jpg" alt="" onerror="this.remove()"><button class="play" type="button" data-yt="${m.id}" aria-label="Play trailer (loads YouTube)"><span>${icon('play')}</span></button><p class="lb-yt__note">Plays from YouTube. Needs “Embedded media” turned on in cookie settings.</p></div>`;
+      st.innerHTML = `<div class="lb-yt"><img src="https://i.ytimg.com/vi/${m.id}/hqdefault.jpg" alt="" onerror="this.remove()"><button class="play" type="button" data-yt="${m.id}" aria-label="Play trailer (loads YouTube)"><span>${icon('play')}</span></button><p class="lb-yt__note">${C.t('Plays from YouTube, which may set its own cookies.')} ${watchLink(m.id)}</p></div>`;
       if (lbPlay && C.consent()?.media) playYt(m.id); // opened from the trailer tile: start straight away
       lbPlay = false;
     }
@@ -219,9 +219,10 @@
     $$('.lb-thumb', lb).forEach((t) => t.setAttribute('aria-current', +t.dataset.k === lbIndex)); $('.lb-thumb[aria-current=true]', lb)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     [lbIndex - 1, lbIndex + 1].forEach((k) => { const n = media[(k + media.length) % media.length]; if (n?.type === 'image') new Image().src = n.src; }); // warm the neighbours
   }
+  const watchLink = (id) => `<a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">${C.t('Watch on YouTube')}</a>`;
   function playYt(id) {
     const box = $('.lb-yt', lb); if (!box) return;
-    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1" title="${esc(g.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1" title="${esc(g.title)} trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="lb-yt__note">${watchLink(id)}</p>`;
   }
   function setZoom(on, ev) {
     const im = $('.lb-img', lbStage()); if (!im) return; zoomed = on; lbStage().classList.toggle('is-zoomed', on);
@@ -232,7 +233,7 @@
     const a = e.target.closest('[data-lb]')?.dataset.lb; if (a === 'close') return closeLb(); if (a === 'prev') return step(-1); if (a === 'next') return step(1);
     const th = e.target.closest('.lb-thumb'); if (th) { lbIndex = +th.dataset.k; return paintLb(); }
     const yt = e.target.closest('[data-yt]');
-    if (yt) { if (!C.consent()?.media) { C.openConsentPrefs(); C.toast(C.t('Turn on “Embedded media” to play YouTube trailers.')); return; } return playYt(yt.dataset.yt); }
+    if (yt) return playYt(yt.dataset.yt); // pressing play is the go-ahead for this one video
     if (e.target.classList.contains('lb-img')) {
       if (matchMedia('(pointer: coarse)').matches) { const now = Date.now(); if (now - lastTap > 320) { lastTap = now; return; } lastTap = 0; }
       return setZoom(!zoomed, e);

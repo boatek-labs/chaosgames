@@ -2051,7 +2051,7 @@ body[data-page="admin-engagement"] .eng-admin button:disabled { opacity: .55; cu
 @keyframes lbSlideL { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
 .lightbox__stage.slide-r > * { animation: lbSlideR .26s ease both; }
 .lightbox__stage.slide-l > * { animation: lbSlideL .26s ease both; }
-.lb-yt__note { position: absolute; left: 0; right: 0; bottom: -34px; margin: 0; text-align: center; font-size: .82rem; color: #b9b9c8; }
+.lb-yt__note { position: absolute; left: 0; right: 0; top: 100%; margin: 10px 0 0; text-align: center; font-size: .82rem; color: #b9b9c8; }
 .lb-yt .play span { transition: transform .18s; } .lb-yt .play:hover span { transform: scale(1.08); }
 .lb-orig { margin-left: 12px; color: #fff; text-decoration: underline; text-underline-offset: 3px; font-size: .86rem; }
 .shot--vid .shot__tag { left: 12px; bottom: 12px; padding: 5px 12px; font-size: .78rem; }
@@ -2231,3 +2231,4 @@ body[data-page="creator"] .eng-head { max-width: none; }
 .idea__notes { display: grid; gap: 8px; margin-top: 12px; font-size: .9rem; }
 .idea__notes form { display: flex; gap: 8px; }
 .idea__notes .input { flex: 1; min-width: 0; }
+.lb-yt__note a { color: #fff; text-decoration: underline; white-space: nowrap; }

@@ -715,7 +715,7 @@
         <label class="switch"><span><b>Essential</b><small>Keeps you signed in and protects forms. Always on.</small></span><input type="checkbox" checked disabled></label>
         <label class="switch"><span><b>Preferences</b><small>Remembers your recent searches, language and which updates you've seen.</small></span><input type="checkbox" name="prefs" ${c.prefs ? 'checked' : ''}></label>
         <label class="switch"><span><b>Anonymous statistics</b><small>Counts page views without cookies so we know what players use.</small></span><input type="checkbox" name="analytics" ${c.analytics ? 'checked' : ''}></label>
-        <label class="switch"><span><b>Embedded media</b><small>Loads YouTube trailers, which may set YouTube's own cookies.</small></span><input type="checkbox" name="media" ${c.media ? 'checked' : ''}></label>
+        <label class="switch"><span><b>Embedded media</b><small>Starts YouTube trailers without waiting for a second tap. YouTube may set its own cookies.</small></span><input type="checkbox" name="media" ${c.media ? 'checked' : ''}></label>
       </div>
       <div class="consent__btns"><button type="button" class="btn btn--outline" data-cn="none">Essential only</button><button class="btn btn--ink" type="submit">Save choices</button></div></form></div>`);
     const m = $('#consentModal'); const f = $('form', m); translateTree(m);

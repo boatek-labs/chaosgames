@@ -34,3 +34,13 @@ test('sitemap and feed escape text', () => {
   assert.match(seo.sitemapXml([{ loc: 'https://e.test/a', images: ['https://e.test/i.png?x=1&y=2'] }]), /x=1&amp;y=2/);
   assert.match(seo.atomFeed([{ slug: 'd', title: 'A & B', versions: [{ version: '1', date: '2026-01-02', notes: ['<x>'] }] }], [], 'https://e.test'), /A &amp; B 1/);
 });
+
+test('trailers are listed for video search without invented dates', () => {
+  const g = { ...game, trailer: 'https://www.youtube.com/watch?v=abcdefghijk' };
+  const [v] = seo.gameVideos(g, opts.absolute);
+  assert.strictEqual(v.player, 'https://www.youtube.com/embed/abcdefghijk');
+  const ld = seo.gameJsonLd(g, opts)['@graph'].find((x) => x['@type'] === 'VideoObject');
+  assert.strictEqual(ld.uploadDate, undefined);
+  assert.match(seo.sitemapXml([{ loc: 'https://e.test/g', videos: [v] }]), /<video:player_loc>https:\/\/www\.youtube\.com\/embed\/abcdefghijk</);
+  assert.deepStrictEqual(seo.gameVideos(game, opts.absolute), []);
+});
