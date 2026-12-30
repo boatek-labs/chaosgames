@@ -377,7 +377,7 @@ code { background: rgba(127,127,150,.14); padding: .12em .4em; border-radius: 6p
 .sha span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .sha svg { width: 14px; height: 14px; }
 .sha:hover { color: #fff; }
-.mine-tag { font-size: .66rem; font-weight: 700; background: var(--mag); color: #fff; padding: 3px 8px; border-radius: 999px; letter-spacing: .02em; }
+.mine-tag { font-size: .66rem; font-weight: 700; background: var(--violet); color: #fff; padding: 3px 8px; border-radius: 999px; letter-spacing: .02em; }
 
 /* ---------- upcoming ---------- */
 .upcoming { display: grid; gap: 20px; }
