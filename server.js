@@ -917,9 +917,13 @@ async function api(req, res, url) {
     if (g && !isLive(g) && !(await extras.staff(req))) return send(res, 404, { error: 'Unknown game' });
     if (g && platformPaid(g.store, seg[2])) {
       const u = await auth.load(req);
-      if (!u) return send(res, 401, { error: 'Sign in to download your purchased game.' });
-      if (!u.email_verified_at) return send(res, 403, { error: 'Verify your email address before downloading.' });
-      if (!(await ownership.owns(u.id, g.slug))) return send(res, 402, { error: 'Purchase this game to unlock its downloads.' });
+      // A person clicking a download link gets sent to the right page with an explanation; apps and scripts still get the plain error.
+      const toPage = (why, where) => { res.writeHead(302, { Location: where || `/account?why=${why}&next=${encodeURIComponent(`/games/${g.slug}#get`)}`, 'Cache-Control': 'no-store' }); return res.end(); };
+      const browser = /text\/html/.test(String(req.headers.accept || ''));
+      if (!u) return browser ? toPage('paid-download') : send(res, 401, { error: 'Sign in to download your purchased game.' });
+      if (u.banned_at) return send(res, 403, { error: 'This account has been suspended.' });
+      if (!u.email_verified_at) return browser ? toPage('verify') : send(res, 403, { error: 'Verify your email address before downloading.' });
+      if (!(await ownership.owns(u.id, g.slug))) return browser ? toPage('', `/games/${encodeURIComponent(g.slug)}?need=purchase#get`) : send(res, 402, { error: 'Purchase this game to unlock its downloads.' });
       // Sharing guard: a purchase is for one person. Many downloads, or downloads from many different networks, in a day are held for a human to look at.
       const first = !req.headers.range || /^bytes=0-/.test(req.headers.range);
       if (first) {

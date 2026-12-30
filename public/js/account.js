@@ -6,7 +6,16 @@
   const next = /^\/[^/]/.test(qs.get('next') || '') ? qs.get('next') : null;
   let mailEnabled = true;
 
-  C.ready.then(() => { $('#loading').hidden = true; route(); });
+  C.ready.then(() => { $('#loading').hidden = true; route(); whyNote(); });
+  /* Sent here from a paid download link: say why, and that the purchase belongs to the account. */
+  function whyNote() {
+    const why = qs.get('why'); if (!why) return;
+    const text = why === 'verify'
+      ? 'Confirm your email address to download your game. Your purchase is saved on this account, so every new version stays free.'
+      : 'Sign in or create an account to download. Your purchase is saved on your Chaos Games account, so use the same email each time and you never pay again for new versions.';
+    const note = document.createElement('p'); note.className = 'msg msg--warn'; note.setAttribute('role', 'status'); note.style.margin = '0 0 16px'; note.textContent = text;
+    ($('#authView').hidden ? $('#dashView') : $('#authView')).before(note);
+  }
 
   function route() {
     if (resetToken) return showAuth('reset');

@@ -24,6 +24,10 @@
       } catch (error) { C.toast(error.message || 'We could not verify this purchase yet. Check your account before trying again.'); }
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}${location.hash || '#get'}`);
     }
+    if (params.get('need') === 'purchase') { // sent here from a download link by someone who has not bought the game on this account
+      if (!g.owned) C.toast('This build is for owners. Buy it once with your account and every new version is yours free.');
+      history.replaceState(null, '', `/games/${encodeURIComponent(slug)}#get`);
+    }
     if (g.published === false) $('.wrap').insertAdjacentHTML('afterbegin', `<p class="draft-banner" role="status"><b>Draft preview.</b> ${previewTok ? 'You are viewing this through a temporary preview link.' : 'Only studio admins can see this page.'} Publish the game from the dashboard to make it public.</p>`);
     hero(); buyBar(); about(); gallery(); downloads(); whatsNew(); playInfo(); requirements(); compat(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
@@ -274,10 +278,10 @@
       ${st.summary ? `<p>${esc(st.summary)}</p>` : '<p>Purchase once and keep this game linked to your Chaos Games account.</p>'}
       ${st.features?.length ? `<ul class="store-offer__features">${st.features.map((item) => `<li>${icon('check')}<span>${esc(item)}</span></li>`).join('')}</ul>` : ''}
       <div class="store-offer__foot">${g.owned
-        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>${paidNames.length ? esc(paidNames.join(' and ')) + ' unlocked' : 'Every available platform is unlocked'} on this account.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`
-        : `<button class="btn btn--grad" type="button" data-buy-game>${icon('shopping-bag')}Buy game · <span data-store-total>${price}</span></button><small>Secure checkout with Mobile Money or card.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`}</div>
+        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>${paidNames.length ? esc(paidNames.join(' and ')) + ' unlocked' : 'Every available platform is unlocked'} on this account. New versions are always included: you never pay again, just keep this account active and sign in to download.</small>`
+        : `<button class="btn btn--grad" type="button" data-buy-game>${icon('shopping-bag')}Buy game · <span data-store-total>${price}</span></button><small>Secure checkout with Mobile Money or card. ${C.state.me ? 'Your purchase is saved on your account.' : 'You need a Chaos Games account (a verified email) to buy and download.'} New versions are always included, so you never pay twice.</small>`}</div>
       ${g.owned ? '' : `<details class="store-offer__promo"><summary>Have a promo code?</summary><form data-promo-form novalidate><input name="code" maxlength="30" placeholder="PROMO CODE" aria-label="Promo code" autocomplete="off"><button class="btn btn--line on-dark btn--sm" type="submit">Apply</button><div class="msg" role="status"></div></form></details>
-        <ul class="store-offer__trust"><li>${icon('lock')}Payments by Paystack</li><li>${icon('check')}Unlocks instantly after payment</li><li>${icon('download')}Re-download on any device</li></ul>`}
+        <ul class="store-offer__trust"><li>${icon('lock')}Payments by Paystack</li><li>${icon('check')}Unlocks instantly after payment</li><li>${icon('download')}Re-download on any device</li><li>${icon('check')}New versions are free for owners</li></ul>`}
     </section>` : '';
     const betaNote = g.hasBeta ? `<div class="beta-cta">${icon('spark')}<div><b>${C.t('Want to try builds before everyone else?')}</b><small>${C.t('Join the beta program for early test builds.')}</small></div><a class="btn btn--line on-dark btn--sm" href="/account?beta=${esc(g.slug)}#beta">${C.t('Apply for beta')}</a></div>` : '';
     if (!plats.length) { $('#gpDownloads').innerHTML = storePanel + `<p class="muted" style="color:var(--text-d2)">No builds yet. ${esc(g.title)} is still in development.</p>` + betaNote; return; }

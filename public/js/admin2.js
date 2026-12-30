@@ -325,7 +325,7 @@
             </div>
             <div class="field"><label for="gsSummary">Store description</label><textarea id="gsSummary" name="summary" rows="2" maxlength="220" placeholder="A short reason to pick up this game.">${esc(st.summary || '')}</textarea></div>
             <div class="field"><label for="gsFeatures">What buyers receive (one per line, up to 6)</label><textarea id="gsFeatures" name="features" rows="4" placeholder="Full game download&#10;Future stable updates&#10;All supported platforms">${esc((st.features || []).join('\n'))}</textarea></div>
-            <label class="check"><input type="checkbox" name="includesUpdates" ${st.includesUpdates !== false ? 'checked' : ''}><span>Include future stable updates with this purchase</span></label>
+            <p class="fine">Every purchase includes all future versions of the game. Owners are checked against their account and never asked to pay again.</p>
             <div class="filters"><button class="btn btn--ink" type="submit">Save store settings</button><span class="msg" id="gsMsg" role="status"></span></div>
             <small class="fine">${available.length} available stable build(s) detected. ${available.filter((b) => b.access === 'private').length} are in private storage.</small>
           </form>
@@ -404,7 +404,7 @@
           saleEndsAt: d.saleEndsAt ? new Date(d.saleEndsAt).toISOString() : null,
           summary: d.summary || '',
           features: String(d.features || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 6),
-          includesUpdates: form.elements.includesUpdates.checked,
+          includesUpdates: true,
         };
         const message = $('#gsMsg'); message.textContent = 'Saving…'; message.className = 'msg';
         try {
