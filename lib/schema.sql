@@ -273,3 +273,17 @@ begin
     alter table users add constraint users_role_check check (role::text in ('student', 'player', 'admin', 'collaborator'));
   end if;
 end $$;
+
+
+-- Paid downloads: who fetched which build and from how many places. Addresses are stored hashed only; rows are deleted after 90 days.
+create table if not exists paid_download_log (
+  id       bigserial primary key,
+  user_id  uuid not null references users(id) on delete cascade,
+  slug     text not null,
+  platform text not null,
+  version  text,
+  ip_hash  text not null,
+  country  text,
+  at       timestamptz not null default now()
+);
+create index if not exists paid_download_log_user_idx on paid_download_log(user_id, slug, at desc);

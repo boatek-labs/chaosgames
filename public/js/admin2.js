@@ -306,9 +306,18 @@
             <p class="fine">Each game has its own one-time price. Buyers keep access on their Chaos Games account; they do not subscribe.</p>
             <div class="field"><label for="gsGame">Game</label><select id="gsGame" name="slug">${site().games.map((g) => `<option value="${esc(g.slug)}" ${g.slug === slug ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div>
             <label class="switch"><span><b>Paid download</b><small>When enabled, the game requires a successful purchase before any stable build can be downloaded.</small></span><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}></label>
+            <fieldset class="field" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:.9rem;margin-bottom:6px">Charge for these builds</legend>
+              <div class="ad-row" style="gap:14px;flex-wrap:wrap">${[['windows', 'Windows (PC)'], ['android', 'Android'], ['linux', 'Linux'], ['macos', 'macOS']].map(([k, l]) => {
+                const has = game.builds?.[k]?.status === 'available'; const on = !st.paidPlatforms?.length || st.paidPlatforms.includes(k);
+                return `<label class="check"><input type="checkbox" name="pp_${k}" ${on ? 'checked' : ''}><span>${l}${has ? ' <small>(' + (game.builds[k].access === 'private' ? 'private' : 'public file') + ')</small>' : ''}</span></label>`; }).join('')}</div>
+              <small class="fine">Tick only what buyers must pay for. An unticked platform stays a free download, so you can sell the PC version and leave Android free. Ticked builds must be uploaded as <b>Game store · private build</b>.</small></fieldset>
             <div class="row2">
               <div class="field"><label for="gsPrice">Price (GH₵)</label><input id="gsPrice" name="price" type="number" min="1" max="50000" step="0.01" value="${Number(st.price || 0) || ''}" placeholder="e.g. 25.00"></div>
               <div class="field"><label for="gsCompare">Original price (optional)</label><input id="gsCompare" name="compareAt" type="number" min="0" max="50000" step="0.01" value="${Number(st.compareAt || 0) || ''}" placeholder="e.g. 35.00"></div>
+            </div>
+            <div class="row2">
+              <div class="field"><label for="gsPct">Discount (%)</label><input id="gsPct" type="number" min="0" max="95" step="1" placeholder="e.g. 50"><small class="fine">Type a percentage and the sale price below fills itself in, or type a sale price and the percentage updates.</small></div>
+              <div class="field"><label>What buyers pay</label><output id="gsCalc" class="gs-calc" aria-live="polite">Enter a price</output></div>
             </div>
             <div class="row2">
               <div class="field"><label for="gsSale">Sale price (GH₵, optional)</label><input id="gsSale" name="salePrice" type="number" min="1" max="50000" step="0.01" value="${Number(st.salePrice || 0) || ''}" placeholder="e.g. 15.00"><small class="fine">Overrides the price while the sale runs. Shown as a discount.</small></div>
@@ -331,7 +340,7 @@
               <li>Upload each stable platform again using <b>Game store · private build</b> in Releases. Previous public Blob files are revoked and the site enforces a one-minute CDN-clearance period.</li>
               <li>Connect Paystack and only then enable the price here.</li>
             </ol>
-            <p class="fine">Existing public builds remain free until you replace them with private store builds. Private builds can also be used for free downloads while the store toggle is off.</p>
+            <p class="fine">Existing public builds remain free until you replace them with private store builds. Only the builds you tick under <b>Charge for these builds</b> must be private; the others stay public and free. Private builds can also be used for free downloads while the store toggle is off.</p>
           </div>
         </div>
         <div class="item">
@@ -355,11 +364,40 @@
         try { await A('store/promos', { method: 'POST', body: { ...d, expiresAt: d.expiresAt ? new Date(d.expiresAt).toISOString() : '' } }); C.toast('Promo code saved'); again(); } catch (err) { m.textContent = err.message; m.className = 'msg msg--err'; } };
       $('#ggForm').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget)); const m = $('#ggMsg'); m.className = 'msg'; m.textContent = 'Gifting…';
         try { await A('store/grant', { method: 'POST', body: d }); C.toast('Game gifted'); again(); } catch (err) { m.textContent = err.message; m.className = 'msg msg--err'; } };
+      /* Live price calculator: price, discount % and sale price stay in step and show what a buyer will pay. */
+      const gsF = $('#gsForm'); const gsMoney = (n) => 'GH₵' + n.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const calc = (from) => {
+        const price = Number(gsF.elements.price.value) || 0; const pctEl = $('#gsPct'); const saleEl = gsF.elements.salePrice; const out = $('#gsCalc');
+        if (from === 'pct' && price > 0 && Number(pctEl.value) > 0) saleEl.value = (Math.round(price * (100 - Math.min(95, Number(pctEl.value))) ) / 100).toFixed(2);
+        if (from === 'pct' && !(Number(pctEl.value) > 0)) saleEl.value = '';
+        if (from === 'sale' && price > 0) pctEl.value = Number(saleEl.value) > 0 && Number(saleEl.value) < price ? Math.round((1 - Number(saleEl.value) / price) * 1000) / 10 : '';
+        if (from === 'price' && Number(pctEl.value) > 0 && price > 0) saleEl.value = (Math.round(price * (100 - Math.min(95, Number(pctEl.value)))) / 100).toFixed(2);
+        const sale = Number(saleEl.value) || 0;
+        if (!(price > 0)) out.textContent = 'Enter a price';
+        else if (sale > 0 && sale >= price) out.textContent = 'The sale price must be lower than the normal price.';
+        else if (sale > 0) out.innerHTML = `<b>${gsMoney(sale)}</b> <small>${gsMoney(price)} − ${Math.round((1 - sale / price) * 1000) / 10}% · saves ${gsMoney(price - sale)}</small>`;
+        else out.innerHTML = `<b>${gsMoney(price)}</b> <small>no discount</small>`;
+      };
+      gsF.elements.price.addEventListener('input', () => calc('price')); $('#gsPct').addEventListener('input', () => calc('pct')); gsF.elements.salePrice.addEventListener('input', () => calc('sale'));
+      calc('sale');
+      /* Promo codes: show the result of the percentage on the selected game's current price. */
+      const gpF = $('#gpForm'); const gpCalc = document.createElement('output'); gpCalc.className = 'gs-calc'; gpCalc.setAttribute('aria-live', 'polite'); gpF.querySelector('.filters').before(gpCalc);
+      const promoCalc = () => {
+        const g = site().games.find((x) => x.slug === (gpF.elements.slug.value || slug)); const s = g?.store; const pct = Number(gpF.elements.percent.value) || 0;
+        const list = Number(s?.price) || 0; const sale = Number(s?.salePrice) || 0; const live = sale > 0 && sale < list && (!s.saleEndsAt || Date.parse(s.saleEndsAt) > Date.now());
+        const now = live ? sale : list;
+        gpCalc.innerHTML = now > 0 && pct > 0 ? `<small>${esc(g.title)} now costs ${gsMoney(now)}. With this code: </small><b>${gsMoney(Math.max(1, Math.round(now * (100 - pct)) / 100))}</b> <small>(saves ${gsMoney(now - Math.max(1, Math.round(now * (100 - pct)) / 100))})</small>` : '<small>Pick a game with a price to see the amount after the code.</small>';
+      };
+      gpF.elements.percent.addEventListener('input', promoCalc); gpF.elements.slug.addEventListener('change', promoCalc); promoCalc();
       $('#gsForm').onsubmit = async (e) => {
         e.preventDefault();
         const form = e.currentTarget; const d = Object.fromEntries(new FormData(form));
+        const chosen = ['windows', 'android', 'linux', 'macos'].filter((k) => form.elements['pp_' + k].checked);
+        if (form.elements.enabled.checked && !chosen.length) { const m0 = $('#gsMsg'); m0.textContent = 'Tick at least one build to charge for, or switch Paid download off.'; m0.className = 'msg msg--err'; return; }
         const payload = {
           enabled: form.elements.enabled.checked,
+          paidPlatforms: chosen.length === 4 ? [] : chosen, // all four ticked means "everything, including builds added later"
+
           price: Number(d.price) || 0,
           compareAt: Number(d.compareAt) || null,
           salePrice: Number(d.salePrice) || null,

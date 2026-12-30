@@ -9,14 +9,14 @@ test('normalizes enabled store pricing and buyer benefits', () => {
     enabled: true, price: '24.5', compareAt: '30', summary: '  Indie adventure  ',
     features: ['Full game', 'Future updates'], includesUpdates: true,
   }), {
-    enabled: true, price: 24.5, salePrice: null, saleEndsAt: null, compareAt: 30, currency: 'GHS',
+    enabled: true, paidPlatforms: [], price: 24.5, salePrice: null, saleEndsAt: null, compareAt: 30, currency: 'GHS',
     summary: 'Indie adventure', features: ['Full game', 'Future updates'], includesUpdates: true,
   });
 });
 
 test('keeps disabled store settings valid without requiring a price', () => {
   assert.deepEqual(normalizeStore({ enabled: false }), {
-    enabled: false, price: 0, salePrice: null, saleEndsAt: null, compareAt: null, currency: 'GHS', summary: '', features: [], includesUpdates: true,
+    enabled: false, paidPlatforms: [], price: 0, salePrice: null, saleEndsAt: null, compareAt: null, currency: 'GHS', summary: '', features: [], includesUpdates: true,
   });
 });
 
@@ -46,4 +46,36 @@ test('an ended sale goes back to the normal price', () => {
 
 test('rejects a sale price that is not lower than the normal price', () => {
   assert.throws(() => normalizeStore({ enabled: true, price: 20, salePrice: 25 }), /lower than the normal price/);
+});
+
+/* ---- per-platform payment, discount maths and store readiness ---- */
+const { platformPaid, storeProblem, afterPercent } = require('../lib/store');
+
+test('a store with no platforms ticked charges for every platform; ticked platforms are the only paid ones', () => {
+  const all = normalizeStore({ enabled: true, price: 10 });
+  assert.deepEqual(all.paidPlatforms, []);
+  assert.equal(platformPaid(all, 'android'), true);
+  const pc = normalizeStore({ enabled: true, price: 10, paidPlatforms: ['windows', 'WINDOWS', 'toaster'] });
+  assert.deepEqual(pc.paidPlatforms, ['windows']);
+  assert.equal(platformPaid(pc, 'windows'), true);
+  assert.equal(platformPaid(pc, 'android'), false);
+  assert.equal(platformPaid({ enabled: false, paidPlatforms: ['windows'] }, 'windows'), false);
+});
+
+test('only the platforms you charge for must be in private storage', () => {
+  const pc = normalizeStore({ enabled: true, price: 10, paidPlatforms: ['windows'] });
+  const priv = { status: 'available', access: 'private', pathname: 'paid-game-builds/x/windows/1/x.zip' };
+  const pub = { status: 'available', access: 'public', url: 'https://x' };
+  assert.equal(storeProblem(pc, { windows: priv, android: pub }), null);
+  assert.match(storeProblem(pc, { windows: pub, android: pub }), /windows/);
+  assert.match(storeProblem(pc, { android: pub }), /at least one private/);
+  assert.match(storeProblem(normalizeStore({ enabled: true, price: 10 }), { windows: priv, android: pub }), /android/);
+  assert.equal(storeProblem(normalizeStore({ enabled: false }), { android: pub }), null);
+});
+
+test('discount maths: GH₵10 at 50% off leaves GH₵5, and rounding is to the pesewa', () => {
+  assert.equal(afterPercent(1000, 50), 500);
+  assert.equal(afterPercent(1055, 33), 707);
+  assert.equal(afterPercent(1000, 0), 1000);
+  assert.equal(afterPercent(1000, 100), 0);
 });

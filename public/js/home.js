@@ -201,7 +201,7 @@
       const bits = [b.filename || C.PLATFORM[p]?.fmt, b.version && C.verLabel(b.version), C.fmtSize(b.size), b.uploadedAt && C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
       return `<div class="dl-state ${mine ? 'is-mine' : ''}">
         <div class="dl-state__row"><div class="dl-state__info"><b>${esc(label)} ${st === 'beta' ? '(beta)' : ''} ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b><small>${esc(bits)}</small></div>
-          ${g.store?.enabled && !g.owned
+          ${C.isPaid(g, p) && !g.owned
             ? `<a class="btn btn--grad" href="/games/${esc(g.slug)}#get">${icon('shopping-bag')}View price · GH₵${Number(g.store.price || 0).toFixed(2)}</a>`
             : `<a class="btn btn--grad" href="${href}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`}</div>
       </div>`;

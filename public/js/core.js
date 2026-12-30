@@ -83,6 +83,8 @@
   const playable = (g) => g.status === 'released' || g.status === 'early-access';
   const isDate = (d) => /^\d{4}-\d{2}-\d{2}/.test(d || '');
   const fmtDate = (d, o = { day: 'numeric', month: 'short', year: 'numeric' }) => { const t = new Date(d); return isNaN(t) ? (d || '') : t.toLocaleDateString(undefined, o); };
+  /** Does this platform's download need a purchase? No platforms chosen in the store means every platform is paid. */
+  const isPaid = (g, platform) => Boolean(g?.store?.enabled) && (!g.store.paidPlatforms?.length || g.store.paidPlatforms.includes(platform));
   const fmtSize = (b) => !b ? '' : b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : b >= 1e3 ? Math.round(b / 1e3) + ' KB' : b + ' B';
   const fmtNum = (n) => n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
   const verLabel = (v) => (/^\d/.test(v || '') ? 'v' + v : v || '');
@@ -819,6 +821,6 @@
   if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
   window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
-    PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, get OS() { return OS; }, platformReady, openModal, closeModal, lockScroll, alert: alertDialog, confirm: confirmDialog, prompt: promptDialog, wireForm, setErrors, setMsg,
+    isPaid, PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, get OS() { return OS; }, platformReady, openModal, closeModal, lockScroll, alert: alertDialog, confirm: confirmDialog, prompt: promptDialog, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();

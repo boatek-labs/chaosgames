@@ -333,6 +333,8 @@
           <div class="field"><label for="upVer">Version</label><input id="upVer" name="version" placeholder="Current game version" required data-req="Enter the version number."><span class="err"></span></div></div>
           <div class="field"><label for="upCh">Build access</label><select id="upCh" name="channel"><option value="stable">Free download · public</option><option value="paid">Game store · private build</option><option value="beta">Approved beta testers only</option></select><small class="fine">Private store builds are required before enabling a price for a game.</small></div>
           <label class="drop"><input type="file" id="upFile" name="file"><span id="upName">Choose the build file (.exe, .zip, .apk, .AppImage…)</span></label>
+          <label class="drop drop--folder"><input type="file" id="upDir" webkitdirectory multiple><span id="upDirName">Or choose a whole game folder. It is zipped for you before upload.</span></label>
+          <progress id="zipProg" max="100" value="0" hidden style="width:100%"></progress>
           <div id="apkInfo" class="gd-ok" hidden></div>
           <progress id="upProg" max="100" value="0" hidden style="width:100%"></progress>
           <button class="btn btn--ink" type="submit">${icon('download')}Upload build</button><div class="msg" role="status"></div></form>
@@ -388,10 +390,31 @@
         form.elements.slug.value = hit.slug; form.elements.platform.value = hit.platform; form.elements.version.value = hit.version; form.elements.version.dataset.auto = 'false';
         C.setMsg(form, `Matched from the file name: ${site.games.find((g) => g.slug === hit.slug).title}, ${C.PLATFORM[hit.platform].label}, version ${hit.version}. Other platforms are not touched.`, 'ok');
       };
+      let folderPick = null; // { files: [{ file, path }], root, bytes } once a folder has been chosen
+      $('#upDir').addEventListener('change', (e) => {
+        const f = $('#upForm');
+        try {
+          const picked = window.FolderZip.listFolder(e.target.files);
+          if (!picked.files.length) { folderPick = null; return C.setMsg(f, 'That folder has no files in it.', 'err'); }
+          folderPick = picked; $('#upFile').value = ''; $('#upName').textContent = 'Choose the build file (.exe, .zip, .apk, .AppImage…)';
+          $('#upDirName').textContent = `${picked.root}: ${picked.files.length} files, ${C.fmtSize(picked.bytes)}${picked.skipped ? ` (${picked.skipped} system files left out)` : ''}`;
+          C.setMsg(f, 'Folder ready. It is packed into one .zip when you press Upload build.', 'ok');
+        } catch (err) { folderPick = null; C.setMsg(f, err.message, 'err'); }
+      });
+      $('#upFile').addEventListener('change', () => { if ($('#upFile').files[0]) { folderPick = null; $('#upDir').value = ''; $('#upDirName').textContent = 'Or choose a whole game folder. It is zipped for you before upload.'; } });
       $('#upForm').addEventListener('submit', async (e) => {
-        e.preventDefault(); const f = e.currentTarget; const file = $('#upFile').files[0];
+        e.preventDefault(); const f = e.currentTarget; let file = $('#upFile').files[0];
         if (!f.elements.version.value.trim()) return C.setErrors(f, { version: 'Enter the version number.' });
-        if (!file) return C.setMsg(f, 'Choose a file first.', 'err');
+        if (!file && !(folderPick && folderPick.files.length)) return C.setMsg(f, 'Choose a file or a game folder first.', 'err');
+        if (!file) { // a folder: pack it into one zip named after the game, version and platform
+          const zbar = $('#zipProg'); zbar.hidden = false; zbar.value = 0;
+          try {
+            C.setMsg(f, `Zipping ${folderPick.files.length} files…`);
+            const blob = await window.FolderZip.zipFolder(folderPick.files, (r) => { zbar.value = Math.round(r * 100); });
+            file = new File([blob], `${f.elements.slug.value}-${f.elements.version.value.trim()}-${f.elements.platform.value}.zip`, { type: 'application/zip' });
+          } catch (err) { zbar.hidden = true; return C.setMsg(f, err.message || 'Could not zip that folder.', 'err'); }
+          zbar.hidden = true;
+        }
         const bar = $('#upProg'); bar.hidden = false; bar.value = 0;
         try {
           const slug = f.elements.slug.value;

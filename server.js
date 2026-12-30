@@ -37,7 +37,7 @@ const db = createPool(DB_URL, { max: Number(process.env.DB_POOL) || 5 });
 const auth = createAuth(db);
 const mailer = createMailer(db);
 const { createExtras } = require('./lib/extras');
-const { storePublic, createOwnership } = require('./lib/store');
+const { storePublic, createOwnership, platformPaid, storeProblem } = require('./lib/store');
 const ownership = createOwnership(db);
 let extras = null; // created after helpers are defined (see bottom)
 
@@ -111,6 +111,8 @@ const invalidate = () => { cacheAt = 0; };
 const SEO = require('./lib/seo');
 const GD = require('./public/js/game-details.js');
 /** Builds named <slug>-<version>-<platform>.<ext> must agree with the game, platform and version chosen in the form. Other names still work. */
+/** A real zip starts with "PK" and a local-file (03 04) or empty-archive (05 06) signature. */
+const zipHeadOk = (b) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6));
 function checkBuildName(filename, slug, platform, version) {
   const hit = GD.matchBuildFilename(filename, [slug]); if (!hit) return;
   if (hit.mismatch) throw bad(hit.mismatch);
@@ -275,7 +277,7 @@ function gamePublic(g, owned = false) { // never expose private build locations 
   out.hasBeta = Boolean(g.betaBuilds && Object.keys(g.betaBuilds).length) || Boolean(g.betaOpen);
   out.builds = Object.fromEntries(Object.entries(g.builds || {}).map(([platform, build]) => {
     const safe = { ...build };
-    if (safe.access === 'private' || g.store?.enabled) {
+    if (safe.access === 'private' || platformPaid(g.store, platform)) {
       delete safe.url; delete safe.pathname; delete safe.mirrors;
     }
     delete safe.publicRevokedAt;
@@ -658,17 +660,17 @@ async function serveBuild(req, res, slug, platform, { beta = false, mirror = nul
       [slug, platform, b.version || g.currentVersion, countryOf(req)]);
     invalidate();
   };
-  if (g.store?.enabled && b.access !== 'private') return refuse(503, 'This paid build has not been moved to private storage yet. Contact the studio.');
+  if (platformPaid(g.store, platform) && b.access !== 'private') return refuse(503, 'This paid build has not been moved to private storage yet. Contact the studio.');
   if (b.access === 'private') {
     if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !b.pathname) return refuse(503, 'Private game storage is not configured yet. Please contact the studio.');
     try {
       const { issueSignedToken, presignUrl } = await import('@vercel/blob');
       const delegation = await issueSignedToken({
         token: process.env.PAID_BLOB_READ_WRITE_TOKEN, pathname: b.pathname, operations: ['get'],
-        validUntil: Date.now() + 65 * 60_000,
+        validUntil: Date.now() + 20 * 60_000,
       });
       const { presignedUrl } = await presignUrl(delegation, {
-        operation: 'get', pathname: b.pathname, access: 'private', validUntil: Date.now() + 60 * 60_000,
+        operation: 'get', pathname: b.pathname, access: 'private', validUntil: Date.now() + 15 * 60_000,
       });
       await log();
       res.writeHead(302, { Location: presignedUrl, 'Cache-Control': 'private, no-store' });
@@ -745,8 +747,9 @@ async function api(req, res, url) {
         const response = await fetch(blob.url);
         if (!response.ok || !response.body) throw new Error('Could not verify uploaded build');
         const hash = crypto.createHash('sha256');
-        let measuredSize = 0;
-        for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
+        let measuredSize = 0; let head = Buffer.alloc(0);
+        for await (const chunk of response.body) { if (head.length < 4) head = Buffer.concat([head, chunk]).subarray(0, 4); hash.update(chunk); measuredSize += chunk.length; }
+        if (/\.zip$/i.test(meta.filename || '') && !zipHeadOk(head)) { await import('@vercel/blob').then(({ del }) => del(blob.url)).catch(() => {}); throw new Error('The uploaded .zip is not a valid zip file'); }
         const key = meta.channel === 'beta' ? 'betaBuilds' : 'builds';
         g[key] = g[key] || {};
         g[key][meta.platform] = {
@@ -847,8 +850,9 @@ async function api(req, res, url) {
         });
         const response = await fetch(presignedUrl);
         if (!response.ok || !response.body) throw new Error('Could not verify uploaded private build');
-        const hash = crypto.createHash('sha256'); let measuredSize = 0;
-        for await (const chunk of response.body) { hash.update(chunk); measuredSize += chunk.length; }
+        const hash = crypto.createHash('sha256'); let measuredSize = 0; let head = Buffer.alloc(0);
+        for await (const chunk of response.body) { if (head.length < 4) head = Buffer.concat([head, chunk]).subarray(0, 4); hash.update(chunk); measuredSize += chunk.length; }
+        if (/\.zip$/i.test(filename) && !zipHeadOk(head)) throw new Error('The uploaded .zip is not a valid zip file');
         const previous = g.builds?.[platform];
         if (previous?.mirrors?.length) {
           throw new Error('This platform still has public mirror links. Delete those files from their hosting providers and remove every mirror entry before uploading a private store build.');
@@ -911,11 +915,23 @@ async function api(req, res, url) {
   if (m === 'GET' && seg[0] === 'download' && seg[1] && seg[2]) {
     const g = await rawGame(seg[1]);
     if (g && !isLive(g) && !(await extras.staff(req))) return send(res, 404, { error: 'Unknown game' });
-    if (g?.store?.enabled) {
+    if (g && platformPaid(g.store, seg[2])) {
       const u = await auth.load(req);
       if (!u) return send(res, 401, { error: 'Sign in to download your purchased game.' });
       if (!u.email_verified_at) return send(res, 403, { error: 'Verify your email address before downloading.' });
       if (!(await ownership.owns(u.id, g.slug))) return send(res, 402, { error: 'Purchase this game to unlock its downloads.' });
+      // Sharing guard: a purchase is for one person. Many downloads, or downloads from many different networks, in a day are held for a human to look at.
+      const first = !req.headers.range || /^bytes=0-/.test(req.headers.range);
+      if (first) {
+        const ipHash = crypto.createHash('sha256').update(`dl:${SALT || 'cg'}:${ipOf(req)}`).digest('hex').slice(0, 16);
+        const { rows: [use] } = await db.query("select count(*)::int n, count(distinct ip_hash)::int places from paid_download_log where user_id=$1 and slug=$2 and at > now() - interval '24 hours'", [u.id, g.slug]);
+        if (use.n >= 20 || use.places >= 6) {
+          await extras.countDownloadEvent(g.slug, 'n/a', seg[2], 'dl_refused').catch(() => {});
+          return send(res, 429, { error: 'This account has downloaded this game many times today. Try again tomorrow, or contact support if you need help.' });
+        }
+        if (Math.random() < 0.02) await db.query("delete from paid_download_log where at < now() - interval '90 days'").catch(() => {});
+        await db.query('insert into paid_download_log (user_id, slug, platform, version, ip_hash, country) values ($1,$2,$3,$4,$5,$6)', [u.id, g.slug, seg[2], g.builds?.[seg[2]]?.version || g.currentVersion || null, ipHash, countryOf(req)]);
+      }
     }
     return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
   }
@@ -1403,10 +1419,7 @@ async function admin(req, res, url, m, seg, ok) {
     if (next.store?.enabled) {
       if (!require('./lib/integrations').paystackReady()) throw bad('Connect Paystack before enabling paid downloads.');
       if (!process.env.PAID_BLOB_READ_WRITE_TOKEN || !process.env.PAID_BLOB_WEBHOOK_PUBLIC_KEY) throw bad('Connect a Private Blob store using the PAID_BLOB environment prefix before enabling paid downloads.');
-      const available = Object.values(next.builds || {}).filter((build) => build?.status === 'available');
-      if (!available.length) throw bad('Upload at least one private store build before enabling paid downloads.');
-      if (available.some((build) => build.access !== 'private' || !build.pathname)) throw bad('Every available stable build must be uploaded with “Store build (private)” before this game can be sold.');
-      if (available.some((build) => build.publicRevokedAt && Date.now() - Date.parse(build.publicRevokedAt) < 65_000)) throw bad('A previous public download link was just revoked. Wait at least one minute for the CDN cache to clear before enabling paid downloads.');
+      const problem = storeProblem(next.store, next.builds); if (problem) throw bad(problem);
     }
     await putContent('game', slug, next, prev ? null : 99);
     let launch = null;

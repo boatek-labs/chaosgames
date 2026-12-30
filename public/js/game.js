@@ -51,7 +51,7 @@
   }
   const storeMoney = (value) => new Intl.NumberFormat('en-GH', { style: 'currency', currency: 'GHS' }).format(Number(value) || 0);
   function heroActions() {
-    const on = C.state.wishlist.has(g.slug); const can = C.playable(g); const paid = Boolean(g.store?.enabled);
+    const on = C.state.wishlist.has(g.slug); const can = C.playable(g); const paid = Boolean(g.store?.enabled) && (!C.OS || !g.builds?.[C.OS] || C.isPaid(g, C.OS));
     const primary = paid
       ? (g.owned ? `<a class="btn btn--grad" href="#get">${icon('download')}Download your game</a>`
         : `<a class="btn btn--grad" href="#get">${icon('shopping-bag')}Buy for ${storeMoney(g.store.price)}</a>`)
@@ -259,18 +259,22 @@
   const stateOf = (b) => !b ? 'none' : b.status === 'available' ? 'available' : b.status === 'beta' ? 'beta' : b.status === 'coming-soon' ? 'soon' : 'planned';
   function downloads() {
     const plats = Object.keys(g.builds || {});
-    const paid = Boolean(g.store?.enabled); const locked = paid && !g.owned;
+    const paid = Boolean(g.store?.enabled);
+    const lockedOn = (p) => C.isPaid(g, p) && !g.owned; // only the platforms you charge for are locked
     const price = paid ? storeMoney(g.store.price) : '';
+    const paidNames = paid ? plats.filter((p) => C.isPaid(g, p)).map((p) => C.PLATFORM[p]?.label || p) : [];
+    const freeNames = paid ? plats.filter((p) => !C.isPaid(g, p) && g.builds[p]?.status === 'available').map((p) => C.PLATFORM[p]?.label || p) : [];
     const st = g.store || {};
     const save = st.compareAt && st.compareAt > st.price ? Math.round((1 - st.price / st.compareAt) * 100) : 0;
     const storePanel = paid ? `<section class="store-offer" aria-label="Game purchase">
       <div class="store-offer__top"><div>${st.onSale && !g.owned ? `<span class="store-offer__badge">${icon('spark')}Sale${save ? ` · ${save}% off` : ''}${st.saleEndsAt ? ` · ends in <span class="store-offer__timer" data-sale-end="${esc(st.saleEndsAt)}"></span>` : ''}</span><br>` : ''}
-          <span class="eyebrow">CHAOS GAMES STORE · ONE-TIME PURCHASE</span><h3>${g.owned ? 'In your library' : 'Get the full game'}</h3></div>
+          <span class="eyebrow">CHAOS GAMES STORE · ONE-TIME PURCHASE</span><h3>${g.owned ? 'In your library' : freeNames.length ? `Get the ${esc(paidNames.join(' / '))} version` : 'Get the full game'}</h3></div>
         ${g.owned ? '' : `<div class="store-offer__price">${st.compareAt ? `<del>${storeMoney(st.compareAt)}</del>` : ''}<strong data-store-total>${price}</strong></div>`}</div>
+      ${freeNames.length && !g.owned ? `<p class="fine">${esc(freeNames.join(' and '))} ${freeNames.length > 1 ? 'are' : 'is'} free to download.</p>` : ''}
       ${st.summary ? `<p>${esc(st.summary)}</p>` : '<p>Purchase once and keep this game linked to your Chaos Games account.</p>'}
       ${st.features?.length ? `<ul class="store-offer__features">${st.features.map((item) => `<li>${icon('check')}<span>${esc(item)}</span></li>`).join('')}</ul>` : ''}
       <div class="store-offer__foot">${g.owned
-        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>Every available platform is unlocked on this account.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`
+        ? `<span class="status status--ok">${icon('check')}Purchased</span><small>${paidNames.length ? esc(paidNames.join(' and ')) + ' unlocked' : 'Every available platform is unlocked'} on this account.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`
         : `<button class="btn btn--grad" type="button" data-buy-game>${icon('shopping-bag')}Buy game · <span data-store-total>${price}</span></button><small>Secure checkout with Mobile Money or card.${st.includesUpdates ? ' Future stable updates are included.' : ''}</small>`}</div>
       ${g.owned ? '' : `<details class="store-offer__promo"><summary>Have a promo code?</summary><form data-promo-form novalidate><input name="code" maxlength="30" placeholder="PROMO CODE" aria-label="Promo code" autocomplete="off"><button class="btn btn--line on-dark btn--sm" type="submit">Apply</button><div class="msg" role="status"></div></form></details>
         <ul class="store-offer__trust"><li>${icon('lock')}Payments by Paystack</li><li>${icon('check')}Unlocks instantly after payment</li><li>${icon('download')}Re-download on any device</li></ul>`}
@@ -285,11 +289,11 @@
       const b = g.builds[p]; const st = stateOf(b); const label = C.PLATFORM[p]?.label || p; const mine = p === C.OS;
       const live = Boolean(b) && (st === 'available' || st === 'beta');
       const bits = [b?.filename || C.PLATFORM[p]?.fmt, b?.version && C.verLabel(b.version), b?.size && C.fmtSize(b.size), b?.uploadedAt && 'Updated ' + C.fmtDate(b.uploadedAt)].filter(Boolean).join(' · ');
-      return `<div class="dl-state ${mine ? 'is-mine' : ''} ${paid && g.owned ? 'is-unlocked' : ''}" style="margin-bottom:10px"><div class="dl-state__row">
+      return `<div class="dl-state ${mine ? 'is-mine' : ''} ${C.isPaid(g, p) && g.owned ? 'is-unlocked' : ''}" style="margin-bottom:10px"><div class="dl-state__row">
           <span class="detect__ic">${icon(p)}</span>
           <div class="dl-state__info"><b>${esc(label)}${st === 'beta' ? ' (beta)' : ''} ${mine ? '<span class="mine-tag">Your device</span>' : ''}</b>
             <small>${!b ? `No ${esc(label)} build has been published for this game.` : live ? esc(bits) : st === 'soon' ? 'Coming soon. This build is being prepared.' : 'Planned. On the roadmap, no date yet.'}</small></div>
-          ${!b ? `<span class="status status--muted">Not available</span>` : live ? (locked ? `<span class="status status--warn">Purchase required</span>` : `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`)
+          ${!b ? `<span class="status status--muted">Not available</span>` : live ? (lockedOn(p) ? `<span class="status status--warn">Purchase required</span>` : `<a class="btn btn--grad" href="/api/download/${esc(g.slug)}/${p}" ${b.url ? 'target="_blank" rel="noopener"' : 'download'}>${icon('download')}Download</a>`)
             : `<span class="status status--muted">${st === 'soon' ? 'Soon' : 'Planned'}</span>`}</div>
         ${live && b.mirrors?.length ? `<p class="fine mirrors">${C.t('Also on')}: ${b.mirrors.map((m) => `<a href="/api/download/${esc(g.slug)}/${p}?mirror=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">${esc(m.name)}</a>`).join(' · ')}</p>` : ''}
         ${p === 'android' && live ? '<p class="fine" style="margin-top:8px">Android may ask you to allow installs from your browser the first time. That’s normal for games not installed through a store.</p>' : ''}
