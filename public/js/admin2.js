@@ -329,19 +329,6 @@
             <div class="filters"><button class="btn btn--ink" type="submit">Save store settings</button><span class="msg" id="gsMsg" role="status"></span></div>
             <small class="fine">${available.length} available stable build(s) detected. ${available.filter((b) => b.access === 'private').length} are in private storage.</small>
           </form>
-          <div class="item">
-            <b>Before switching paid downloads on</b>
-            <p class="fine">Paid files must be private. Public Blob URLs and external mirrors can be shared outside checkout, so revoke them before selling a game.</p>
-            <ol style="margin:0;padding-left:20px;font-size:.9rem">
-              <li>Create a separate <b>Private</b> Blob store in this Vercel project's Storage section.</li>
-              <li>Set its custom environment prefix to <code>PAID_BLOB</code> and add a read-write token.</li>
-              <li>Enable signed upload callbacks and add that store's webhook public key as <code>PAID_BLOB_WEBHOOK_PUBLIC_KEY</code>.</li>
-              <li>Delete external mirror files at their hosting providers; removing a mirror entry from this site alone does not revoke an old link.</li>
-              <li>Upload each stable platform again using <b>Game store · private build</b> in Releases. Previous public Blob files are revoked and the site enforces a one-minute CDN-clearance period.</li>
-              <li>Connect Paystack and only then enable the price here.</li>
-            </ol>
-            <p class="fine">Existing public builds remain free until you replace them with private store builds. Only the builds you tick under <b>Charge for these builds</b> must be private; the others stay public and free. Private builds can also be used for free downloads while the store toggle is off.</p>
-          </div>
         </div>
         <div class="item">
           <div class="item__top"><b>Recent game purchases</b><span class="fine">Latest 100 transactions</span></div>
