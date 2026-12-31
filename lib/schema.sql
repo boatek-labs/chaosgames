@@ -205,7 +205,7 @@ create table if not exists game_purchases (
   slug        text not null,
   amount      bigint not null check (amount >= 100),
   currency    text not null default 'GHS',
-  status      text not null default 'pending', -- pending | success | failed | abandoned
+  status      text not null default 'pending', -- pending | success | failed | abandoned | review (paid a different amount) | refunded
   channel     text,
   created_at  timestamptz not null default now(),
   paid_at     timestamptz

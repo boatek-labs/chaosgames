@@ -69,7 +69,7 @@ Every marketing email has a one-click unsubscribe (RFC 8058 `List-Unsubscribe` h
 |---|---|---|
 | AI newsletter composer and release-notes helper | `OPENROUTER_KEYS` (and optionally `OPENROUTER_MODELS`) | Rotates across free models and keys; free tiers allow 20 requests/min and 50/day (1,000/day after buying $10 of credit). Free model ids change, so check openrouter.ai/models?q=free |
 | Sending email (codes, newsletters, invites, beta approvals) | SMTP settings (see Email above) | Without SMTP, emails are held and sign-in codes print in the server console |
-| Donations | `PAYSTACK_SECRET_KEY`, and the webhook `https://YOUR-SITE/api/paystack/webhook` set in the Paystack dashboard | Amounts are in Ghana cedis (GHS). Mobile Money availability depends on your Paystack account |
+| Payments (donations and game purchases) | `PAYSTACK_SECRET_KEY` (only the secret key is used). The webhook `https://YOUR-SITE/api/paystack/webhook` is optional: payments are also confirmed when the buyer returns and when they open their library. Paid game builds also need `PAID_BLOB_READ_WRITE_TOKEN` and `PAID_BLOB_WEBHOOK_PUBLIC_KEY` from a private Blob store | Amounts are in Ghana cedis (GHS). Mobile Money availability depends on your Paystack account |
 | Discord posts | A webhook link pasted in dashboard → Integrations | Posts releases, devlogs and launches |
 | Leaderboards | A key per game from dashboard → Leaderboards | Signing rules in docs/GAME-INTEGRATION.md |
 | Collaborators | Dashboard → Collaborators → invite by email | They only see the tabs and games you allow |

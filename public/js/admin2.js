@@ -299,7 +299,7 @@
           ${stat('Purchases', Number(data.summary.sales || 0).toLocaleString(), 'Successful checkouts')}
           ${stat('Buyers', Number(data.summary.buyers || 0).toLocaleString(), 'Accounts with a purchase')}
         </div>
-        <div class="ad-row" style="gap:10px;flex-wrap:wrap;margin:6px 0 16px">${dot(data.paystackReady, 'Paystack')}${dot(data.privateBlobReady, 'Private game storage')}</div>
+        <div class="ad-row" style="gap:10px;flex-wrap:wrap;margin:6px 0 16px">${dot(data.paystackReady, data.paystackMode === 'test' ? 'Paystack (TEST keys, no real money)' : data.paystackMode === 'live' ? 'Paystack (live)' : 'Paystack')}${dot(data.privateBlobReady, 'Private game storage')}</div>
         <div class="two">
           <form class="item form" id="gsForm" novalidate>
             <b>Game pricing</b>
@@ -346,7 +346,7 @@
         <div class="item">
           <div class="item__top"><b>Recent game purchases</b><span class="fine">Latest 100 transactions</span></div>
           ${data.rows.length ? `<div class="hwrap"><table class="tbl"><thead><tr><th>When</th><th>Buyer</th><th>Game</th><th>Amount</th><th>Status</th><th>Reference</th><th></th></tr></thead><tbody>
-            ${data.rows.map((r) => `<tr><td>${when(r.paid_at || r.created_at)}</td><td>${esc(r.name || r.email)}<small style="display:block">${esc(r.email)}</small></td><td>${esc(gname(r.slug))}</td><td>${money(r.amount)}</td><td><span class="status status--${r.status === 'success' ? 'ok' : r.status === 'pending' ? 'warn' : 'muted'}">${esc(r.status)}</span></td><td>${esc(r.reference)}</td><td>${r.status === 'success' ? `<button class="btn btn--outline btn--sm" data-refund="${esc(r.reference)}">Refund</button>` : ''}</td></tr>`).join('')}
+            ${data.rows.map((r) => `<tr><td>${when(r.paid_at || r.created_at)}</td><td>${esc(r.name || r.email)}<small style="display:block">${esc(r.email)}</small></td><td>${esc(gname(r.slug))}</td><td>${money(r.amount)}</td><td><span class="status status--${r.status === 'success' ? 'ok' : r.status === 'pending' || r.status === 'review' ? 'warn' : 'muted'}">${esc(r.status === 'review' ? 'review: wrong amount paid' : r.status)}</span></td><td>${esc(r.reference)}</td><td>${r.status === 'success' ? `<button class="btn btn--outline btn--sm" data-refund="${esc(r.reference)}">Refund</button>` : ''}</td></tr>`).join('')}
           </tbody></table></div>` : '<p class="muted">No game purchases yet. Successful payments will appear here.</p>'}
         </div>
         ${ledgerHtml()}
