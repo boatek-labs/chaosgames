@@ -5,7 +5,7 @@
    Everything is scoped to those sections. Surfaces are solid;
    the only fades are dark ones that keep text readable on art.
    ========================================================== */
-#games, #downloads, .gp { --go: #6b48f2; --gs: #1a1a25; --gs-mine: #231d42; --f-game: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif; }
+#games, #downloads, .gp { --go: #6b48f2; --gs: #1a1a25; --gs-mine: #282836; --f-game: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif; }
 
 /* ---------- shared: solid action buttons ---------- */
 #games .btn, #downloads .btn, .gp-hero .btn, #get .btn { border-radius: 12px; }
