@@ -305,6 +305,8 @@
     });
   }
   let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => paintArt(), 250); });
+  // Each game's own accent colour (the middle of its saved palette) tints its cards and page; violet when none is set.
+  const tint = (g) => { const c = String(g.palette?.[1] || ''); return /^#[0-9a-f]{6}$/i.test(c) ? `--gt:${c}` : ''; };
   const statusPill = (g) => `<span class="status status--${STATUS[g.status]?.cls || 'muted'}">${STATUS[g.status]?.label || esc(g.status)}</span>`;
   const platIcons = (g) => Object.entries(g.builds || {}).map(([p, b]) =>
     `<span class="pi ${b.status === 'available' ? 'is-on' : ''}" title="${PLATFORM[p]?.label || p}: ${BUILD[b.status] || b.status}" aria-label="${PLATFORM[p]?.label || p}: ${BUILD[b.status] || b.status}">${icon(p)}</span>`).join('');
@@ -820,7 +822,7 @@
   const referralCode = new URLSearchParams(location.search).get('ref');
   if (referralCode && /^[a-f0-9]{12}$/i.test(referralCode)) fetch('/api/referrals/visit?code=' + encodeURIComponent(referralCode), { credentials: 'same-origin' }).catch(() => {});
 
-  window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, statusPill, platIcons, heartBtn,
+  window.Chaos = { lite, $, $$, esc, icon, store, api, state, ready, refreshSession, announceSessionChange, on: (fn) => listeners.add(fn), emit, toast, cover, paintArt, tint, statusPill, platIcons, heartBtn,
     isPaid, PLATFORM, STATUS, BUILD, playable, isDate, fmtDate, fmtSize, fmtNum, verLabel, get OS() { return OS; }, platformReady, openModal, closeModal, lockScroll, alert: alertDialog, confirm: confirmDialog, prompt: promptDialog, wireForm, setErrors, setMsg,
     enhanceScrollers, observeReveal, toggleWish, refreshHearts, renderAccountChip, updateWishBadge, openSearch, avatar, t, lang: () => lang, translate: translateTree, consent, openConsentPrefs };
 })();

@@ -47,6 +47,7 @@
 
   /* ---------- hero ---------- */
   function hero() {
+    $('#main').style.cssText = C.tint(g);
     $('#gpArt').innerHTML = C.cover(g, '', 'hero');
     $('#gpTitle').innerHTML = esc(g.title) + (g.codename ? ' <small style="display:block;font-size:.9rem;letter-spacing:.1em;color:var(--text-d2);margin-top:10px">Working title</small>' : '');
     $('#gpTag').textContent = g.tagline || '';
@@ -156,6 +157,7 @@
   function gallery() {
     media = [...(g.trailer && ytId(g.trailer) ? [{ type: 'youtube', id: ytId(g.trailer), caption: `${g.title} trailer` }] : []), ...(g.media || [])];
     const box = $('#gpMedia');
+    rail();
     if (!media.length) {
       box.innerHTML = `<div class="soon-media">${[0, 1, 2].map((i) => `<div class="art">${C.cover(g, '', 's' + i)}</div>`).join('')}</div>
         <p class="fine soon-note" style="color:var(--text-d2)">Screenshots and a trailer are on the way. Wishlist ${esc(g.title)} to see them first.</p>`;
@@ -177,12 +179,20 @@
     row.addEventListener('scroll', edges, { passive: true }); addEventListener('resize', edges); edges();
     box.addEventListener('click', (e) => {
       const n = e.target.closest('[data-shots]'); if (n) {
-        const shots = $$('.shot', row); const current = Math.max(0, shots.findIndex((shot) => shot.classList.contains('is-active')));
-        const next = shots[Math.max(0, Math.min(shots.length - 1, current + Number(n.dataset.shots)))];
-        next?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); return;
+        row.scrollBy({ left: Number(n.dataset.shots) * row.clientWidth * .8, behavior: 'smooth' }); return;
       }
       const t = e.target.closest('.shot'); if (t) openLb(+t.dataset.i, t, media[+t.dataset.i]?.type === 'youtube');
     });
+  }
+
+  // Three previews at the foot of the hero (large screens); each opens the viewer.
+  function rail() {
+    const box = $('#gpRail'); const start = media[0]?.type === 'youtube' ? 0 : 1;
+    const pick = media.map((m, i) => i).filter((i) => i === start || i > start + (start ? 0 : 1)).slice(0, 3);
+    box.hidden = pick.length < 3; if (box.hidden) return;
+    box.innerHTML = pick.map((i, k) => { const m = media[i]; const left = k === 2 ? media.length - 3 : 0;
+      return `<button type="button" data-rail="${i}" aria-label="${esc(m.type === 'image' ? `Open screenshot ${i + 1}` : m.type === 'youtube' ? 'Play trailer' : 'Play video')}">${m.type === 'video' && !m.poster ? '' : `<img src="${esc(thumbOf(m))}" alt="" decoding="async">`}${m.type !== 'image' ? `<span class="shot__play" aria-hidden="true">${icon('play')}</span>` : left ? `<span class="gp-rail__more" aria-hidden="true">+${left}</span>` : ''}</button>`; }).join('');
+    box.onclick = (e) => { const b = e.target.closest('[data-rail]'); if (b) openLb(+b.dataset.rail, b, media[+b.dataset.rail].type === 'youtube'); };
   }
 
   /* ---------- viewer: every picture and video, swipe/arrow keys, thumbnails, zoom, swipe down to close ---------- */
@@ -491,6 +501,7 @@
     const controls = Object.entries(g.controls || {}).filter(([, v]) => (v || []).length);
     const steps = g.installation || []; const issues = g.knownIssues || [];
     const cap = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+    $('#gpPlay').classList.toggle('is-empty', !steps.length && !controls.length && !issues.length);
     $('#gpPlay').innerHTML = `
       <section class="gpi gpi--install" aria-labelledby="pi-i"><h3 id="pi-i">How to install</h3>${steps.length ? `<ol class="gpi-steps">${steps.map((x) => `<li><span>${esc(x)}</span></li>`).join('')}</ol>` : none}</section>
       <section class="gpi gpi--controls" aria-labelledby="pi-c"><h3 id="pi-c">Controls</h3>${controls.length ? `<ul class="gpi-ctl">${controls.map(([k, v]) => `<li><span class="gpi-ctl__k">${esc(cap(k))}</span><span class="gpi-ctl__v">${v.map((x) => esc(x)).join('<br>')}</span></li>`).join('')}</ul>` : none}</section>

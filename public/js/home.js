@@ -105,22 +105,31 @@
     // Featured games first, then the rest of the live games, so the spotlight rotates through the whole library.
     const list = [...s.games.filter((x) => x.featured), ...s.games.filter((x) => !x.featured)].slice(0, 6); if (!list.length) return;
     const box = $('#spotlight'); clearInterval(spotTimer); spotIdx = Math.min(spotIdx, list.length - 1);
+    const shots = (g) => { // two extra screenshots; the first one is usually the cover again
+      const all = (g.media || []).filter((m) => m.type === 'image' && m.src && m.src !== g.cover); const pick = all.length > 2 ? all.slice(1, 3) : all.slice(0, 2);
+      return pick.length ? `<div class="spotlight__shots">${pick.map((m, i) => `<a href="/games/${esc(g.slug)}#media" aria-label="${esc(g.title)} screenshot ${i + 1}"><img src="${esc(m.src)}" alt="" loading="lazy" decoding="async"></a>`).join('')}</div>` : '';
+    };
     const slide = (g) => `
       <a class="art spotlight__art" href="/games/${esc(g.slug)}" aria-label="${esc(g.title)} details">${C.cover(g)}</a>
       <div class="spotlight__body">
         <div class="spotlight__meta">${C.statusPill(g)}<span class="ver">${C.verLabel(g.currentVersion)}</span>${(g.genre || []).slice(0, 3).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>
         <h3>${esc(g.title)}</h3>
         <p class="spotlight__tag">${esc(g.tagline)}</p>
-        <p class="muted">${esc(g.description)}</p>
-        ${g.characters ? `<div class="chars">${g.characters.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>` : ''}
         <div class="spotlight__actions">
           <a class="btn btn--grad" href="/games/${esc(g.slug)}#get">${icon('download')}Get ${esc(g.title)}</a>
           <a class="btn btn--line" href="/games/${esc(g.slug)}">Details &amp; updates</a>
           ${C.heartBtn(g)}
         </div>
         <div class="platrow">${C.platIcons(g)}</div>
-      </div>`;
-    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); C.paintArt(st); };
+      </div>
+      <aside class="spotlight__side">
+        <div class="spotlight__card">
+          <p>${esc(g.description)}</p>
+          ${g.characters?.length ? `<div class="chars">${g.characters.map((c) => `<div class="char"><b>${esc(c.name)}</b><small>${esc(c.trait)}</small></div>`).join('')}</div>` : ''}
+        </div>
+        ${shots(g)}
+      </aside>`;
+    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); box.style.cssText = C.tint(list[spotIdx]); C.paintArt(st); };
     box.innerHTML = '<div class="spot-stage" aria-live="polite"></div>';
     const go = (i, fade = true) => { spotIdx = (i + list.length) % list.length; const st = $('.spot-stage', box); if (fade && !matchMedia('(prefers-reduced-motion: reduce)').matches) { st.classList.add('is-out'); setTimeout(() => { paint(); st.classList.remove('is-out'); }, 180); } else paint(); restart(); };
     const restart = () => { clearInterval(spotTimer); if (list.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; spotTimer = setInterval(() => { if (!spotPaused && !document.hidden) go(spotIdx + 1); }, 7000); };
@@ -133,7 +142,7 @@
   function renderGames(s) {
     const list = s.games.filter((g) => filter === 'all' ? true : filter === 'playable' ? C.playable(g) : filter === 'dev' ? !C.playable(g) : g.builds?.[filter]);
     $('#gameGrid').innerHTML = list.map((g) => `
-      <article class="gcard reveal">
+      <article class="gcard reveal" style="${C.tint(g)}">
         <a href="/games/${esc(g.slug)}" class="art gcard__art" aria-label="${esc(g.title)}: ${esc(C.STATUS[g.status]?.label || '')}">${C.cover(g)}
           <span class="gcard__over">${(g.genre || []).length ? `<span class="ctags">${g.genre.slice(0, 2).map((x) => `<span class="ctag">${esc(x)}</span>`).join('')}</span>` : ''}<span class="gcard__title">${esc(g.title)}${g.codename ? '<small>Working title</small>' : ''}</span><span class="gcard__tagline">${esc(g.tagline)}</span></span></a>
         <div class="gcard__top on-art">${C.statusPill(g)}${C.heartBtn(g)}</div>
@@ -165,8 +174,9 @@
       // clearly instead of silently offering a different operating system.
       const tabPlats = C.OS ? [C.OS, ...plats.filter((p) => p !== C.OS)] : plats;
       const pick = C.OS || plats[0];
-      return `<article class="dlc reveal" data-game="${esc(g.slug)}">
-        <div class="dlc__head"><a href="/games/${esc(g.slug)}" class="art art--clean dlc__thumb" tabindex="-1" aria-hidden="true">${C.cover(g)}</a>
+      return `<article class="dlc reveal" data-game="${esc(g.slug)}" style="${C.tint(g)}">
+        <a href="/games/${esc(g.slug)}" class="art art--clean dlc__poster" tabindex="-1" aria-hidden="true">${C.cover(g)}</a>
+        <div class="dlc__head">
           <div style="min-width:0"><b>${esc(g.title)}</b><div class="meta">${C.statusPill(g)}<span class="ver">${esc(C.verLabel(g.currentVersion))}</span>${g.store?.enabled ? '<span class="dl-store-pill">Paid</span>' : ''}</div></div>
           <a class="iconbtn go" href="/games/${esc(g.slug)}" aria-label="${esc(g.title)} page">${icon('arrow')}</a></div>
         <div class="hwrap on-dark" style="--fade: var(--ink-3)"><div class="dl-tabs" role="tablist" aria-label="${esc(g.title)} platforms">

@@ -11,8 +11,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Michroma&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/game-theme.css">
 </head>
 <body class="gp-body">
 <a class="skip" href="#main">Skip to content</a>
@@ -27,6 +28,7 @@
       <h1 id="gpTitle">Loading…</h1>
       <p class="gp-hero__tag" id="gpTag"></p>
       <div class="actions" id="gpActions"></div>
+      <div class="gp-rail" id="gpRail" hidden></div>
     </div>
   </section>
 
@@ -40,11 +42,13 @@
     <section class="section" id="about" aria-labelledby="h-about">
       <h2 id="h-about">About the game</h2>
       <div class="about">
-        <div class="about__text" id="gpAbout"></div>
-        <div class="about__side">
-          <div class="kv" id="gpKv"></div>
+        <div class="about__main">
+          <div class="about__text" id="gpAbout"></div>
           <h3 class="about__h">Features</h3>
           <ul class="ticks" id="gpFeatures"></ul>
+        </div>
+        <div class="about__side">
+          <div class="kv" id="gpKv"></div>
         </div>
       </div>
     </section>
