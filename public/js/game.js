@@ -57,7 +57,6 @@
 
   /* ---------- hero ---------- */
   function hero() {
-    $('#main').style.cssText = C.tint(g);
     $('#gpArt').innerHTML = C.cover(g, '', 'hero');
     $('#gpTitle').innerHTML = esc(g.title) + (g.codename ? ' <small style="display:block;font-size:.9rem;letter-spacing:.1em;color:var(--text-d2);margin-top:10px">Working title</small>' : '');
     $('#gpTag').textContent = g.tagline || '';

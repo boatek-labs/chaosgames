@@ -377,12 +377,8 @@ const platformName = (k) => ({ android: 'Android', windows: 'Windows', linux: 'L
 const statusName = (k) => ({ released: 'Out now', 'early-access': 'Early access', beta: 'beta', available: 'available', 'coming-soon': 'coming soon', 'in-development': 'In development', announced: 'Announced', planned: 'planned' })[k] || k;
 function homeGameDirectory(s) {
   return (s.games || []).filter(isLive).map((g) => {
-    const palette = Array.isArray(g.palette) ? g.palette.slice(0, 3) : [];
-    const background = palette.length
-      ? 'background:linear-gradient(135deg,' + palette.map((x) => /^[#(),.%\w -]+$/.test(String(x)) ? x : '#171722').join(',') + ')'
-      : 'background:linear-gradient(135deg,#171722,#29243a)';
     const platforms = Object.entries(g.builds || {}).filter(([, b]) => b?.status === 'available').map(([k]) => platformName(k)).join(' · ');
-    return '<article class="gcard reveal"><a href="/games/' + encodeURIComponent(g.slug) + '" class="art gcard__art" aria-label="' + esc(g.title) + ' game details" style="' + background + '">' +
+    return '<article class="gcard reveal"><a href="/games/' + encodeURIComponent(g.slug) + '" class="art gcard__art" aria-label="' + esc(g.title) + ' game details">' +
       '<span class="gcard__over"><span class="gcard__title">' + esc(g.title) + (g.codename ? '<small>Working title</small>' : '') + '</span><span class="gcard__tagline">' + esc(g.tagline || '') + '</span></span></a>' +
       '<div class="gcard__foot"><span class="fine">' + esc((g.genre || []).join(' · ')) + (platforms ? ' · ' + esc(platforms) : '') + '</span><span class="ver">' + esc(g.currentVersion || '') + '</span></div>' +
       '<p class="fine">' + esc(g.description || '') + '</p></article>';

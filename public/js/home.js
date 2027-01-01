@@ -129,7 +129,7 @@
         </div>
         ${shots(g)}
       </aside>`;
-    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); box.style.cssText = C.tint(list[spotIdx]); C.paintArt(st); };
+    const paint = () => { const st = $('.spot-stage', box); st.innerHTML = slide(list[spotIdx]); C.paintArt(st); };
     box.innerHTML = '<div class="spot-stage" aria-live="polite"></div>';
     const go = (i, fade = true) => { spotIdx = (i + list.length) % list.length; const st = $('.spot-stage', box); if (fade && !matchMedia('(prefers-reduced-motion: reduce)').matches) { st.classList.add('is-out'); setTimeout(() => { paint(); st.classList.remove('is-out'); }, 180); } else paint(); restart(); };
     const restart = () => { clearInterval(spotTimer); if (list.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; spotTimer = setInterval(() => { if (!spotPaused && !document.hidden) go(spotIdx + 1); }, 7000); };
@@ -142,7 +142,7 @@
   function renderGames(s) {
     const list = s.games.filter((g) => filter === 'all' ? true : filter === 'playable' ? C.playable(g) : filter === 'dev' ? !C.playable(g) : g.builds?.[filter]);
     $('#gameGrid').innerHTML = list.map((g) => `
-      <article class="gcard reveal" style="${C.tint(g)}">
+      <article class="gcard reveal">
         <a href="/games/${esc(g.slug)}" class="art gcard__art" aria-label="${esc(g.title)}: ${esc(C.STATUS[g.status]?.label || '')}">${C.cover(g)}
           <span class="gcard__over">${(g.genre || []).length ? `<span class="ctags">${g.genre.slice(0, 2).map((x) => `<span class="ctag">${esc(x)}</span>`).join('')}</span>` : ''}<span class="gcard__title">${esc(g.title)}${g.codename ? '<small>Working title</small>' : ''}</span><span class="gcard__tagline">${esc(g.tagline)}</span></span></a>
         <div class="gcard__top on-art">${C.statusPill(g)}${C.heartBtn(g)}</div>
@@ -174,7 +174,7 @@
       // clearly instead of silently offering a different operating system.
       const tabPlats = C.OS ? [C.OS, ...plats.filter((p) => p !== C.OS)] : plats;
       const pick = C.OS || plats[0];
-      return `<article class="dlc reveal" data-game="${esc(g.slug)}" style="${C.tint(g)}">
+      return `<article class="dlc reveal" data-game="${esc(g.slug)}">
         <a href="/games/${esc(g.slug)}" class="art art--clean dlc__poster" tabindex="-1" aria-hidden="true">${C.cover(g)}</a>
         <div class="dlc__head">
           <div style="min-width:0"><b>${esc(g.title)}</b><div class="meta">${C.statusPill(g)}<span class="ver">${esc(C.verLabel(g.currentVersion))}</span>${g.store?.enabled ? '<span class="dl-store-pill">Paid</span>' : ''}</div></div>
