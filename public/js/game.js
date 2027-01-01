@@ -71,7 +71,7 @@
         : `<a class="btn btn--grad" href="#get">${icon('shopping-bag')}Buy for ${storeMoney(g.store.price)}</a>`)
       : (can ? `<a class="btn btn--grad" href="#get">${icon('download')}Download ${C.OS && g.builds?.[C.OS]?.status === 'available' ? 'for ' + C.PLATFORM[C.OS].label : ''}</a>` : '');
     $('#gpActions').innerHTML = `${primary}
-      <button class="btn ${on ? 'btn--white' : (can || paid) ? 'btn--line on-dark' : 'btn--grad'}" data-wish="${esc(g.slug)}" data-wish-style="button" aria-pressed="${on}">${icon(on ? 'heart-fill' : 'heart')}${on ? 'Wishlisted' : 'Add to wishlist'}</button>
+      <button class="btn ${on || can || paid ? 'btn--line on-dark' : 'btn--grad'}" data-wish="${esc(g.slug)}" data-wish-style="button" aria-pressed="${on}">${icon(on ? 'heart-fill' : 'heart')}${on ? 'Wishlisted' : 'Add to wishlist'}</button>
       ${g.trailer ? `<a class="btn btn--line on-dark" href="#media" data-play-trailer>${icon('play')}Watch trailer</a>` : ''}
       ${g.itchUrl ? `<a class="btn btn--line on-dark" href="${esc(g.itchUrl)}" target="_blank" rel="noopener noreferrer">${icon('itch')}View on itch.io</a>` : ''}`;
   }

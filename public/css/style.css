@@ -106,10 +106,9 @@ code { background: rgba(127,127,150,.14); padding: .12em .4em; border-radius: 6p
 .btn--white { background: #fff; color: var(--ink); }
 /* Primary button: black on light pages, white on dark sections */
 .btn--grad { background: var(--ink); color: #fff; }
-.btn--grad:hover, .btn--grad:focus-visible { background: #2b2b39; }
+@media (hover: hover) { .btn--grad:hover { background: #2b2b39; } } /* real pointers only: phones keep :hover after a tap */
 .dark .btn--grad, .gp .btn--grad, .band .btn--grad, .buy-bar .btn--grad { background: #fff; color: var(--ink); }
-.dark .btn--grad:hover, .gp .btn--grad:hover, .band .btn--grad:hover, .buy-bar .btn--grad:hover,
-.dark .btn--grad:focus-visible, .gp .btn--grad:focus-visible, .band .btn--grad:focus-visible, .buy-bar .btn--grad:focus-visible { background: #dcdce6; }
+@media (hover: hover) { .dark .btn--grad:hover, .gp .btn--grad:hover, .band .btn--grad:hover, .buy-bar .btn--grad:hover { background: #e9e9f1; } }
 .btn--grad:disabled { opacity: .6; }
 .btn--line { border: 1px solid rgba(255,255,255,.24); color: #fff; }
 .btn--line:hover { border-color: #fff; }
