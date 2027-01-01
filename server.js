@@ -37,6 +37,8 @@ const db = createPool(DB_URL, { max: Number(process.env.DB_POOL) || 5 });
 const auth = createAuth(db);
 const mailer = createMailer(db);
 const { createExtras } = require('./lib/extras');
+const updatePolicy = require('./lib/update-policy');
+const PLATFORM_KEYS = updatePolicy.PLATFORMS;
 const { storePublic, createOwnership, platformPaid, storeProblem } = require('./lib/store');
 const ownership = createOwnership(db);
 let extras = null; // created after helpers are defined (see bottom)
@@ -273,7 +275,7 @@ async function notifyLaunch(slug) {
 }
 
 function gamePublic(g, owned = false) { // never expose private build locations to browsers
-  const out = { ...g }; delete out.secret; delete out.betaBuilds; delete out.detailsHistory; delete out.renamedFrom;
+  const out = { ...g }; delete out.update; delete out.secret; delete out.betaBuilds; delete out.detailsHistory; delete out.renamedFrom;
   out.hasBeta = Boolean(g.betaBuilds && Object.keys(g.betaBuilds).length) || Boolean(g.betaOpen);
   out.builds = Object.fromEntries(Object.entries(g.builds || {}).map(([platform, build]) => {
     const safe = { ...build };
@@ -940,11 +942,16 @@ async function api(req, res, url) {
     return serveBuild(req, res, seg[1], seg[2], { mirror: url.searchParams.get('mirror') });
   }
   if (m === 'GET' && seg[0] === 'latest' && seg[1]) {
+    rate(req, 'latest', 120, 60_000);
     const g = await findGame(seg[1]); if (!g || !isLive(g)) return send(res, 404, { error: 'Unknown game' });
     const plat = url.searchParams.get('platform'); const cur = url.searchParams.get('current');
-    const b = plat ? g.builds?.[plat] : null; const latest = b?.version || g.currentVersion;
-    return send(res, 200, { game: g.slug, latest, current: cur, updateAvailable: cur ? cmpVer(latest, cur) > 0 : null,
-      download: b && b.status === 'available' ? `${SITE_URL}/api/download/${g.slug}/${plat}` : null, notes: g.versions?.[0]?.notes || [] });
+    const out = updatePolicy.evaluate(g, PLATFORM_KEYS.includes(plat) ? plat : null, cur, SITE_URL);
+    // Counted only when the player agreed to share anonymous usage counts (share=1). No identifiers are stored.
+    if (url.searchParams.get('share') === '1' && out.current && ['android', 'windows', 'linux'].includes(plat)) {
+      await db.query(`insert into telemetry_daily (day, slug, version, platform, event, n) values (current_date,$1,$2,$3,'check',1)
+        on conflict (day, slug, version, platform, event) do update set n = telemetry_daily.n + 1`, [g.slug, out.current, plat]).catch(() => {});
+    }
+    return send(res, 200, out, { 'Cache-Control': 'public, max-age=60' });
   }
   if (m === 'GET' && seg[0] === 'tickets' && seg[1]) {
     const { rows } = await db.query('select id, kind, status, game, platform, version, title, public_note, created_at, updated_at from tickets where id = $1', [clean(seg[1], 12).toUpperCase()]);
@@ -1397,6 +1404,16 @@ async function admin(req, res, url, m, seg, ok) {
   }
 
   /* content management */
+  if (r === 'GET /update-policy') {
+    const g = await rawGame(clean(qs.get('slug'), 60)); if (!g) throw bad('Unknown game');
+    return ok({ update: g.update || {}, latest: g.currentVersion || null, builds: Object.fromEntries(Object.entries(g.builds || {}).map(([p, b]) => [p, { status: b.status, version: b.version || null }])) });
+  }
+  if (r === 'POST /update-policy') {
+    const b = await body(); extras.can(req.staff, 'builds', b.slug); const g = await rawGame(b.slug); if (!g) throw bad('Unknown game');
+    try { g.update = updatePolicy.normalizeUpdate(b.update || {}, g); } catch (error) { throw bad(error.message); }
+    if (!Object.keys(g.update).length) delete g.update;
+    await putContent('game', g.slug, g); return ok({ update: g.update || {} });
+  }
   if (r === 'POST /release') {
     const b = await body(); extras.can(req.staff, 'builds', b.slug); const g = await rawGame(b.slug); if (!g || !clean(b.version)) throw bad('Game and version are required');
     g.versions = g.versions || [];

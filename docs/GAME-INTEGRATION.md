@@ -4,24 +4,39 @@ Three small HTTP calls let a game check for updates, verify a download and send 
 
 ## 1. Update check (on the title screen)
 
+The installed game asks the website; the website never needs to know the game is running. Call this once at startup (and, if you like, every few hours while the game stays open).
+
 ```
-GET /api/latest/<slug>?platform=<windows|android|linux|macos|ios>&current=<version>
+GET /api/latest/<slug>?platform=<windows|android|linux|macos|ios>&current=<version>[&share=1]
 ```
+
+`<slug>` is the game identifier (for example `ride-or-riot`). Add `share=1` only when the player has agreed to share anonymous usage counts; the site then adds one to a daily per-version counter (no IP, no device ID).
 
 Response:
 ```json
 {
-  "game": "skyline-rush",
-  "latest": "1.1.0",
-  "current": "1.0.0",
-  "updateAvailable": true,
-  "download": "https://chaos-games-two.vercel.app/api/download/skyline-rush/android",
-  "sha256": "7c07204c…",
-  "notes": ["New runner animations", "Fixed rare crash when pausing mid-jump"]
+  "game": "ride-or-riot", "platform": "windows", "current": "1.0.0",
+  "latest": "1.0.1", "minSupported": "1.0.0",
+  "status": "optional", "mandatory": false, "updateAvailable": true,
+  "title": "Update available", "message": "Version 1.0.1 of Ride or Riot is available.",
+  "notes": ["..."], "maintenance": { "on": false, "message": "" },
+  "downloadPage": "https://chaos-games-two.vercel.app/games/ride-or-riot?platform=windows#get",
+  "download": null
 }
 ```
 
-When `updateAvailable` is true, show the notes and open `download` in the browser. Versions are compared numerically (`1.10.0` > `1.9.2`).
+`status` tells the game what to do:
+
+| status | Game behaviour |
+| --- | --- |
+| `ok` | Play normally. |
+| `optional` | Show title, message and notes with "Update Now" (open `downloadPage`) and "Play Anyway". |
+| `required` | Blocking screen with title, message and an update button (open `downloadPage`). No way to play. |
+| `maintenance` | Blocking screen showing `maintenance.message`. |
+
+Rules for the game: if the request fails or times out (about 4 seconds), or the status is unknown, play normally. Open `downloadPage`, not `download`: it handles paid builds and sign-in. `download` is only set for free builds. An installed version the site cannot parse is treated as `ok`. Versions are compared numerically (`1.10.0` > `1.9.2`).
+
+The minimum supported version is set per game (or per platform) in Admin → Releases → Update policy, independently of the latest version, so old builds follow new rules without being rebuilt.
 
 ## 2. Checksums
 

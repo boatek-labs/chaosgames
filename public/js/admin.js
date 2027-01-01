@@ -344,6 +344,20 @@
           <div class="field"><label for="rlCh">Channel</label><select id="rlCh" name="channel"><option>stable</option><option>beta</option><option>hotfix</option><option>alpha</option></select></div></div>
           <div class="field"><label for="rlNotes">What changed (one per line) <button type="button" class="linkbtn" id="aiNotes" style="margin-left:6px">✨ Tidy with AI</button></label><textarea id="rlNotes" name="notes" required data-req="Add at least one change." placeholder="New runner animations&#10;Fixed a rare crash when pausing"></textarea><span class="err"></span></div>
           <button class="btn btn--grad" type="submit">Publish release</button><div class="msg" role="status"></div></form>
+        <form class="item form" id="upolForm" novalidate><b>3 · Update policy</b><p class="fine">Tells installed copies of the game what to do when they check for updates. Raising the minimum version makes older copies show a required update screen. Leave it empty for optional updates only.</p>
+          <div class="field"><label for="upGameSel">Game</label><select id="upGameSel" name="slug" required><option value="">Choose a game…</option>${gameOpts()}</select></div>
+          <div id="upolBody" hidden>
+            <p class="fine" id="upolInfo"></p>
+            <div class="row2"><div class="field"><label for="upMin">Minimum supported version</label><input id="upMin" name="minVersion" placeholder="Empty means no forced update" maxlength="30"></div>
+            <div class="field"><label for="upMinAnd">Android minimum (optional)</label><input id="upMinAnd" name="min_android" maxlength="30"></div></div>
+            <div class="row2"><div class="field"><label for="upMinWin">Windows minimum (optional)</label><input id="upMinWin" name="min_windows" maxlength="30"></div>
+            <div class="field"><label for="upMinLin">Linux minimum (optional)</label><input id="upMinLin" name="min_linux" maxlength="30"></div></div>
+            <div class="field"><label for="upTitle">Update title (optional)</label><input id="upTitle" name="title" maxlength="80"></div>
+            <div class="field"><label for="upMsg">Update message (optional)</label><textarea id="upMsg" name="message" rows="3" maxlength="600"></textarea></div>
+            <label class="check"><input type="checkbox" name="mOn"><span>Maintenance mode: players see the message below and cannot start the game</span></label>
+            <div class="field"><label for="upMaint">Maintenance message</label><input id="upMaint" name="mMsg" maxlength="300"></div>
+            <button class="btn btn--ink" type="submit">Save update policy</button><div class="msg" role="status"></div>
+          </div></form>
       </div>`;
       const currentVersion = (slug) => site.games.find((g) => g.slug === slug)?.currentVersion || '';
       const syncVersions = () => {
@@ -447,6 +461,22 @@
         try { const r = await A('ai/release-notes', { method: 'POST', body: { slug: f.elements.slug.value, version: f.elements.version.value || 'next', rough } }); f.elements.notes.value = r.notes.join('\n'); C.setMsg(f, `Cleaned up by ${r.model.split('/').pop()}. Edit anything you like, then publish.`); }
         catch (err) { C.setMsg(f, err.message, 'err'); } finally { b.disabled = false; b.textContent = '✨ Tidy with AI'; }
       };
+      const upolFill = async () => {
+        const f = $('#upolForm'); const slug = $('#upGameSel').value; $('#upolBody').hidden = !slug; if (!slug) return;
+        try {
+          const r = await A('update-policy?slug=' + encodeURIComponent(slug)); const u = r.update || {}; const per = u.minVersionByPlatform || {};
+          f.elements.minVersion.value = u.minVersion || ''; f.elements.min_android.value = per.android || ''; f.elements.min_windows.value = per.windows || ''; f.elements.min_linux.value = per.linux || '';
+          f.elements.title.value = u.title || ''; f.elements.message.value = u.message || ''; f.elements.mOn.checked = Boolean(u.maintenance?.on); f.elements.mMsg.value = u.maintenance?.message || '';
+          $('#upolInfo').textContent = 'Latest: ' + (r.latest || 'not set') + '. Builds: ' + (Object.entries(r.builds).map(([p, b]) => p + ' ' + (b.status === 'available' ? b.version || 'uploaded' : b.status || 'none')).join(', ') || 'none') + '.';
+        } catch (error) { C.setMsg(f, error.message, 'err'); }
+      };
+      $('#upGameSel').addEventListener('change', upolFill);
+      $('#upolForm').addEventListener('submit', async (e) => {
+        e.preventDefault(); const f = e.currentTarget; const v = (n) => f.elements[n].value.trim();
+        const update = { minVersion: v('minVersion'), minVersionByPlatform: { android: v('min_android'), windows: v('min_windows'), linux: v('min_linux') }, title: v('title'), message: v('message'), maintenance: { on: f.elements.mOn.checked, message: v('mMsg') } };
+        try { await A('update-policy', { method: 'POST', body: { slug: v('slug'), update } }); C.setMsg(f, 'Update policy saved. Installed games pick it up on their next check.', 'ok'); }
+        catch (error) { C.setMsg(f, error.message, 'err'); }
+      });
       $('#relForm').addEventListener('submit', async (e) => {
         e.preventDefault(); const f = e.currentTarget; const d = Object.fromEntries(new FormData(f)); const errs = {};
         if (!d.version.trim()) errs.version = 'Enter the version number.'; if (!d.notes.trim()) errs.notes = 'Add at least one change.';
