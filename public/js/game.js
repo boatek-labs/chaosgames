@@ -29,7 +29,7 @@
       history.replaceState(null, '', `/games/${encodeURIComponent(slug)}#get`);
     }
     if (g.published === false) $('.wrap').insertAdjacentHTML('afterbegin', `<p class="draft-banner" role="status"><b>Draft preview.</b> ${previewTok ? 'You are viewing this through a temporary preview link.' : 'Only studio admins can see this page.'} Publish the game from the dashboard to make it public.</p>`);
-    hero(); buyBar(); about(); gallery(); downloads(); whatsNew(); playInfo(); requirements(); compat(); history(); alerts(); share(); community();
+    hero(); cast(); buyBar(); about(); gallery(); downloads(); whatsNew(); playInfo(); requirements(); compat(); history(); alerts(); share(); community();
     C.paintArt(); C.enhanceScrollers(); C.observeReveal(); spy();
     C.on(() => { alerts(); heroActions(); });
     C.platformReady.then(() => {
@@ -43,6 +43,16 @@
     $('#gpTitle').textContent = 'Game not found';
     $('#gpTag').innerHTML = 'That game doesn’t exist or was renamed. <a href="/#games" style="text-decoration:underline">See all games</a>.';
     $('.subnav').hidden = true; $$('#main > .wrap').forEach((e) => (e.hidden = true));
+  }
+
+  /* ---------- character art that stands over the page frame ---------- */
+  const CAST = { 'ride-or-riot': ['rider-bolt', 'rider-code'] };
+  function cast() {
+    const names = CAST[g.slug]; if (!names) return;
+    const art = (where) => `<div class="cast cast--${where}" aria-hidden="true">${names.map((n) => `<img src="/assets/${g.slug}/${n}.webp" alt="" loading="lazy" decoding="async">`).join('')}</div>`;
+    $('#main').classList.add('has-cast');
+    $('#gpArt').insertAdjacentHTML('afterend', art('hero')); // phones and tablets: behind the title
+    $('.about__side').insertAdjacentHTML('afterbegin', art('stand')); // large screens: standing on the info panel
   }
 
   /* ---------- hero ---------- */
